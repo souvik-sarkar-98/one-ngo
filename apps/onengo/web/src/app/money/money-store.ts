@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { csvOf } from '../core/money/csv';
 import {
   MONEY_KINDS,
+  accountSections,
   editAccountValues,
   isDay,
   kindLabel,
@@ -20,6 +21,7 @@ import {
   type BalancesView,
   type MoneyAccount,
 } from '../core/money/money';
+import type { DetailSection } from '../core/records/record/present';
 import { formatMoney, t } from '../core/i18n/i18n';
 import type { FormValues } from '../core/records/record/forms';
 import type { Notice } from '../records/notice';
@@ -45,7 +47,9 @@ export class MoneyStore {
   readonly error = signal('');
   readonly busy = signal(false);
   readonly opening = signal(false);
-  /** The account being edited, or null when the form opens a new one. */
+  /** The account open in the detail sheet. Clicking a row opens it read-only. */
+  readonly viewing = signal<MoneyAccount | null>(null);
+  /** The account being edited. Set only while the detail sheet is in edit mode. */
   readonly editing = signal<MoneyAccount | null>(null);
   readonly values = signal<FormValues>(openAccountDefaults());
   readonly errors = signal<Record<string, string>>({});
@@ -67,6 +71,19 @@ export class MoneyStore {
     const caps = { manage: this.canManage(), reconcile: this.canReconcile(), transfer: this.canTransfer() };
     return this.accounts().map((a) => moneyRow(a, caps));
   });
+  readonly sections = computed<DetailSection[]>(() => {
+    this.i18n.locale();
+    const account = this.viewing();
+    return account ? accountSections(account) : [];
+  });
+  /** Edit is offered on an open active account, to a person who may manage accounts. */
+  readonly canEditOpen = computed(() => {
+    const account = this.viewing();
+    return !!account && account.status === 'active' && this.canManage() && !this.editing();
+  });
+  /** A save that failed stays in the edit form; a save that worked is shown on the read-only account. */
+  readonly sheetError = computed(() => (this.editing() && this.notice()?.level === 'error' ? this.notice()!.message : ''));
+  readonly sheetNotice = computed(() => (!this.editing() && this.notice()?.level === 'success' ? this.notice()!.message : ''));
 
   // ---------------------------------------------------------------- balances on a date
 
@@ -156,6 +173,8 @@ export class MoneyStore {
   }
 
   openTransfer(from?: string): void {
+    this.closeAccount();
+    this.opening.set(false);
     this.transferValues.set(transferDefaults(this.active(), from));
     this.transferErrors.set({});
     this.askReason.set(false);
@@ -235,6 +254,12 @@ export class MoneyStore {
     this.error.set('');
     try {
       this.accounts.set(await this.api.get<MoneyAccount[]>('/api/money/accounts'));
+      const openId = this.viewing()?.id;
+      if (openId) {
+        const fresh = this.accounts().find((a) => a.id === openId);
+        if (fresh) this.viewing.set(fresh);
+        else this.closeAccount();
+      }
     } catch (e) {
       this.error.set(failureText(e));
     } finally {
@@ -243,7 +268,7 @@ export class MoneyStore {
   }
 
   openForm(): void {
-    this.editing.set(null);
+    this.closeAccount();
     this.values.set(openAccountDefaults());
     this.errors.set({});
     this.opening.set(true);
@@ -251,7 +276,30 @@ export class MoneyStore {
 
   closeForm(): void {
     this.opening.set(false);
+  }
+
+  /** Clicking an account opens it read-only. Edit, from here or the row menu, is the only way into the form. */
+  openAccount(id: string): void {
+    const account = this.accounts().find((a) => a.id === id);
+    if (account) this.showAccount(account, false);
+  }
+
+  closeAccount(): void {
+    this.viewing.set(null);
     this.editing.set(null);
+    this.errors.set({});
+  }
+
+  beginEdit(): void {
+    const account = this.viewing();
+    if (account) this.showAccount(account, true);
+  }
+
+  /** Leaves the form and returns to the read-only account. */
+  cancelEdit(): void {
+    this.editing.set(null);
+    this.errors.set({});
+    if (this.notice()?.level === 'error') this.notice.set(null);
   }
 
   /** A row's menu: Statement and Reconcile open their screens, Transfer opens the dialog, Edit opens the form on that account. */
@@ -270,11 +318,22 @@ export class MoneyStore {
       this.openTransfer(account.key);
       return;
     }
-    if (action !== 'edit' || !this.canManage()) return;
-    this.editing.set(account);
-    this.values.set(editAccountValues(account));
+    if (action === 'edit') this.showAccount(account, true);
+  }
+
+  /** One account in the detail sheet. `edit` opens the form when the person may change an active account. */
+  private showAccount(account: MoneyAccount, edit: boolean): void {
+    this.opening.set(false);
+    this.transferring.set(false);
+    this.notice.set(null);
     this.errors.set({});
-    this.opening.set(true);
+    this.viewing.set(account);
+    if (edit && account.status === 'active' && this.canManage()) {
+      this.values.set(editAccountValues(account));
+      this.editing.set(account);
+    } else {
+      this.editing.set(null);
+    }
   }
 
   /** Saves the form: opens a new account, or changes the one being edited. */
@@ -294,7 +353,8 @@ export class MoneyStore {
     this.busy.set(true);
     try {
       const saved = await this.api.patch<MoneyAccount>('/api/money/accounts/' + encodeURIComponent(account.key), checked.body);
-      this.closeForm();
+      this.editing.set(null);
+      this.viewing.set(saved);
       this.notice.set({ level: 'success', message: t('ui.money.updated', { name: saved.name }) });
       await this.load();
     } catch (e) {

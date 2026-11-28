@@ -1,7 +1,8 @@
 /**
  * Copies the user guide and the files it loads into `generated/guide`. The web
  * build and `ng serve` publish that folder at the site root, so the guide opens
- * at /user-guide.html. Runs before every build and before the dev server starts.
+ * at /user-guide (the server and the dev proxy map that address to user-guide.html).
+ * Runs before every build and before the dev server starts.
  */
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,9 +12,16 @@ const webDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(webDir, '..', '..', '..');
 const out = join(webDir, 'generated', 'guide');
 
-/** [source in the repository, path under the published root]. user-guide.html links to these with relative paths. */
+/**
+ * [source in the repository, path under the published root]. The docs pages link to each other and to these
+ * assets with relative paths, so they are published together at the site root. index.html is not copied: the
+ * web app owns the root address.
+ */
 const files = [
   ['docs/user-guide.html', 'user-guide.html'],
+  ['docs/developer.html', 'developer.html'],
+  ['docs/service-sandbox.html', 'service-sandbox.html'],
+  ['docs/documents.html', 'documents.html'],
   ['docs/assets/docs.css', 'assets/docs.css'],
   ['docs/assets/docs.js', 'assets/docs.js'],
   ['packages/web-kit/src/styles/base.css', 'packages/web-kit/src/styles/base.css'],

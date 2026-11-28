@@ -20,7 +20,7 @@ import { Viewport } from '../ui/viewport';
 
 /** The User guide destination's link in the navigation, and the copy of the guide the web build serves beside the app. */
 const GUIDE_LINK = '/guide';
-const USER_GUIDE_PAGE = '/user-guide.html';
+const USER_GUIDE_PAGE = '/user-guide';
 
 /**
  * The shell's state: destinations with the approvals badge, the active one,

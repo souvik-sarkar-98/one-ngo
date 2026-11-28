@@ -3,8 +3,6 @@
  *
  *   npm run dev
  *   npm run dev -- --no-sandbox
- *   npm run dev -- --no-web
- *   npm run dev -- --no-guide
  *   npm run dev -- --no-console
  *
  * Starts the local PostgreSQL server first when it is not running. Run `npm run dev:setup`
@@ -23,10 +21,10 @@ import { ensureLocalPostgres } from './local-postgres.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const args = process.argv.slice(2);
-const known = new Set(['--no-console', '--no-sandbox', '--app-port', '--app-web-port', '--app-web-guide-port', '--console-port', '--console-web-port', '--sandbox-port']);
+const known = new Set(['--no-console', '--no-sandbox', '--app-port', '--app-web-port', '--console-port', '--console-web-port', '--sandbox-port']);
 const unknown = args.find((arg) => !known.has(arg));
 if (unknown) {
-  console.error(`Unknown option ${unknown}. Use --no-sandbox, --no-web, --no-guide, or --no-console.`);
+  console.error(`Unknown option ${unknown}. Use --no-sandbox or --no-console.`);
   process.exit(1);
 }
 const noConsole = args.includes('--no-console');
@@ -34,7 +32,6 @@ const noSandbox = args.includes('--no-sandbox');
 
 export const appPort = args.includes('--app-port') ? args[args.indexOf('--app-port') + 1] : 8080;
 const appWebPort = args.includes('--app-web-port') ? args[args.indexOf('--app-web-port') + 1] : 4200;
-const appWebGuidePort = args.includes('--app-web-guide-port') ? args[args.indexOf('--app-web-guide-port') + 1] : 4300;
 const consolePort = args.includes('--console-port') ? args[args.indexOf('--console-port') + 1] : 9090;
 const consoleWebPort = args.includes('--console-web-port') ? args[args.indexOf('--console-web-port') + 1] : 4400;
 const sandboxPort = args.includes('--sandbox-port') ? args[args.indexOf('--sandbox-port') + 1] : 8095;
@@ -143,11 +140,9 @@ if (!noSandbox) {
   bootApp('one-ngo-sandbox', 'apps/service-sandbox/server', ['--import', 'tsx', 'src/main.ts', '--https-port', String(sandboxPort)], sandboxPort);
 }
 
-//-------------------- Start the app, web app and guide. -------------------
+//-------------------- Start the app and web app. -------------------
 bootApp('one-ngo', 'apps/onengo/server', ['scripts/dev.mjs', '--port', String(appPort)], appPort);
 bootApp('one-ngo-web', 'apps/onengo/web', ['scripts/dev.mjs', '--port', String(appWebPort), '--api-port', String(appPort)], appWebPort, 60_000, false);
-bootApp('one-ngo-guide', 'apps/onengo-guide/web', ['scripts/dev.mjs', '--port', String(appWebGuidePort)], appWebGuidePort, 60_000, false);
-
 if (!noConsole) {
   bootApp('one-ngo-console', 'apps/onengo-console/server', ['scripts/dev.mjs', '--port', String(consolePort)], consolePort);
 }

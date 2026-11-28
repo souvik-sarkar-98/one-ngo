@@ -1,4 +1,5 @@
 import { formatMoney, t } from '../i18n/i18n';
+import type { DetailSection } from '../records/record/present';
 import type { RowView, Tone } from '../rows';
 
 /** A money account as the server returns it. `balance` is the ledger balance as text, e.g. "1250.00". */
@@ -133,6 +134,29 @@ export function moneyActions(a: Pick<MoneyAccount, 'kind' | 'status'>, caps: Mon
     ...(active && caps.reconcile && a.kind !== 'cash' ? [{ id: 'reconcile', label: t('ui.money.reconcile') }] : []),
     ...(active && caps.transfer ? [{ id: 'transfer', label: t('ui.money.transfer') }] : []),
     ...(active && caps.manage ? [{ id: 'edit', label: t('ui.money.edit') }] : []),
+  ];
+}
+
+/** The read-only account panel: the facts on the list, plus the key and who holds the account. */
+export function accountSections(a: MoneyAccount): DetailSection[] {
+  const blank = '—';
+  return [
+    {
+      kind: 'fields',
+      id: 'account',
+      title: t('ui.common.details'),
+      fields: [
+        { label: t('ui.money.accountName'), value: a.name },
+        { label: t('ui.money.key'), value: a.key },
+        { label: t('ui.money.kindField'), value: kindLabel(a.kind) },
+        { label: t('ui.money.col.ledger'), value: a.ledgerCode },
+        { label: t('ui.money.col.upi'), value: a.upiId ?? blank },
+        { label: t('ui.money.custodian'), value: a.custodian ?? blank },
+        { label: t('ui.money.col.balance'), value: formatMoney(Number(a.balance)) },
+        { label: t('ui.money.col.overdraft'), value: a.allowNegative ? t('ui.money.overdraft.allowed') : t('ui.money.overdraft.off') },
+        { label: t('ui.money.col.status'), value: statusLabel(a.status) },
+      ],
+    },
   ];
 }
 

@@ -3,11 +3,13 @@ name: CI
 # The test gate. Runs on every pull request, from any branch, and runs every
 # unit and integration test. It deploys nothing.
 #
-# deploy.yml calls this same workflow again after a merge to develop or main,
-# so the merged commit is tested before anything is deployed.
+# release.yml calls this same workflow again after a merge to develop or main,
+# so the merged commit is tested before a Release is built and anything is
+# deployed. That is the real gate: on a free private repository branch
+# protection cannot require this check, so a failing pull request can still be
+# merged, but its merge commit never becomes a Release.
 #
-# Branch protection on develop and main should require exactly one check:
-# "CI gate".
+# If branch protection becomes available, require exactly one check: "CI gate".
 
 on:
   pull_request:

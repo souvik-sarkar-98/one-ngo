@@ -3,6 +3,7 @@ import { formatMoney } from '../../../../../../apps/onengo/web/src/app/core/i18n
 import { csvOf } from '../../../../../../apps/onengo/web/src/app/core/money/csv';
 import {
   decimalOf,
+  accountSections,
   editAccountValues,
   isDay,
   moneyActions,
@@ -137,6 +138,22 @@ describe('what a person may do with an account', () => {
   it('says whether an account may go below zero', () => {
     expect(moneyRow(account({ allowNegative: false })).cells.find((c) => c.key === 'overdraft')?.value).toBe('Not allowed');
     expect(moneyRow(account({ allowNegative: true })).cells.find((c) => c.key === 'overdraft')?.value).toBe('Allowed');
+  });
+
+  it('reads an account as details, with a dash where the UPI ID or holder is empty', () => {
+    const [section] = accountSections(account({ upiId: null, custodian: 'Treasurer', allowNegative: false, balance: '9040' }));
+    expect(section).toMatchObject({ kind: 'fields', id: 'account', title: 'Details' });
+    if (section?.kind !== 'fields') return;
+    const value = (label: string) => section.fields.find((f) => f.label === label)?.value;
+    expect(value('Account name')).toBe('State Bank, Pune');
+    expect(value('Short key')).toBe('main');
+    expect(value('Type')).toBe('Bank');
+    expect(value('Ledger account')).toBe('BANK_MAIN');
+    expect(value('UPI ID')).toBe('—');
+    expect(value('Held by')).toBe('Treasurer');
+    expect(value('Balance')).toBe(formatMoney(9040));
+    expect(value('Overdraft')).toBe('Not allowed');
+    expect(value('Status')).toBe('Active');
   });
 });
 

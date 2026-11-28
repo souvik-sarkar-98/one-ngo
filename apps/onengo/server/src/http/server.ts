@@ -51,8 +51,6 @@ export interface ServerOptions {
   corsOrigins?: string[];
   /** Folder with the built web app (index.html). Served at / with in-app routes falling back to index.html. */
   webRoot?: string;
-  /** Built user-guide app, served at `/guide-app/` so the web app can frame it. */
-  guideRoot?: string;
   /** Folder with definition JSON Schemas, exposed read-only to the builder. */
   schemaDir?: string;
   /** Requests per minute per client address, per instance. */
@@ -165,14 +163,7 @@ export function buildServer(host: HttpDeps | HttpHost, options: ServerOptions = 
 
   app.addHook('onSend', async (req, reply, payload) => {
     const path = req.url.split('?')[0] ?? '';
-    const guide = path === '/guide-app' || path.startsWith('/guide-app/');
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
-      if (guide && name === 'x-frame-options') continue;
-      const header = guide && name === 'content-security-policy'
-        ? value.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("frame-ancestors 'none'", "frame-ancestors 'self'")
-        : value;
-      reply.header(name, header);
-    }
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
     reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
     // Chrome drops an install icon it is not allowed to store, and draws a letter instead.
     const installIcon = /^\/api\/auth\/organisations\/[a-z0-9][a-z0-9-]{0,39}\/icon\/(?:180|192|512)$/.test(path);
@@ -208,7 +199,7 @@ export function buildServer(host: HttpDeps | HttpHost, options: ServerOptions = 
   const productName = options.productName || 'OneNGO';
   app.get('/api/product', async () => ({ name: productName }));
 
-  app.register(webAppRoutes, { webRoot: options.webRoot, guideRoot: options.guideRoot });
+  app.register(webAppRoutes, { webRoot: options.webRoot });
 
   return app;
 }

@@ -20,8 +20,8 @@
  *      ngo_operator_runtime_login     ngo_operator_runtime CONSOLE_RUNTIME_URL        OPERATOR_RUNTIME_URL
  *
  *    The GitHub secret names are mapped to the server names by
- *    .github/workflows/deploy-gcp.yml. Use the GitHub secret names when you
- *    store the connection strings.
+ *    .github/workflows/deploy-gcp.yml in the deploy repository. Use the GitHub
+ *    secret names when you store the connection strings on its prod environment.
  *
  *  What this script does NOT do
  *    - It creates no tables, data, policies, functions or grants. Migrations

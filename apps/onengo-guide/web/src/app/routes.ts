@@ -1,8 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn, type Routes } from '@angular/router';
-import { ChapterScreen } from './guide/chapter.screen';
 import { GuideCatalogue } from './guide/catalogue-store';
-import { GuideHome } from './guide/home.screen';
 import { resolveGuide } from './guide/model';
 
 /**
@@ -22,7 +20,11 @@ const knownChapter: CanActivateFn = (route) => {
 };
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', component: GuideHome },
-  { path: ':section/:chapter', component: ChapterScreen, canActivate: [knownChapter] },
+  { path: '', pathMatch: 'full', loadComponent: () => import('./guide/home.screen').then((m) => m.GuideHome) },
+  {
+    path: ':section/:chapter',
+    loadComponent: () => import('./guide/chapter.screen').then((m) => m.ChapterScreen),
+    canActivate: [knownChapter],
+  },
   { path: '**', redirectTo: '' },
 ];

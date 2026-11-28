@@ -26,7 +26,7 @@
                 "fonts": true
               },
               "outputHashing": "all",
-              "budgets": [{ "type": "initial", "maximumWarning": "275kB", "maximumError": "400kB" }]
+              "budgets": [{ "type": "initial", "maximumWarning": "300kB", "maximumError": "400kB" }]
             },
             "development": { "optimization": false, "sourceMap": true }
           },

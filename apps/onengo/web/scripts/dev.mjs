@@ -4,12 +4,10 @@
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..');
-const root = join(webDir, '..', '..', '..');
 
 function fail(message) {
   console.error(message);
@@ -36,27 +34,15 @@ const port = takePort(argv, '--port') ?? 4200;
 const apiPort = takePort(argv, '--api-port') ?? 8080;
 if (argv.length) fail(`Unknown option ${argv[0]}. Use --port and --api-port.`);
 
-let proxy = join(webDir, 'proxy.conf.json');
-if (apiPort !== 8080) {
-  const dir = join(root, '.data', 'dev');
-  mkdirSync(dir, { recursive: true });
-  proxy = join(dir, `proxy-${apiPort}.json`);
-  writeFileSync(proxy, `${JSON.stringify({
-    '/api': { target: `http://localhost:${apiPort}`, secure: false },
-    '/webhooks': { target: `http://localhost:${apiPort}`, secure: false },
-    '/guide-app': { target: 'http://127.0.0.1:4300', secure: false, ws: true },
-  }, null, 2)}\n`);
-}
-
 let ng;
 try {
   ng = createRequire(import.meta.url).resolve('@angular/cli/bin/ng.js');
 } catch {
   fail('Install dependencies at the repository root (npm install).');
 }
-const child = spawn(process.execPath, [ng, 'serve', '--port', String(port), '--host', '127.0.0.1', '--proxy-config', proxy], {
+const child = spawn(process.execPath, [ng, 'serve', '--port', String(port), '--host', '127.0.0.1'], {
   cwd: webDir,
-  env: process.env,
+  env: { ...process.env, ONENGO_API_PORT: String(apiPort) },
   stdio: 'inherit',
 });
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

@@ -24,7 +24,6 @@ describe('deployment credential boundaries', () => {
       expect(manifest).toMatch(/entrypoint:\s*node --enable-source-maps dist\/bootstrap\.js/);
       expect(manifest).not.toMatch(secretNames);
     }
-    expect(text('.github/workflows/deploy-gcp.yml')).not.toMatch(/REPLACE_WITH_(?:CONSOLE_)?(?:SYSTEM|RUNTIME|ENCRYPTION|TOKEN|INTERNAL|OIDC_CLIENT_SECRET)/);
     for (const serving of [mainManifest, operatorManifest, text('apps/onengo/server/src/main.ts'), text('apps/onengo-console/server/src/main.ts'), text('apps/onengo/server/src/bootstrap.ts'), text('apps/onengo-console/server/src/bootstrap.ts')]) {
       expect(serving).not.toContain('DATABASE_OWNER_URL');
       expect(serving).not.toMatch(/(?:^|\s)DATABASE_URL\s*[:=]/);

@@ -1,0 +1,223 @@
+name: Release
+
+# Runs once code is merged. Nothing here runs on a pull request, and nothing
+# here talks to Google Cloud.
+#
+#   develop -> test gate -> version -> build -> Release 1.2.0-develop.N (prerelease) -> deploy to stage
+#   main    -> test gate -> version -> build -> Release 1.2.0                        -> deploy to prod
+#
+# The gate is ci.yml, run again on the merged commit. The bundle both servers
+# deploy from is attached to the Release (see .github/scripts/package-release.mjs).
+# The last job starts the "Deploy" workflow in the public deploy repository
+# (vars.DEPLOY_REPO), which downloads that bundle and deploys it behind its
+# GitHub environments; production waits there for a reviewer.
+#
+# The tag means "built and published". What was deployed is recorded in the
+# deploy repository as stage/<version> and prod/<version> tags. Production
+# requires a stage tag for the same version in the commit's history, so merge
+# develop into main with a merge commit or fast-forward, not a squash.
+#
+# Settings: vars.DEPLOY_REPO (<owner>/<name>), vars.DISPATCH_APP_CLIENT_ID and
+# secrets.DISPATCH_APP_PRIVATE_KEY (the onengo-release-dispatch GitHub App,
+# installed on the deploy repository only). Set vars.DEPLOY_DISPATCH to "false"
+# to publish Releases without starting a deploy.
+#
+# A manual run releases whichever of the two branches you choose in
+# "Use workflow from".
+
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Test gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # The version comes from "version" in the root package.json:
+  #   develop -> <version>-develop.<n>   for example 1.2.0-develop.3
+  #   main    -> <version>               for example 1.2.0
+  # Bump package.json when you start the next release. A re-run on a commit
+  # that already has its tag reuses it.
+  version:
+    name: Work out the release version
+    needs: ci
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      target: ${{ steps.tag.outputs.target }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - id: tag
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet
+          base="$(node -p "require('./package.json').version")"
+          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version '$base' must look like 1.2.0."
+            exit 1
+          fi
+          released() { git rev-parse -q --verify "refs/tags/$base" >/dev/null; }
+
+          if [ "$BRANCH" = main ]; then
+            target=prod
+            tag="$base"
+            if released && [ -z "$(git tag --points-at HEAD --list "$tag")" ]; then
+              echo "::error::Release $base is already tagged on another commit. Raise the version in package.json before merging to main."
+              exit 1
+            fi
+            # Production only ships what already went through stage. The deploy
+            # repository checks its stage/ tags too; this stops a release early.
+            staged=""
+            for t in $(git tag --list "$base-develop.*"); do
+              if git merge-base --is-ancestor "$t" HEAD 2>/dev/null; then staged="$t"; fi
+            done
+            if [ -z "$staged" ]; then
+              echo "::error::No $base-develop.N tag is in this commit's history, so $base has not been through stage. Release it from develop first."
+              exit 1
+            fi
+            echo "Stage release in history: $staged"
+          else
+            target=stage
+            if released; then
+              echo "::error::$base is already released. Raise the version in package.json before merging to develop."
+              exit 1
+            fi
+            tag="$(git tag --points-at HEAD --list "$base-develop.*" | sort -V | tail -n 1)"
+            if [ -z "$tag" ]; then
+              last="$(git tag --list "$base-develop.*" | sed 's/.*\.//' | sort -n | tail -n 1)"
+              tag="$base-develop.$(( ${last:-0} + 1 ))"
+            fi
+          fi
+
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "### Release version: \`$tag\` (deploys to $target)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds from this exact commit and attaches the bundle to the Release. A
+  # Release that already has both files is left as it is, so a re-run only
+  # dispatches the deploy again.
+  publish:
+    name: Build and publish the Release
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ needs.version.outputs.target }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+      - id: existing
+        name: Check for an existing Release
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet
+          if sha="$(git rev-parse -q --verify "refs/tags/$VERSION^{commit}")" && [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $VERSION already exists on $sha, not on this commit."
+            exit 1
+          fi
+          if ! found="$(gh release view "$VERSION" --json assets \
+              --jq "[.assets[].name | select(. == \"onengo-$VERSION.tgz\" or . == \"onengo-$VERSION.tgz.sha256\")] | length" 2>/dev/null)"; then
+            echo "state=missing" >> "$GITHUB_OUTPUT"
+          elif [ "$found" = 2 ]; then
+            echo "Release $VERSION already has its bundle; leaving it."
+            echo "state=complete" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=partial" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.existing.outputs.state != 'complete'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.existing.outputs.state != 'complete'
+        run: npm ci
+      - if: steps.existing.outputs.state != 'complete'
+        name: Build both servers
+        run: |
+          npm run build:server
+          npm run operator:server:build
+      - if: steps.existing.outputs.state != 'complete'
+        name: Package the bundle
+        run: node .github/scripts/package-release.mjs "$VERSION" .release
+
+      - if: steps.existing.outputs.state == 'missing'
+        name: Create the Release
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$TARGET" = stage ]; then flags+=(--prerelease); fi
+          gh release create "$VERSION" .release/onengo-* \
+            --target "$GITHUB_SHA" --title "$VERSION" "${flags[@]}" \
+            --notes "Built from ${GITHUB_SHA} by run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Deploys to ${TARGET}."
+      - if: steps.existing.outputs.state == 'partial'
+        name: Attach the bundle to the existing Release
+        run: gh release upload "$VERSION" .release/onengo-* --clobber
+
+      - name: Summary
+        run: echo "### Published \`$VERSION\` (commit \`${GITHUB_SHA::10}\`)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Starts the deploy in the public repository. The token comes from a GitHub
+  # App installed on the deploy repository only, lives for this job, and can do
+  # nothing but start workflows there. It cannot approve production.
+  dispatch:
+    name: Start the deploy
+    needs: [version, publish]
+    if: vars.DEPLOY_DISPATCH != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      DEPLOY_REPO: ${{ vars.DEPLOY_REPO }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ needs.version.outputs.target }}
+    steps:
+      - id: repo
+        name: Check the deploy repository name
+        run: |
+          set -euo pipefail
+          if ! [[ "$DEPLOY_REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Set the DEPLOY_REPO variable to <owner>/<name> of the deploy repository."
+            exit 1
+          fi
+          echo "owner=${DEPLOY_REPO%%/*}" >> "$GITHUB_OUTPUT"
+          echo "name=${DEPLOY_REPO#*/}" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          owner: ${{ steps.repo.outputs.owner }}
+          repositories: ${{ steps.repo.outputs.name }}
+          permission-actions: write
+      - name: Dispatch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run deploy.yml --repo "$DEPLOY_REPO" -f target="$TARGET" -f version="$VERSION"
+          echo "### Deploy started: \`$VERSION\` to $TARGET in [$DEPLOY_REPO](${GITHUB_SERVER_URL}/${DEPLOY_REPO}/actions/workflows/deploy.yml)" >> "$GITHUB_STEP_SUMMARY"

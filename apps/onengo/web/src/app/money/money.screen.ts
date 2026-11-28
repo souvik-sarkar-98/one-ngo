@@ -6,13 +6,14 @@ import { CreateButton } from '../ui/create-button';
 import { FilteredInfiniteList } from '../ui/filtered-infinite-list';
 import { MobileFormSheet } from '../ui/form-panel';
 import { FilteredListPage } from '../ui/list-page';
+import { ListDetailSheet } from '../ui/panel';
 import { ScreenHeading } from '../ui/screen-heading';
 import { MoneyStore } from './money-store';
 
-/** Money accounts (`/accounts`): each account's kind, ledger account, UPI ID and balance; opening a new one for people who may manage accounts. */
+/** Money accounts (`/accounts`): each account's kind, ledger account, UPI ID and balance. Clicking an account opens it read-only; Edit opens the form. */
 @Component({
   selector: 'app-money',
-  imports: [FilteredListPage, FilteredInfiniteList, MobileFormSheet, CfForm, CreateButton, ScreenHeading, TranslatePipe, PageFrame, Btn],
+  imports: [FilteredListPage, FilteredInfiniteList, ListDetailSheet, MobileFormSheet, CfForm, CreateButton, ScreenHeading, TranslatePipe, PageFrame, Btn],
   providers: [MoneyStore],
   styleUrls: ['../ui/styles/na-list-dashboard.css', '../admin/admin.css', './money.css'],
   template: `
@@ -72,7 +73,9 @@ import { MoneyStore } from './money-store';
             [emptyMessage]="'ui.money.empty' | t"
             [layout]="store.layout()"
             [columns]="store.columns()"
+            [selectedId]="store.viewing()?.id ?? null"
             badgeKey="status"
+            (rowClick)="store.openAccount($event.id)"
             (rowAction)="store.rowAction($event.row.id, $event.action)"
             (retry)="store.load()">
           </app-filtered-infinite-list>
@@ -113,13 +116,32 @@ import { MoneyStore } from './money-store';
         }
       </app-mobile-form-sheet>
 
+      <app-list-detail-sheet
+        data-testid="money-account"
+        [open]="!!store.viewing()"
+        [mode]="store.editing() ? 'edit' : 'view'"
+        [title]="store.viewing()?.name ?? ''"
+        [sections]="store.sections()"
+        [saving]="store.busy()"
+        [primaryActionLabel]="store.canEditOpen() ? ('ui.common.edit' | t) : undefined"
+        [editFields]="store.fields()"
+        [editValues]="store.values()"
+        [editErrors]="store.errors()"
+        [editError]="store.sheetError()"
+        [notice]="store.sheetNotice()"
+        (closed)="store.closeAccount()"
+        (primaryAction)="store.beginEdit()"
+        (editCancel)="store.cancelEdit()"
+        (editSave)="store.save()"
+        (editValuesChange)="store.values.set($event)" />
+
       <app-mobile-form-sheet
         [open]="store.opening()"
-        [title]="(store.editing() ? 'ui.money.editTitle' : 'ui.money.openTitle') | t"
+        [title]="'ui.money.openTitle' | t"
         [saving]="store.busy()"
-        [saveLabel]="(store.editing() ? 'ui.money.saveEdit' : 'ui.money.save') | t"
+        [saveLabel]="'ui.money.save' | t"
         (dismissed)="store.closeForm()"
-        (save)="store.save()">
+        (save)="store.open()">
         <cf-form [fields]="store.fields()" [values]="store.values()" [errors]="store.errors()" idPrefix="money" (valuesChange)="store.values.set($event)" />
       </app-mobile-form-sheet>
     </app-page-frame>

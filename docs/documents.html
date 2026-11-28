@@ -6144,7 +6144,7 @@ interface PeopleMapping {
 <p class="from">Originally docs/deployment.md; the Markdown is in docs/deleted/</p>
 <div class="md">
 <h2 id="deployment--deployment-and-operations">Deployment and operations</h2>
-<p>One document for how OneNGO is deployed, run and checked. The workflow files in <code>.github/workflows/</code> and the scripts in <code>.github/scripts/</code> are the source of truth for each step. This page also holds the former pipeline setup guide (sections 6 and 7) and the monitoring README (section 8). The longer earlier texts are kept in <code>docs/deleted/</code> (<code>operations/deployment-plan.html</code>, <code>operations/devops-handover.md</code>, <code>operations/pipeline-setup.md</code>, <code>monitoring/README.md</code>); they are out of date in places, so trust this page and the workflow files first.</p>
+<p>One document for how OneNGO is deployed, run and checked. Two repositories share the work: this private one builds, tests and publishes releases (<code>.github/workflows/release.yml</code>), and a separate <strong>public deploy repository</strong> (<code>one-ngo-deploy</code>, named by <code>vars.DEPLOY_REPO</code>) holds no source and deploys those releases behind GitHub environments, which are free only on public repositories. The workflow files in each repository&#39;s <code>.github/workflows/</code> and scripts in its <code>.github/scripts/</code> are the source of truth for each step; the deploy repository&#39;s <code>README.md</code> has its setup checklist. This page also holds the former pipeline setup guide (sections 6 and 7) and the monitoring README (section 8). The longer earlier texts are kept in <code>docs/deleted/</code> (<code>operations/deployment-plan.html</code>, <code>operations/devops-handover.md</code>, <code>operations/pipeline-setup.md</code>, <code>monitoring/README.md</code>); they are out of date in places, so trust this page and the workflow files first.</p>
 <p>Never paste a secret into a document, a commit, a pipeline file or a ticket.</p>
 <h3 id="deployment--1-shape">1. Shape</h3>
 <div class="tw"><table>
@@ -6160,15 +6160,15 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td>Stage</td>
-<td>Cloud Run (<code>ngo</code>, <code>ngo-console</code>) in its own Google Cloud project, deployed from <code>develop</code></td>
+<td>Cloud Run (<code>ngo</code>, <code>ngo-console</code>) in its own Google Cloud project, running releases built from <code>develop</code></td>
 </tr>
 <tr>
 <td>Pipeline</td>
-<td>GitHub Actions. <code>main</code> deploys production. <code>develop</code> runs the gate and deploys stage</td>
+<td>GitHub Actions in two repositories. Here, a merge to <code>develop</code> or <code>main</code> runs the gate, builds, and publishes a GitHub Release with the deploy bundle. The public deploy repository downloads that bundle and deploys <code>develop</code> releases to stage and <code>main</code> releases to production, after a reviewer approves</td>
 </tr>
 <tr>
 <td>Credentials</td>
-<td>Workload identity federation. Production trusts only <code>refs/heads/main</code>, stage only <code>develop</code>. No key files</td>
+<td>Workload identity federation, trusted only by the deploy repository (matched by its numeric ID), only from its <code>main</code> branch, and only in the matching GitHub environment (<code>stage</code> or <code>prod</code>). This repository never talks to Google Cloud. Two GitHub Apps join the repositories: one may only start the deploy workflow, the other may only read this repository&#39;s Releases. No key files</td>
 </tr>
 <tr>
 <td>Console access</td>
@@ -6288,7 +6288,7 @@ interface PeopleMapping {
 </tbody></table></div>
 <p><strong>Console and sign-in.</strong> Operators with the <code>sign_in</code> grant set each organisation&#39;s sign-in policy, shared-provider opt-in and own OpenID providers, with a fresh step-up and a reason, audited without secrets. Provider secrets live in <code>connector.secret_enc</code> under <code>ENCRYPTION_KEY</code>, so the console gets the main <code>ENCRYPTION_KEY</code> (and <code>_PREVIOUS</code> during rotation) beside its own <code>OPERATOR_ENCRYPTION_KEY</code>. It reads the non-secret <code>OIDC_*</code> values and never <code>OIDC_CLIENT_SECRET</code>. The first operator is inserted in SQL (local development: <code>utilities/seed/console-operator.sql</code>). In production the database administrator creates the first operator once with <code>utilities/access/create-first-operator.sql</code>, using the issuer and subject the console shows when it refuses a sign-in (see <a href="developer.html#first-operator">Developer guide, first console account</a>).</p>
 <p><strong>OAuth connectors.</strong> An organisation&#39;s administrator registers the redirect <code>&lt;PUBLIC_BASE_URL&gt;/api/connectors/oauth/callback</code> with the provider, so <code>PUBLIC_BASE_URL</code> must be exact. Losing the key means reconnecting every oauth connector.</p>
-<p><strong>GitHub environment variables</strong> (set in each of <code>prod</code> and <code>stage</code> at <strong>environment level</strong>, never at repository level, or stage and production would share one value, including the Google Cloud project). Not secret, but kept per environment.</p>
+<p><strong>GitHub environment variables</strong> (in the <strong>deploy repository</strong>, set in each of <code>prod</code> and <code>stage</code> at <strong>environment level</strong>, never at repository level, or stage and production would share one value, including the Google Cloud project). Not secret, but kept per environment, and visible in that public repository&#39;s logs. Each environment also needs <code>SOURCE_REPO</code> (this repository, <code>&lt;owner&gt;/one-ngo</code>) and <code>READER_APP_CLIENT_ID</code> (the <code>onengo-release-reader</code> GitHub App).</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -6348,8 +6348,8 @@ interface PeopleMapping {
 <td>The Identity-Aware Proxy audience for the console (<code>OPERATOR_IAP_AUDIENCE</code>)</td>
 </tr>
 </tbody></table></div>
-<p>Browser tests only (<code>e2e-test.yml</code>), optional: <code>E2E_ORG</code>, <code>E2E_CONSOLE</code>, <code>CONSOLE_E2E_OPERATOR</code>.</p>
-<p><strong>GitHub environment secrets</strong> (each of <code>prod</code> and <code>stage</code>). Never paste a value into a file, an issue or a chat. Do not reuse a value between main and console.</p>
+<p><strong>This repository&#39;s settings</strong> (repository level; private repositories on the free plan have no environments): <code>DEPLOY_REPO</code>, <code>DISPATCH_APP_CLIENT_ID</code> and secret <code>DISPATCH_APP_PRIVATE_KEY</code> (the <code>onengo-release-dispatch</code> GitHub App), optional <code>DEPLOY_DISPATCH=false</code> to publish without deploying. Browser tests (<code>e2e-test.yml</code>): <code>STAGE_APP_URL</code>, <code>STAGE_CONSOLE_URL</code>, <code>PROD_APP_URL</code>, <code>PROD_CONSOLE_URL</code>, optional <code>E2E_ORG</code>, <code>E2E_CONSOLE</code>, <code>CONSOLE_E2E_OPERATOR</code>, and secret <code>E2E_PASSWORD</code>.</p>
+<p><strong>GitHub environment secrets</strong> (in the deploy repository, each of <code>prod</code> and <code>stage</code>; it has no repository-level secrets). Never paste a value into a file, an issue or a chat. Do not reuse a value between main and console.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -6394,8 +6394,8 @@ interface PeopleMapping {
 <td>Stage only: bearer secret for the hourly <code>/internal/tick</code>. Production uses App Engine cron</td>
 </tr>
 <tr>
-<td><code>E2E_PASSWORD</code></td>
-<td>Optional: seeded test member password for <code>e2e-test.yml</code></td>
+<td><code>READER_APP_PRIVATE_KEY</code></td>
+<td>Key of the <code>onengo-release-reader</code> GitHub App: a read-only token for this repository&#39;s Releases, minted per job</td>
 </tr>
 </tbody></table></div>
 <p>A value required for production must be non-empty: the store step refuses to write an empty one and fails the run. SMTP, gateway and connector credentials are optional; organisations set their own gateway and mail in the app.</p>
@@ -6432,40 +6432,50 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <td>Two parallel jobs and a <strong>CI gate</strong> that fails unless both pass: typecheck, build and every vitest test against a throwaway <code>postgres:16</code> (including the artifact test that starts the real bundle and checks two clean builds match); and <code>npm run ci:audit</code> (high-severity production dependency findings). Deploys nothing</td>
 </tr>
 <tr>
-<td><code>deploy.yml</code></td>
+<td><code>release.yml</code></td>
 <td>Push to <code>develop</code> or <code>main</code></td>
-<td>Runs the gate again, works out the release version from <code>package.json</code>, calls the deploy workflow below, and pushes the release tag only after that deploy succeeds</td>
+<td>Runs the gate again, works out the release version from <code>package.json</code>, builds both servers, packages them (<code>.github/scripts/package-release.mjs</code>: <code>dist/</code>, <code>app.yaml</code>, <code>cron.yaml</code> and a <code>manifest.json</code>; it refuses source maps, TypeScript, <code>src/</code> folders and filled-in manifests), creates the tag and a GitHub Release with <code>onengo-&lt;version&gt;.tgz</code> and its <code>.sha256</code>, then starts <code>deploy.yml</code> in the deploy repository with the target and version</td>
 </tr>
 <tr>
-<td><code>deploy-cloudrun.yml</code></td>
-<td>After the gate on <code>develop</code></td>
-<td>Builds both servers, migrates the stage database, syncs the stage secrets to Secret Manager, deploys <code>ngo</code> and <code>ngo-console</code> (512 MiB, 1 CPU, min 0, max 1), tags the revision <code>candidate</code>, moves traffic once <code>/health</code> answers, checks the public addresses, returns traffic on failure. Cloud Scheduler posts <code>/internal/tick</code> hourly</td>
+<td><code>deploy.yml</code> (deploy repository)</td>
+<td>Started by <code>release.yml</code>, or by hand there</td>
+<td>Checks the request (stage takes <code>x.y.z-develop.N</code>, prod <code>x.y.z</code>), calls one of the two workflows below, and after a successful deploy pushes <code>stage/&lt;version&gt;</code> or <code>prod/&lt;version&gt;</code> in the deploy repository: the record of what each environment has run. Inside the environment job, <code>fetch-release</code> refuses the bundle unless the Release and its files were made by <code>github-actions[bot]</code>, the sha256 matches, and <code>manifest.json</code> names the tag&#39;s version and commit. The bundle never leaves the runner</td>
 </tr>
 <tr>
-<td><code>deploy-gcp.yml</code></td>
-<td>After the gate on <code>main</code>, or a manual run on <code>main</code></td>
-<td>Required reviewer on <code>prod</code>; build from the exact commit; fill the non-secret <code>REPLACE_WITH_</code> placeholders in <code>app.yaml</code> (a missing one stops here, before anything changes); record the serving versions; <code>deploy:prepare</code> with the owner URL; <code>store-prod-config.mjs</code> writes each service&#39;s settings from GitHub secrets to its Secret Manager secret over stdin (never printed; the two newest versions are kept; the runtime account gets <code>secretAccessor</code> on its own secret); deploy both services <code>--no-promote</code> as <code>v&lt;tag&gt;-r&lt;run&gt;</code>; <code>.github/scripts/smoke-test.mjs</code> checks each new version (main: <code>/health</code> <code>{&quot;status&quot;:&quot;ok&quot;}</code>, <code>/ready</code> <code>{&quot;status&quot;:&quot;ready&quot;}</code> which proves the database answers, and <code>/sign-in</code>; console, behind IAP: <code>/health</code> only); move traffic; curl the public addresses; roll back on failure; deploy <code>cron.yaml</code>. At start-up <code>dist/bootstrap.js</code> reads its secret, puts the values in the environment and starts the server; a missing secret, or a setting <code>app.yaml</code> still sets, stops the instance before it serves traffic</td>
+<td><code>deploy-cloudrun.yml</code> (deploy repository)</td>
+<td>Target <code>stage</code></td>
+<td>Fetches the bundle (nothing is built), migrates the stage database with the release&#39;s own <code>dist/deploy.js</code>, syncs the stage secrets to Secret Manager, deploys <code>ngo</code> and <code>ngo-console</code> (512 MiB, 1 CPU, min 0, max 1), tags the revision <code>candidate</code>, moves traffic once <code>/health</code> answers, checks the public addresses, returns traffic on failure. Cloud Scheduler posts <code>/internal/tick</code> hourly</td>
 </tr>
 <tr>
-<td><code>rollback.yml</code></td>
+<td><code>deploy-gcp.yml</code> (deploy repository)</td>
+<td>Target <code>prod</code></td>
+<td>Required reviewer on <code>prod</code>; fetch the bundle and require a <code>stage/&lt;version&gt;-develop.N</code> tag whose source commit is in this release&#39;s history; fill the non-secret <code>REPLACE_WITH_</code> placeholders in <code>app.yaml</code> (a missing one stops here, before anything changes); record the serving versions; the release&#39;s <code>dist/deploy.js</code> with the owner URL; <code>store-prod-config.mjs</code> writes each service&#39;s settings from GitHub secrets to its Secret Manager secret over stdin (never printed; the two newest versions are kept; the runtime account gets <code>secretAccessor</code> on its own secret); deploy both services <code>--no-promote</code> as <code>v&lt;tag&gt;-r&lt;run&gt;</code>; <code>.github/scripts/smoke-test.mjs</code> checks each new version (main: <code>/health</code> <code>{&quot;status&quot;:&quot;ok&quot;}</code>, <code>/ready</code> <code>{&quot;status&quot;:&quot;ready&quot;}</code> which proves the database answers, and <code>/sign-in</code>; console, behind IAP: <code>/health</code> only); move traffic; curl the public addresses; roll back on failure; deploy <code>cron.yaml</code>. At start-up <code>dist/bootstrap.js</code> reads its secret, puts the values in the environment and starts the server; a missing secret, or a setting <code>app.yaml</code> still sets, stops the instance before it serves traffic</td>
+</tr>
+<tr>
+<td><code>rollback.yml</code> (deploy repository)</td>
 <td>Manual run</td>
 <td>Moves traffic back to an earlier version or revision (see below)</td>
 </tr>
 <tr>
-<td><code>e2e-test.yml</code></td>
-<td>Manual run only</td>
-<td>Browser (Playwright) tests against a deployed environment. Choose the target (<code>stage</code> or <code>prod</code>) and the suite (<code>full</code> or <code>selected</code>), and optionally a title filter or an address. See below</td>
+<td><code>lint.yml</code> (deploy repository)</td>
+<td>Pull requests and pushes to its <code>main</code></td>
+<td>actionlint, shellcheck, and its rules: no <code>pull_request_target</code>, secrets only in environment jobs, actions pinned to commit hashes, no bundle uploaded as a (public) artifact, no secret in an App Engine placeholder</td>
 </tr>
 <tr>
-<td><code>cleanup.yml</code></td>
+<td><code>e2e-test.yml</code></td>
+<td>Manual run only</td>
+<td>Browser (Playwright) tests against a deployed environment, run here so the report stays private. Choose the target (<code>stage</code> or <code>prod</code>) and the suite (<code>full</code> or <code>selected</code>), and optionally a title filter or an address. See below</td>
+</tr>
+<tr>
+<td><code>cleanup.yml</code> (deploy repository)</td>
 <td>See section 5</td>
 <td></td>
 </tr>
 </tbody></table></div>
-<p><strong>Tags.</strong> Every deploy is of a tag from <code>version</code> in the root <code>package.json</code>: <code>develop</code> gets <code>&lt;version&gt;-develop.&lt;n&gt;</code>, <code>main</code> gets <code>&lt;version&gt;</code>. Raise <code>version</code> before the next merge; a merge that repeats a tagged version stops at the tag job. A re-run on a tagged commit reuses its tag. The tag is pushed only after the deploy succeeds, so a failed deploy leaves no tag. <strong>Production only ships what went through stage:</strong> the tag job refuses a production release unless a <code>&lt;version&gt;-develop.N</code> tag is in the commit&#39;s history, so merge <code>develop</code> into <code>main</code> with a merge commit or fast-forward, not a squash. App Engine versions are named <code>v&lt;tag with dots as hyphens&gt;-r&lt;run&gt;</code> and Cloud Run revisions end in the same.</p>
-<p><strong>Rollback (<code>rollback.yml</code>).</strong> Run it by hand, choose <code>stage</code> or <code>prod</code>, and give the previous App Engine version (prod) or Cloud Run revision (stage) names for the main service and the console; the deploy summary lists them. The target environment&#39;s reviewers approve first. It moves traffic only and does not undo migrations, which is why every migration must work with the release before it. The first-ever deploy has no earlier version, so there is nothing to roll back to.</p>
-<p><strong>Gates that block a merge or deploy:</strong> typecheck; all builds (both servers, both web apps, the guide); unit, PostgreSQL and row-level-security tests; the bundle test; the console manifest test (the console stays <code>service: console</code> with no IAP, so nobody quietly reverts the access model); the dependency audit; the <code>prod</code> approval; the placeholder check.</p>
-<p><strong>Browser tests (<code>e2e-test.yml</code>).</strong> No deploy starts them; run the workflow from the Actions tab when you want them. The tests come from the branch or tag chosen in &quot;Use workflow from&quot;. Addresses come from the target environment&#39;s <code>PUBLIC_BASE_URL</code> and <code>CONSOLE_PUBLIC_BASE_URL</code> unless you type one in.</p>
+<p><strong>Tags.</strong> Every deploy is of a tag from <code>version</code> in the root <code>package.json</code>: <code>develop</code> gets <code>&lt;version&gt;-develop.&lt;n&gt;</code>, <code>main</code> gets <code>&lt;version&gt;</code>. Raise <code>version</code> before the next merge; a merge that repeats a tagged version stops at the tag job. A re-run on a tagged commit reuses its tag and Release. The tag here means &quot;built and published&quot;; what was deployed is the deploy repository&#39;s <code>stage/&lt;version&gt;</code> and <code>prod/&lt;version&gt;</code> tags, pushed only after a deploy succeeds. <strong>Production only ships what went through stage:</strong> <code>release.yml</code> refuses a production release unless a <code>&lt;version&gt;-develop.N</code> tag is in the commit&#39;s history, and the production deploy refuses one unless a <code>stage/&lt;version&gt;-develop.N</code> tag covers it, so merge <code>develop</code> into <code>main</code> with a merge commit or fast-forward, not a squash. App Engine versions are named <code>v&lt;tag with dots as hyphens&gt;-r&lt;run&gt;</code> and Cloud Run revisions end in the same.</p>
+<p><strong>Rollback (<code>rollback.yml</code>, deploy repository).</strong> Run it by hand, choose <code>stage</code> or <code>prod</code>, and give the previous App Engine version (prod) or Cloud Run revision (stage) names for the main service and the console; the deploy summary lists them. The target environment&#39;s reviewers approve first. It moves traffic only and does not undo migrations, which is why every migration must work with the release before it. The first-ever deploy has no earlier version, so there is nothing to roll back to.</p>
+<p><strong>Gates that block a merge or deploy:</strong> typecheck; all builds (both servers, both web apps, the guide); unit, PostgreSQL and row-level-security tests; the bundle test; the console manifest test (the console stays <code>service: console</code> with no IAP, so nobody quietly reverts the access model); the dependency audit; the bundle check in <code>package-release.mjs</code>; the release checks in <code>fetch-release</code>; the stage proof; the <code>prod</code> approval; the placeholder check. On the free plan this private repository cannot require the CI gate before a merge, but a merge whose gate fails never becomes a Release.</p>
+<p><strong>Browser tests (<code>e2e-test.yml</code>).</strong> No deploy starts them; run the workflow from this repository&#39;s Actions tab when you want them. The tests come from the branch or tag chosen in &quot;Use workflow from&quot;. Addresses come from the repository variables <code>STAGE_APP_URL</code> / <code>STAGE_CONSOLE_URL</code> or <code>PROD_APP_URL</code> / <code>PROD_CONSOLE_URL</code> unless you type one in.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -6485,9 +6495,9 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <td><code>stage</code> only; the workflow refuses it on <code>prod</code>. The stage database needs the Riverbank seed (<code>utilities/data/dev-seed.sql</code>)</td>
 </tr>
 </tbody></table></div>
-<p>Specs that need something stage lacks (a mailbox, the payment fixture) skip themselves with a reason. Optional settings on the stage environment: variable <code>E2E_ORG</code> and secret <code>E2E_PASSWORD</code> (the seeded organisation and member password; defaults <code>riverbank</code> and <code>Password@01</code>), and variable <code>E2E_CONSOLE=true</code> with <code>CONSOLE_E2E_OPERATOR</code> to include the operator console journeys. A <code>prod</code> run waits for the <code>prod</code> reviewers like a deploy does. The report is kept as an artifact for seven days.</p>
+<p>Specs that need something stage lacks (a mailbox, the payment fixture) skip themselves with a reason. Optional repository settings: variable <code>E2E_ORG</code> and secret <code>E2E_PASSWORD</code> (the seeded organisation and member password; defaults <code>riverbank</code> and <code>Password@01</code>), and variable <code>E2E_CONSOLE=true</code> with <code>CONSOLE_E2E_OPERATOR</code> to include the operator console journeys. A <code>prod</code> run needs no approval: it can only run the read-only <code>selected</code> suite. The report can hold screenshots and traces, so it stays here as a private artifact for seven days.</p>
 <h3 id="deployment--5-cleanup">5. Cleanup</h3>
-<p><code>cleanup.yml</code> is separate from releases. Mon, Wed, Fri 17:00 UTC it runs as a <strong>dry run</strong> and reports what it would delete. To delete, run it from Actions with dry run unticked. Both need a <code>prod</code> reviewer. It keeps every App Engine version that has traffic plus the newest five per service (a version whose traffic split cannot be read is kept), deletes staging-bucket files older than three days, and deletes untagged Artifact Registry images. The schedule only fires once the file is on the default branch.</p>
+<p><code>cleanup.yml</code> (deploy repository) is separate from releases. It runs only by hand, as a <strong>dry run</strong> unless you untick it, and every run needs a <code>prod</code> reviewer. Its report is public, like everything in that repository; it names versions and files, never secret values. It keeps every App Engine version that has traffic plus the newest five per service (a version whose traffic split cannot be read is kept), deletes staging-bucket files older than three days, and deletes untagged Artifact Registry images.</p>
 <h3 id="deployment--6-one-time-setup">6. One-time setup</h3>
 <p><strong>Database</strong> (PostgreSQL 15+ with <code>pg_trgm</code>). The serving logins can only be granted group roles that the first <code>deploy:prepare</code> creates, so do this once by hand:</p>
 <pre><code class="language-powershell">npm ci
@@ -6510,22 +6520,24 @@ gcloud iam service-accounts create ngo-main    --display-name &quot;NGO main run
 gcloud iam service-accounts create ngo-console --display-name &quot;NGO console runtime&quot;
 # each runtime account needs only roles/logging.logWriter
 
-$REPO = &quot;OWNER/REPO&quot;
+$REPO = &quot;OWNER/one-ngo-deploy&quot;                       # the public deploy repository, never this one
+$REPO_ID = gh api repos/$REPO --jq .id
+$OWNER_ID = gh api repos/$REPO --jq .owner.id
 $NUMBER = gcloud projects describe $PROJECT --format=&quot;value(projectNumber)&quot;
 gcloud iam service-accounts create gha-deploy --display-name &quot;GitHub Actions deploy&quot;
 gcloud iam workload-identity-pools create github --location=global
 gcloud iam workload-identity-pools providers create-oidc github-repo `
   --location=global --workload-identity-pool=github `
   --issuer-uri=&quot;https://token.actions.githubusercontent.com&quot; `
-  --attribute-mapping=&quot;google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref&quot; `
-  --attribute-condition=&quot;assertion.repository==&#39;$REPO&#39; &amp;&amp; assertion.ref==&#39;refs/heads/main&#39;&quot;
+  --attribute-mapping=&quot;google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.environment=assertion.environment&quot; `
+  --attribute-condition=&quot;assertion.repository_id==&#39;$REPO_ID&#39; &amp;&amp; assertion.repository_owner_id==&#39;$OWNER_ID&#39; &amp;&amp; assertion.ref==&#39;refs/heads/main&#39; &amp;&amp; assertion.environment==&#39;prod&#39;&quot;
 gcloud iam service-accounts add-iam-policy-binding &quot;gha-deploy@$PROJECT.iam.gserviceaccount.com&quot; `
   --role roles/iam.workloadIdentityUser `
   --member &quot;principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO&quot;
 </code></pre>
 <p>Deploy account roles (a starting set; tighten after the first run, since a permission error names the missing role): <code>appengine.deployer</code>, <code>appengine.serviceAdmin</code>, <code>appengine.appViewer</code>, <code>cloudbuild.builds.editor</code>, <code>storage.objectAdmin</code> on the App Engine staging buckets, <code>cloudscheduler.admin</code>, <code>iam.serviceAccountUser</code> on both runtime accounts, and <code>artifactregistry.repoAdmin</code> only if a dry run reports images. Do not give <code>appengine.appCreator</code>. The production store step also needs Secret Manager access (<code>secretmanager.admin</code> was the role used to write secrets and bind the runtime accounts), and stage needs <code>run.admin</code>; an earlier guide listed <code>appengine.appAdmin</code> and <code>storage.admin</code> instead of the narrower roles above. Use three accounts: the deploy account (used by GitHub), the main runtime account and the console runtime account, and give the deploy account <code>iam.serviceAccountUser</code> on the two runtime accounts. Create the production App Engine app once (<code>gcloud app create --region=asia-south1</code>); the production workflow stops if it does not exist. Production and stage must be separate projects. The runtime accounts never need a key file: they read their secrets with their own identity.</p>
-<p><strong>Stage.</strong> A second project (so stage does not use production&#39;s App Engine hours) with Cloud Run, Cloud Build, Secret Manager, Cloud Scheduler and IAM Credentials enabled, two runtime accounts and a deploy account whose identity trusts only <code>develop</code>. Its own database and four logins, never production&#39;s. Leave <code>PUBLIC_BASE_URL</code> and <code>CONSOLE_PUBLIC_BASE_URL</code> empty on the first run (the health check uses the Cloud Run addresses), then copy the URLs from the deploy summary into them and run again <strong>before anyone signs in</strong>, because the first revision advertises <code>https://pending.invalid</code>.</p>
-<p><strong>GitHub.</strong> Add the remote and push. Create environment <code>prod</code> with a required reviewer, deployment branches limited to <code>main</code>, and the variables and secrets above. Create <code>stage</code> with no reviewer, limited to <code>develop</code>. Protect <code>main</code> and <code>develop</code>: require a pull request and the single <strong>CI gate</strong> check (not the individual jobs, so later jobs join the gate without changing the rule). Set workflow permissions to read-only by default. Consider pinning actions to commit hashes with Dependabot.</p>
+<p><strong>Stage.</strong> A second project (so stage does not use production&#39;s App Engine hours) with Cloud Run, Cloud Build, Secret Manager, Cloud Scheduler and IAM Credentials enabled, two runtime accounts and a deploy account whose identity trusts only the deploy repository&#39;s <code>stage</code> environment (the same condition with <code>assertion.environment==&#39;stage&#39;</code>; <code>setup/gcp-wif.sh</code> in the deploy repository writes it, and moves an existing provider over). Its own database and four logins, never production&#39;s. Leave <code>PUBLIC_BASE_URL</code> and <code>CONSOLE_PUBLIC_BASE_URL</code> empty on the first run (the health check uses the Cloud Run addresses), then copy the URLs from the deploy summary into them and run again <strong>before anyone signs in</strong>, because the first revision advertises <code>https://pending.invalid</code>.</p>
+<p><strong>GitHub.</strong> Follow the deploy repository&#39;s <code>README.md</code>, &quot;One-time setup&quot;. In short: create the empty public deploy repository and push it; create the two GitHub Apps (<code>onengo-release-dispatch</code>: Actions read and write, installed on the deploy repository only; <code>onengo-release-reader</code>: Contents read, installed on this repository only); run its <code>setup/github-settings.sh</code>, which creates <code>prod</code> (required reviewers) and <code>stage</code>, both limited to its <code>main</code>, a ruleset on <code>main</code>, read-only workflow permissions and an approval for every outside contributor&#39;s run; set the variables and secrets above in those environments; then set this repository&#39;s settings. Here, set workflow permissions to read-only by default and turn on immutable releases if offered. Branch protection is not available on a free private repository; if it becomes available, require the single <strong>CI gate</strong> check on <code>main</code> and <code>develop</code>.</p>
 <p><strong>Staging for O1 and O6</strong> needs a staging service in <code>asia-south1</code> and a staging PostgreSQL (Mumbai where offered), loaded with test data only.</p>
 <p><strong>What the pipeline creates in Google Cloud</strong> (you do not create these by hand):</p>
 <div class="tw"><table>
@@ -6562,7 +6574,7 @@ gcloud iam service-accounts add-iam-policy-binding &quot;gha-deploy@$PROJECT.iam
 <td>Hourly call to <code>/internal/tick</code></td>
 </tr>
 </tbody></table></div>
-<p><strong>First run.</strong> (1) Create the two projects, service accounts and workload identity. (2) Create <code>stage</code> and <code>prod</code> with the protection rules above. (3) Set every variable and secret in both. (4) Create the App Engine app in production. (5) Merge to <code>develop</code>; confirm the stage deploy succeeds and the <code>&lt;version&gt;-develop.1</code> tag appears. (6) Merge <code>develop</code> into <code>main</code> with a merge commit and approve the <code>prod</code> run. (7) Confirm the new version holds no secret values: <code>gcloud app versions describe &lt;version&gt; --service=default --project &lt;project&gt;</code>; its <code>env_variables</code> must not contain database URLs, <code>TOKEN_SECRET</code> or <code>ENCRYPTION_KEY</code>. (8) Run <code>e2e-test.yml</code> against stage with suite <code>selected</code>.</p>
+<p><strong>First run.</strong> (1) Create the two projects, service accounts and workload identity. (2) Create the deploy repository, the two GitHub Apps, and <code>stage</code> and <code>prod</code> with the protection rules above. (3) Set every variable and secret in both. (4) Create the App Engine app in production. (5) Merge to <code>develop</code> with <code>DEPLOY_DISPATCH=false</code>; confirm the <code>&lt;version&gt;-develop.1</code> Release appears with its bundle, then run <code>Deploy</code> in the deploy repository with target <code>stage</code> and that version, and confirm <code>stage/&lt;version&gt;-develop.1</code> appears there. Remove <code>DEPLOY_DISPATCH</code> once that works. (6) Merge <code>develop</code> into <code>main</code> with a merge commit and approve the <code>prod</code> run in the deploy repository. (7) Confirm the new version holds no secret values: <code>gcloud app versions describe &lt;version&gt; --service=default --project &lt;project&gt;</code>; its <code>env_variables</code> must not contain database URLs, <code>TOKEN_SECRET</code> or <code>ENCRYPTION_KEY</code>. (8) Run <code>e2e-test.yml</code> against stage with suite <code>selected</code>.</p>
 <p><strong>Before the first production deploy.</strong> Delete any App Engine versions deployed before the Secret Manager change: they still hold the old plaintext values. Rotate the production database passwords and <code>TOKEN_SECRET</code> (rotating <code>TOKEN_SECRET</code> signs everyone out; rotating <code>ENCRYPTION_KEY</code> is separate, because stored values are encrypted with it). Limit who can read Secret Manager on the production project.</p>
 <p><strong>Troubleshooting.</strong></p>
 <div class="tw"><table>
@@ -6597,6 +6609,18 @@ gcloud iam service-accounts add-iam-policy-binding &quot;gha-deploy@$PROJECT.iam
 <td>The release has not gone through stage; deploy it from <code>develop</code> first</td>
 </tr>
 <tr>
+<td><code>No stage/&lt;version&gt;-develop.N tag here</code> (deploy repository)</td>
+<td>No release of this version has been deployed to stage successfully. Deploy one to stage first, or check that <code>main</code> was merged from <code>develop</code> without a squash</td>
+</tr>
+<tr>
+<td><code>Release X is a draft, lacks onengo-X.tgz ..., or was not made by the release workflow</code></td>
+<td>The Release was created or edited by hand, or <code>release.yml</code> failed before attaching the bundle. Re-run <code>release.yml</code> on that commit</td>
+</tr>
+<tr>
+<td><code>Tag X does not exist in &lt;owner&gt;/one-ngo</code></td>
+<td>Wrong version typed, or the <code>onengo-release-reader</code> App is not installed on this repository</td>
+</tr>
+<tr>
 <td>Production instances fail to start</td>
 <td>Read the start-up log for <code>Start-up failed:</code>; it names the setting that is wrong, never its value</td>
 </tr>
@@ -6606,10 +6630,10 @@ gcloud iam service-accounts add-iam-policy-binding &quot;gha-deploy@$PROJECT.iam
 <li>Merge the branch into <code>develop</code>, then <code>develop</code> into <code>main</code> once the gate is green on a pull request.</li>
 <li>Create the Google Cloud project, App Engine app, service accounts and workload identity.</li>
 <li>Create the database, run the first <code>deploy:prepare</code>, create the four logins.</li>
-<li>Create <code>prod</code> and add the variables and secrets.</li>
-<li>Protect <code>main</code> and <code>develop</code> with the CI gate.</li>
+<li>Create the public deploy repository and the two GitHub Apps; run its <code>setup/github-settings.sh</code> and <code>setup/gcp-wif.sh</code>.</li>
+<li>Add the variables and secrets to its <code>stage</code> and <code>prod</code>, and this repository&#39;s <code>DEPLOY_REPO</code> and dispatch App settings.</li>
 <li>Register the public addresses with the identity provider (console redirect <code>/op/auth/callback</code>), Google sign-in (<code>/api/auth/oidc/callback</code>) if used, and connectors (<code>/api/connectors/oauth/callback</code>).</li>
-<li>Push to <code>main</code>, approve, read the deploy summary and write down the release name.</li>
+<li>Push to <code>main</code>, approve the <code>prod</code> run in the deploy repository, read the deploy summary and write down the release name.</li>
 <li>Create the first console account (<a href="developer.html#first-operator">Developer guide</a>), after the console is deployed.</li>
 <li>Rehearse a failed release once, before real data is in: deploy a build whose <code>/health</code> does not answer and watch traffic return.</li>
 <li>Run Cleanup (production) once as a dry run and read the report before deleting anything.</li>

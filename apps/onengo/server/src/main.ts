@@ -1,5 +1,3 @@
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   auditArchiveFromEnvironment,
   connectorHttpFromEnvironment,
@@ -95,7 +93,6 @@ const app = buildServer(platform.http, {
   corsOrigins: corsOrigins(process.env.CORS_ORIGINS),
   productName: process.env.ONENGO_PRODUCT_NAME,
   webRoot: process.env.WEB_ROOT ?? PATHS.web,
-  guideRoot: process.env.GUIDE_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'onengo-guide', 'web', 'dist', 'guide', 'browser'),
   schemaDir: PATHS.schemas,
 });
 const port = Number(process.env.PORT ?? 8080);

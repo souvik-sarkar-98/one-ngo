@@ -4,7 +4,7 @@ name: Browser tests
 # Run by hand from the Actions tab. No deploy workflow starts it.
 #
 #   target  stage   the Cloud Run environment
-#           prod    the App Engine environment (the "prod" reviewers approve the run)
+#           prod    the App Engine environment (suite "selected" only)
 #   suite   full      every spec and journey in tests/e2e/specs. It signs in as the
 #                     seeded Riverbank members and WRITES records, so it runs on
 #                     stage only. Stage's database must hold the Riverbank seed
@@ -14,10 +14,15 @@ name: Browser tests
 #                     console sign-in pages. Safe on either target.
 #
 # The tests come from the branch or tag chosen in "Use workflow from". The
-# addresses come from the target environment's PUBLIC_BASE_URL and
-# CONSOLE_PUBLIC_BASE_URL variables unless you type one in.
+# addresses come from the repository variables STAGE_APP_URL / STAGE_CONSOLE_URL
+# or PROD_APP_URL / PROD_CONSOLE_URL unless you type one in. Deploys run in the
+# public deploy repository; this one has no environments, so its settings are
+# repository-level.
 #
-# Optional settings on the stage environment (or the repository):
+# The Playwright report can hold screenshots, traces and request bodies, so it
+# stays here, as an artifact of this private repository.
+#
+# Optional repository settings:
 #   vars.E2E_ORG, secrets.E2E_PASSWORD  seeded organisation and member password
 #   vars.E2E_CONSOLE = true             also run the operator console journeys
 #                                       (vars.CONSOLE_E2E_OPERATOR names the operator)
@@ -42,11 +47,11 @@ on:
         required: false
         type: string
       app_url:
-        description: 'App address, if not the environment PUBLIC_BASE_URL (optional)'
+        description: 'App address, if not the STAGE_APP_URL / PROD_APP_URL variable (optional)'
         required: false
         type: string
       console_url:
-        description: 'Console address, if not the environment CONSOLE_PUBLIC_BASE_URL (optional)'
+        description: 'Console address, if not the STAGE_CONSOLE_URL / PROD_CONSOLE_URL variable (optional)'
         required: false
         type: string
 
@@ -62,7 +67,6 @@ jobs:
     name: ${{ inputs.suite }} browser tests on ${{ inputs.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    environment: ${{ inputs.target }}
     steps:
       # Inputs reach the shell only through env, never pasted into the script.
       - name: Check the request and find the addresses
@@ -72,8 +76,8 @@ jobs:
           SUITE: ${{ inputs.suite }}
           APP_INPUT: ${{ inputs.app_url }}
           CONSOLE_INPUT: ${{ inputs.console_url }}
-          APP_VAR: ${{ vars.PUBLIC_BASE_URL }}
-          CONSOLE_VAR: ${{ vars.CONSOLE_PUBLIC_BASE_URL }}
+          APP_VAR: ${{ inputs.target == 'prod' && vars.PROD_APP_URL || vars.STAGE_APP_URL }}
+          CONSOLE_VAR: ${{ inputs.target == 'prod' && vars.PROD_CONSOLE_URL || vars.STAGE_CONSOLE_URL }}
           HAS_PASSWORD: ${{ secrets.E2E_PASSWORD != '' && 'yes' || '' }}
         run: |
           set -euo pipefail
@@ -82,7 +86,7 @@ jobs:
             exit 1
           fi
           if [ "$SUITE" = full ] && [ -z "${HAS_PASSWORD:-}" ]; then
-            echo "::error::The full suite needs the E2E_PASSWORD secret on the $TARGET environment."
+            echo "::error::The full suite needs the E2E_PASSWORD repository secret."
             exit 1
           fi
           app="${APP_INPUT:-$APP_VAR}"
@@ -90,7 +94,7 @@ jobs:
           for pair in "app:$app" "console:$console"; do
             name="${pair%%:*}"; value="${pair#*:}"
             if [ -z "$value" ] && { [ "$name" = app ] || [ "$SUITE" = selected ]; }; then
-              echo "::error::No $name address. Set PUBLIC_BASE_URL / CONSOLE_PUBLIC_BASE_URL on the $TARGET environment, or type one in when you run this workflow."
+              echo "::error::No $name address. Set the ${TARGET^^}_APP_URL / ${TARGET^^}_CONSOLE_URL repository variables, or type one in when you run this workflow."
               exit 1
             fi
             case "$value" in ''|https://*|http://localhost*) ;; *) echo "::error::The $name address must start with https://"; exit 1 ;; esac

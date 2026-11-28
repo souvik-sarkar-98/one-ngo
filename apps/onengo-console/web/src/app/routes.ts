@@ -1,10 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn, type Routes } from '@angular/router';
 import type { OperatorActionContract } from '@onengo/platform/contracts';
-import { ActivityScreen } from './activity/activity.screen';
-import { FindScreen, OnboardScreen, StatusScreen } from './organisations/screens';
-import { SignInScreen } from './organisations/sign-in.screen';
-import { OperatorScreen, OperatorsScreen } from './operators/operators.screen';
 import { CallbackPage, SignInPage, StepUpPage } from './sign-in/sign-in.page';
 import { OperatorApi } from './services/operator-api';
 
@@ -21,18 +17,44 @@ const operatorGuard = (action: OperatorActionContract): CanActivateFn => async (
   }
 };
 
+const loadFind = () => import('./organisations/screens').then((m) => m.FindScreen);
+
 export const routes: Routes = [
   { path: 'sign-in', component: SignInPage },
   { path: 'auth/callback', component: CallbackPage },
   { path: 'step-up', component: StepUpPage },
-  { path: 'organisations', component: FindScreen, canActivate: [operatorGuard('status')] },
-  { path: 'organisations/find', component: FindScreen, canActivate: [operatorGuard('status')] },
-  { path: 'organisations/status', component: StatusScreen, canActivate: [operatorGuard('status')] },
-  { path: 'organisations/onboard', component: OnboardScreen, canActivate: [operatorGuard('onboard')] },
-  { path: 'organisations/sign-in', component: SignInScreen, canActivate: [operatorGuard('sign_in')] },
-  { path: 'operators', component: OperatorsScreen, canActivate: [operatorGuard('operators')] },
-  { path: 'operators/:id', component: OperatorScreen, canActivate: [operatorGuard('operators')] },
-  { path: 'activity', component: ActivityScreen, canActivate: [operatorGuard('audit')] },
+  { path: 'organisations', loadComponent: loadFind, canActivate: [operatorGuard('status')] },
+  { path: 'organisations/find', loadComponent: loadFind, canActivate: [operatorGuard('status')] },
+  {
+    path: 'organisations/status',
+    loadComponent: () => import('./organisations/screens').then((m) => m.StatusScreen),
+    canActivate: [operatorGuard('status')],
+  },
+  {
+    path: 'organisations/onboard',
+    loadComponent: () => import('./organisations/screens').then((m) => m.OnboardScreen),
+    canActivate: [operatorGuard('onboard')],
+  },
+  {
+    path: 'organisations/sign-in',
+    loadComponent: () => import('./organisations/sign-in.screen').then((m) => m.SignInScreen),
+    canActivate: [operatorGuard('sign_in')],
+  },
+  {
+    path: 'operators',
+    loadComponent: () => import('./operators/operators.screen').then((m) => m.OperatorsScreen),
+    canActivate: [operatorGuard('operators')],
+  },
+  {
+    path: 'operators/:id',
+    loadComponent: () => import('./operators/operators.screen').then((m) => m.OperatorScreen),
+    canActivate: [operatorGuard('operators')],
+  },
+  {
+    path: 'activity',
+    loadComponent: () => import('./activity/activity.screen').then((m) => m.ActivityScreen),
+    canActivate: [operatorGuard('audit')],
+  },
   { path: '', pathMatch: 'full', redirectTo: 'organisations' },
   { path: '**', redirectTo: 'organisations' },
 ];

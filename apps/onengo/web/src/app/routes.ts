@@ -109,7 +109,6 @@ const inShell: Routes = [
   // The child guard runs on every move between Builder screens, so a settings-only person who opens Theme cannot reach the rest.
   { path: 'builder', canActivate: [canConfigure, withText('builder')], canActivateChild: [canConfigure], loadChildren: () => import('./builder/builder.routes').then((m) => m.BUILDER_ROUTES) },
   { path: 'admin', canActivate: [administers, withText('admin')], loadChildren: () => import('./admin/admin.routes').then((m) => m.ADMIN_ROUTES) },
-  { path: 'guide', loadComponent: () => import('./guide-frame').then((m) => m.GuideFrame) },
 ];
 
 /** Screen text loads with the screens that show it: core with the shell and the bare screens, each area with its routes. */
