@@ -17,10 +17,10 @@ name: Release
 # requires a stage tag for the same version in the commit's history, so merge
 # develop into main with a merge commit or fast-forward, not a squash.
 #
-# Settings: vars.DEPLOY_REPO (<owner>/<name>), vars.DISPATCH_APP_CLIENT_ID and
-# secrets.DISPATCH_APP_PRIVATE_KEY (the onengo-release-dispatch GitHub App,
-# installed on the deploy repository only). Set vars.DEPLOY_DISPATCH to "false"
-# to publish Releases without starting a deploy.
+# Settings: vars.DEPLOY_REPO (<owner>/<name>) and secrets.DEPLOY_DISPATCH_TOKEN
+# (a fine-grained personal access token for the deploy repository only, with
+# Actions: read and write). Set vars.DEPLOY_DISPATCH to "false" to publish
+# Releases without starting a deploy.
 #
 # A manual run releases whichever of the two branches you choose in
 # "Use workflow from".
@@ -181,9 +181,10 @@ jobs:
       - name: Summary
         run: echo "### Published \`$VERSION\` (commit \`${GITHUB_SHA::10}\`)" >> "$GITHUB_STEP_SUMMARY"
 
-  # Starts the deploy in the public repository. The token comes from a GitHub
-  # App installed on the deploy repository only, lives for this job, and can do
-  # nothing but start workflows there. It cannot approve production.
+  # Starts the deploy in the public repository. The token is a fine-grained
+  # personal access token limited to the deploy repository with Actions: read
+  # and write, so it can do nothing but start workflows there. It cannot
+  # approve production.
   dispatch:
     name: Start the deploy
     needs: [version, publish]
@@ -206,18 +207,14 @@ jobs:
           fi
           echo "owner=${DEPLOY_REPO%%/*}" >> "$GITHUB_OUTPUT"
           echo "name=${DEPLOY_REPO#*/}" >> "$GITHUB_OUTPUT"
-      - id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.DISPATCH_APP_CLIENT_ID }}
-          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
-          owner: ${{ steps.repo.outputs.owner }}
-          repositories: ${{ steps.repo.outputs.name }}
-          permission-actions: write
       - name: Dispatch
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
         run: |
           set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Set the DEPLOY_DISPATCH_TOKEN secret (a fine-grained token for the deploy repository, Actions: read and write)."
+            exit 1
+          fi
           gh workflow run deploy.yml --repo "$DEPLOY_REPO" -f target="$TARGET" -f version="$VERSION"
           echo "### Deploy started: \`$VERSION\` to $TARGET in [$DEPLOY_REPO](${GITHUB_SERVER_URL}/${DEPLOY_REPO}/actions/workflows/deploy.yml)" >> "$GITHUB_STEP_SUMMARY"

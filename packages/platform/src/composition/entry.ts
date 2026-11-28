@@ -97,10 +97,38 @@ export function paymentProvidersFromEnvironment(env: Environment): PaymentProvid
   ];
 }
 
+/** Reads the CA from env. Supports raw PEM, PEM with literal "\n", or base64. */
+export function getCaFromEnv(): string | undefined {
+  const raw = process.env.DB_CA_CERT?.trim();
+  if (!raw) return undefined;
+  if (raw.includes("BEGIN CERTIFICATE")) {
+    console.log('Certificate found in environment variable. Encoding Type: raw');
+    return raw.replace(/\\n/g, "\n"); // handles single-line "\n" escaped values
+  }
+  console.log('Certificate found in environment variable. Encoding Type: base64');
+  // otherwise assume base64-encoded PEM
+  return Buffer.from(raw, "base64").toString("utf8");
+}
+
+/** Removes sslmode so it can't override the ssl object below. */
+export function stripSslMode(connectionString: string): string {
+  const url = new URL(connectionString);
+  if (url.searchParams.has("sslmode")) {
+    url.searchParams.delete("sslmode");
+    console.warn("SSL mode set. This will be ignored because we are using SSL certificates.");
+  }
+  return url.toString();
+}
+
 /** The deploy step's database, after the supported-version check. */
 export async function openDeployDatabase(env: Environment): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'DATABASE_OWNER_URL');
-  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) => PgDatabase.connect({ connectionString: url, maxConnections: 2 }))).db;
+  const ca = getCaFromEnv();
+  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) => PgDatabase.connect({
+    connectionString: ca ? stripSslMode(url) : url,
+    maxConnections: 2,
+    ...(ca ? { caCertificate: ca } : {})
+  }))).db;
 }
 
 /** The operator control-plane database. */

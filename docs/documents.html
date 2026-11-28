@@ -6516,8 +6516,8 @@ create role ngo_operator_runtime_login login password &#39;&lt;generated&gt;&#39
 gcloud config set project $PROJECT
 gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com cloudscheduler.googleapis.com iamcredentials.googleapis.com iam.googleapis.com cloudresourcemanager.googleapis.com logging.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com storage.googleapis.com
 gcloud app create --region=asia-south1        # permanent
-gcloud iam service-accounts create ngo-main    --display-name &quot;NGO main runtime&quot;
-gcloud iam service-accounts create ngo-console --display-name &quot;NGO console runtime&quot;
+gcloud iam service-accounts create onengo-main    --display-name &quot;NGO main runtime&quot;
+gcloud iam service-accounts create onengo-console --display-name &quot;NGO console runtime&quot;
 # each runtime account needs only roles/logging.logWriter
 
 $REPO = &quot;OWNER/one-ngo-deploy&quot;                       # the public deploy repository, never this one
