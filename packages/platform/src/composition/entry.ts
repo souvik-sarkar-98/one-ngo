@@ -39,8 +39,14 @@ function requiredDatabaseUrl(env: Environment, name: string): string {
 export function openServerDatabase(env: Environment): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'SYSTEM_DATABASE_URL');
   const runtimeConnectionString = requiredDatabaseUrl(env, 'RUNTIME_DATABASE_URL');
+  const ca = getCaFromEnv();
   return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
-    PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3) }),
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
+      maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3),
+      ...(ca ? { caCertificate: ca } : {})
+    })
   ).then(({ db }) => db);
 }
 
@@ -124,19 +130,27 @@ export function stripSslMode(connectionString: string): string {
 export async function openDeployDatabase(env: Environment): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'OWNER_DATABASE_URL');
   const ca = getCaFromEnv();
-  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) => PgDatabase.connect({
-    connectionString: ca ? stripSslMode(url) : url,
-    maxConnections: 2,
-    ...(ca ? { caCertificate: ca } : {})
-  }))).db;
+  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      maxConnections: 2,
+      ...(ca ? { caCertificate: ca } : {})
+    }))).db;
 }
 
 /** The operator control-plane database. */
 export function openOperatorDatabase(env: Environment = process.env): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'CONSOLE_SYSTEM_DATABASE_URL');
   const runtimeConnectionString = requiredDatabaseUrl(env, 'CONSOLE_RUNTIME_DATABASE_URL');
+  const ca = getCaFromEnv();
+
   return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
-    PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: 2 }),
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
+      maxConnections: 2,
+      ...(ca ? { caCertificate: ca } : {})
+    }),
   ).then(({ db }) => db);
 }
 
