@@ -15,9 +15,9 @@ const required = (name: string): string => {
   return value;
 };
 const key = (): Buffer => {
-  const value = required('OPERATOR_ENCRYPTION_KEY');
+  const value = required('CONSOLE_ENCRYPTION_KEY');
   const decoded = /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, 'hex') : Buffer.from(value, 'base64');
-  if (decoded.length !== 32) throw new Error('OPERATOR_ENCRYPTION_KEY must be 32 bytes encoded as hex or base64.');
+  if (decoded.length !== 32) throw new Error('CONSOLE_ENCRYPTION_KEY must be 32 bytes encoded as hex or base64.');
   return decoded;
 };
 
@@ -27,12 +27,12 @@ const local = localWithoutIap(process.env);
 const audience = iapAudience(process.env, local);
 const db = await openOperatorDatabase(process.env);
 const encryptionKey = key();
-const publicBaseUrl = required('OPERATOR_PUBLIC_BASE_URL').replace(/\/$/, '');
+const publicBaseUrl = required('CONSOLE_PUBLIC_BASE_URL').replace(/\/$/, '');
 const connectorHttp = connectorHttpFromEnvironment(process.env);
 // Organisation secrets the console writes (sign-in client secrets) are read by the main server, so they use
-// its ENCRYPTION_KEY. OPERATOR_ENCRYPTION_KEY stays for the console's own sessions and sign-in state.
+// its ENCRYPTION_KEY. CONSOLE_ENCRYPTION_KEY stays for the console's own sessions and sign-in state.
 const runtime = await createOperatorRuntime(db, {
-  tokenSecret: required('OPERATOR_INTERNAL_TOKEN_SECRET'),
+  tokenSecret: required('CONSOLE_INTERNAL_TOKEN_SECRET'),
   ...encryptionKeysFromEnvironment(process.env, required),
   logger, publicBaseUrl, paths: PATHS, connectorHttp,
 }, {
@@ -40,11 +40,11 @@ const runtime = await createOperatorRuntime(db, {
   http: connectorHttp,
 });
 const provider = new OperatorProvider({
-  issuer: required('OPERATOR_OIDC_ISSUER'),
-  clientId: required('OPERATOR_OIDC_CLIENT_ID'),
-  clientSecret: process.env.OPERATOR_OIDC_CLIENT_SECRET,
+  issuer: required('CONSOLE_OIDC_ISSUER'),
+  clientId: required('CONSOLE_OIDC_CLIENT_ID'),
+  clientSecret: process.env.CONSOLE_OIDC_CLIENT_SECRET,
   redirectUri: `${publicBaseUrl}/op/auth/callback`,
-  audience: required('OPERATOR_OIDC_AUDIENCE'),
+  audience: required('CONSOLE_OIDC_AUDIENCE'),
 });
 await provider.check().catch(async (error: unknown) => {
   logger.log('CRITICAL', 'Start-up failed: the operator identity provider could not be reached or is misconfigured', {}, error);
@@ -55,7 +55,7 @@ const app = buildOperatorServer({
   store: new OperatorStore(db, new SecretBox(encryptionKey)),
   directory: new OperatorDirectory(db),
   provider, control: runtime.control,
-  webRoot: process.env.OPERATOR_WEB_ROOT ?? join(process.cwd(), 'dist', 'web'),
+  webRoot: process.env.CONSOLE_WEB_ROOT ?? join(process.cwd(), 'dist', 'web'),
   iapAudience: audience,
 });
 const close = async () => { await app.close(); await runtime.close(); };

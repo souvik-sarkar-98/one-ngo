@@ -377,8 +377,8 @@ openssl rand -base64 32     <span class="c"># paste as ENCRYPTION_KEY (32 random
             </table>
           </div>
           <div class="notice warn"><strong>Using the operator console too?</strong>
-            <p>Also set <code>OPERATOR_ENCRYPTION_KEY</code> and <code>OPERATOR_INTERNAL_TOKEN_SECRET</code> to values
-              that differ from the main ones, and point <code>OPERATOR_OIDC_*</code> at the sandbox. The values are in
+            <p>Also set <code>CONSOLE_ENCRYPTION_KEY</code> and <code>CONSOLE_INTERNAL_TOKEN_SECRET</code> to values
+              that differ from the main ones, and point <code>CONSOLE_OIDC_*</code> at the sandbox. The values are in
               the <a href="service-sandbox.html#connected">sandbox page</a>.</p>
           </div>
 
@@ -524,7 +524,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 </tr>
                 <tr>
                   <td>A runtime login is refused</td>
-                  <td>Leave <code>DATABASE_RUNTIME_URL</code> empty locally. Do not point it at <code>postgres</code>.
+                  <td>Leave <code>RUNTIME_DATABASE_URL</code> empty locally. Do not point it at <code>postgres</code>.
                   </td>
                 </tr>
                 <tr>
@@ -608,7 +608,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 <tr>
                   <td><code>npm run deploy:prepare</code></td>
                   <td>The deploy step: migrate, publish the platform package, publish shipped modules. Uses
-                    <code>DATABASE_URL</code> (owner login).</td>
+                    <code>OWNER_DATABASE_URL</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA.</td>
                 </tr>
                 <tr>
                   <td><code>npm run fields:reencrypt</code></td>
@@ -903,7 +903,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
               </desc>
               <rect class="n-warn" x="20" y="20" width="200" height="56" rx="10" /><text class="t t-b" x="120" y="44"
                 text-anchor="middle">Deploy job</text><text class="t-s" x="120" y="62"
-                text-anchor="middle">DATABASE_OWNER_URL</text>
+                text-anchor="middle">OWNER_DATABASE_URL</text>
               <rect class="n" x="250" y="20" width="200" height="56" rx="10" /><text class="t t-b" x="350" y="44"
                 text-anchor="middle">Main server</text><text class="t-s" x="350" y="62" text-anchor="middle">SYSTEM +
                 RUNTIME URLs</text>
@@ -1027,9 +1027,31 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
               <tbody>
                 <tr>
                   <td><code>DATABASE_URL</code></td>
+                  <td>local</td>
+                  <td>PostgreSQL 15+ connection string for setup, seeds and tests. Serving processes do not read it.
+                    <code>npm run dev</code> copies it into the owner and system URLs.</td>
+                </tr>
+                <tr>
+                  <td><code>OWNER_DATABASE_URL</code></td>
+                  <td>deploy</td>
+                  <td>Owner login for <code>npm run deploy:prepare</code> and <code>npm run fields:reencrypt</code>.
+                    Leave empty locally.</td>
+                </tr>
+                <tr>
+                  <td><code>SYSTEM_DATABASE_URL</code></td>
                   <td>yes</td>
-                  <td>PostgreSQL 15+ connection string. Another scheme or an older server stops start-up with exit 1.
-                  </td>
+                  <td>Main API work outside one organisation. Production login is a member of
+                    <code>ngo_main_system</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>RUNTIME_DATABASE_URL</code></td>
+                  <td>yes</td>
+                  <td>Main API tenant requests. A superuser URL is refused. Leave empty locally.</td>
+                </tr>
+                <tr>
+                  <td><code>DB_CA_CERT</code></td>
+                  <td>no</td>
+                  <td>Private CA for the deploy connection, as a PEM or base64 PEM.</td>
                 </tr>
                 <tr>
                   <td><code>TOKEN_SECRET</code></td>
@@ -1077,10 +1099,21 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                   <td>Default 300. Threshold for the <code>memory.high</code> alert.</td>
                 </tr>
                 <tr>
-                  <td><code>SMTP_*</code></td>
+                  <td><code>PASSKEY_ORIGINS</code></td>
                   <td>no</td>
-                  <td>Without them, sign-in codes and invitations are not emailed. Each organisation can also set its
-                    own mail connector.</td>
+                  <td>Extra web origins for passkey ceremonies, comma separated. <code>PUBLIC_BASE_URL</code> is always
+                    allowed.</td>
+                </tr>
+                <tr>
+                  <td><code>CORS_ORIGINS</code></td>
+                  <td>no</td>
+                  <td>Browser origins allowed to call this API directly, comma separated. Empty keeps the app
+                    same-origin only.</td>
+                </tr>
+                <tr>
+                  <td><code>FINANCIAL_RETENTION_YEARS</code></td>
+                  <td>no</td>
+                  <td>Years journals, receipts and payments are kept after their date. Unset is 8.</td>
                 </tr>
                 <tr>
                   <td><code>OIDC_*</code></td>
@@ -1113,11 +1146,14 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
             </table>
           </div>
           <div class="notice info"><strong>Console settings</strong>
-            <p>The console has its own: <code>OPERATOR_DATABASE_URL</code>, <code>OPERATOR_RUNTIME_URL</code>,
-              <code>OPERATOR_ENCRYPTION_KEY</code>, <code>OPERATOR_INTERNAL_TOKEN_SECRET</code>,
-              <code>OPERATOR_OIDC_*</code>, and <code>OPERATOR_IAP_AUDIENCE</code> (required outside local mode; a cloud
-              process refuses to start without it). It also reads the main <code>ENCRYPTION_KEY</code> because it stores
-              organisation sign-in secrets the main server reads. Keep every operator value different from the main one.
+            <p>The console has its own: <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>,
+              <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>,
+              <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_*</code> (including optional
+              <code>CONSOLE_OIDC_MFA_ACR</code>), and <code>CONSOLE_IAP_AUDIENCE</code> (required outside local mode;
+              leave it empty only with <code>CONSOLE_LOCAL_WITHOUT_IAP=1</code>). It also reads the main
+              <code>ENCRYPTION_KEY</code> because it stores organisation sign-in secrets the main server reads. There is
+              no <code>SMTP_*</code> setting: outgoing mail uses the organisation&#39;s email connector. Keep every
+              console secret different from the main one.
             </p>
           </div>
         </section>
@@ -1228,8 +1264,8 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
               <title id="d-pl-t">The deployment pipeline across two repositories</title>
               <desc id="d-pl-d">A pull request runs the CI gate. A merge to develop or main runs release.yml in the
                 private repository: the gate again, the version, the build, and a GitHub Release with the bundle. A
-                GitHub App then starts deploy.yml in the public deploy repository. It downloads and checks the bundle
-                with a second, read-only GitHub App, deploys stage on Cloud Run or, after a reviewer approves,
+                scoped access token then starts deploy.yml in the public deploy repository. It downloads and checks the
+                bundle with a second, read-only token, deploys stage on Cloud Run or, after a reviewer approves,
                 production on App Engine, and records a stage or prod tag. Google Cloud trusts only the deploy
                 repository's main branch, per environment. A failed check moves traffic back.</desc>
               <rect class="n" x="20" y="14" width="170" height="54" rx="10" /><text class="t t-b" x="105" y="38"
@@ -1260,7 +1296,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
               <path class="edge edge-ok" d="M582 146 H603" />
 
               <path class="edge" d="M732 180 V206 H95 V236" />
-              <text class="t-s" x="420" y="200" text-anchor="middle">dispatch App starts deploy.yml</text>
+              <text class="t-s" x="420" y="200" text-anchor="middle">dispatch token starts deploy.yml</text>
 
               <text class="t-brand" x="195" y="228" style="font-size:12px">PUBLIC · one-ngo-deploy · deploy.yml
                 (runs on main only)</text>
@@ -1269,7 +1305,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 + version</text>
               <rect class="n" x="195" y="238" width="210" height="64" rx="10" /><text class="t t-b" x="300" y="264"
                 text-anchor="middle">Fetch and check</text><text class="t-s" x="300" y="283"
-                text-anchor="middle">reader App · author · sha256</text>
+                text-anchor="middle">read token · author · sha256</text>
               <rect class="n-warn" x="430" y="238" width="220" height="64" rx="10" /><text class="t t-b" x="540" y="264"
                 text-anchor="middle">Deploy</text><text class="t-s" x="540" y="283" text-anchor="middle">stage, or prod
                 after a reviewer</text>
@@ -1457,8 +1493,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                   <td><b>Build and publish the Release</b></td>
                   <td>contents: write</td>
                   <td><code>npm ci</code>, <code>npm run build:server</code>, <code>npm run operator:server:build</code>,
-                    <code>package-release.mjs</code>, then <code>gh release create</code> with the tag on this commit
-                    (<code>--prerelease</code> for stage). A Release that already has both files is left as it is; one
+                    <code>package-release.mjs</code>, then creates the GitHub Release with the tag on this commit (marked as a prerelease for stage). A Release that already has both files is left as it is; one
                     missing a file gets them uploaded again.</td>
                   <td>The tag exists on another commit, or the bundle check fails (source maps, TypeScript,
                     <code>src/</code>, <code>node_modules</code>, <code>.env</code>, a filled-in
@@ -1466,13 +1501,12 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 </tr>
                 <tr>
                   <td><b>Start the deploy</b></td>
-                  <td>none; an App token</td>
-                  <td>Skipped when <code>DEPLOY_DISPATCH</code> is <code>false</code>. Mints a token from
-                    <code>onengo-release-dispatch</code> limited to the deploy repository and
-                    <code>actions: write</code>, then runs <code>gh workflow run deploy.yml -f target -f
-                      version</code>.</td>
-                  <td><code>DEPLOY_REPO</code> is not <code>&lt;owner&gt;/&lt;name&gt;</code>, or the App is not
-                    installed on the deploy repository.</td>
+                  <td>none; the <code>DEPLOY_DISPATCH_TOKEN</code> secret</td>
+                  <td>Skipped when <code>DEPLOY_DISPATCH</code> is <code>false</code>. Uses a fine-grained token limited to
+                    the deploy repository with <code>Actions: read and write</code> to start the <b>Deploy</b> workflow there,
+                    passing the target and the version.</td>
+                  <td><code>DEPLOY_REPO</code> is not <code>&lt;owner&gt;/&lt;name&gt;</code>, the token is missing or
+                    expired, or it does not cover the deploy repository.</td>
                 </tr>
               </tbody>
             </table>
@@ -1528,9 +1562,9 @@ console/app.yaml</pre>
               </tbody>
             </table>
           </div>
-          <p>Both environment workflows start with the <code>fetch-release</code> action. It mints a token from
-            <code>onengo-release-reader</code> (<code>contents: read</code>, this repository only, revoked when the job
-            ends) and stops, before any Google Cloud call, unless:</p>
+          <p>Both environment workflows start with the <code>fetch-release</code> action. It downloads with the
+            <code>RELEASE_READ_TOKEN</code> secret (a fine-grained token with <code>contents: read</code> on this
+            repository only) and stops, before any Google Cloud call, unless:</p>
           <ul class="check">
             <li>the tag exists and its Release is published, not a draft;</li>
             <li>the Release and both files were made by <code>github-actions[bot]</code>, so only
@@ -1600,7 +1634,7 @@ console/app.yaml</pre>
           <p>Two Google Cloud projects, so stage never uses production's App Engine hours, databases or secrets. Each
             has its own database, four logins, runtime accounts and deploy account. The workflows read the project
             from each GitHub environment's <code>GCP_PROJECT_ID</code>, so nothing in them assumes two projects; to use
-            one, see the note in <a href="#pipeline-setup-stage-project">Step 3</a>.</p>
+            one, see the note in <a href="#pl-stage-gcp">the stage Google Cloud setup</a>.</p>
           <div class="panel panel-table">
             <table>
               <thead>
@@ -1642,8 +1676,8 @@ console/app.yaml</pre>
                 </tr>
                 <tr>
                   <td>Accounts (in its own project)</td>
-                  <td><code>ngo-main</code>, <code>ngo-console</code> (runtime); <code>gha-deploy</code> (deploy)</td>
-                  <td><code>ngo-main</code>, <code>ngo-console</code> (runtime); <code>gha-deploy</code> (deploy)</td>
+                  <td><code>onengo-main</code>, <code>onengo-console</code> (runtime); <code>gha-deploy</code> (deploy)</td>
+                  <td><code>onengo-main</code>, <code>onengo-console</code> (runtime); <code>gha-deploy</code> (deploy)</td>
                 </tr>
                 <tr>
                   <td>Secrets live in</td>
@@ -1688,887 +1722,1080 @@ console/app.yaml</pre>
         <!-- ============================== PIPELINE SETUP GUIDE ============================== -->
         <section class="card" id="pipeline-setup">
           <h2>Pipeline setup guide</h2>
-          <p>Do this once per installation. After it, every release is a merge. The guide is in nine steps. Each step
-            says <b>what you do</b>, <b>why it is needed</b>, and ends with a <b>check</b> you can run before moving
-            on, so a mistake shows up at the step that caused it and not three steps later in a failed deploy.</p>
-          <ol class="track" aria-label="Pipeline setup track">
-            <li><b>1. Deploy repo</b>public, no source</li>
-            <li><b>2. Databases</b>stage &amp; prod logins</li>
-            <li><b>3. Stage GCP</b>Cloud Run &amp; accounts</li>
-            <li><b>4. Stage trust</b>WIF &amp; deploy roles</li>
-            <li><b>5. Prod GCP</b>App Engine &amp; accounts</li>
-            <li><b>6. Prod trust</b>WIF &amp; deploy roles</li>
-            <li><b>7. GitHub</b>two Apps &amp; settings</li>
-            <li><b>8. Values</b>variables &amp; secrets</li>
-            <li><b>9. First runs</b>stage, checks, prod</li>
-          </ol>
+          <p>Do this once per installation. After it, every release is a merge. Work down the checklists. Each item has
+            an <b>Instructions</b> button that opens the steps in a window; tick the box when the item is done. Ticks are
+            remembered in this browser only.</p>
           <div class="notice warn"><strong>Never paste a secret</strong>
-            <p>Not into a document, a commit, a pipeline file, an issue, or a chat. Set secrets with
-              <code>gh secret set</code> or the GitHub web console, and generate each one fresh. Never share database
-              connection strings, token secrets, or encryption keys between stage and production, nor between the main
-              server and the console. The deploy repository is public: its logs, summaries, tags and variables are
-              readable by anyone; only its secrets are not.</p>
+            <p>Not into a document, a commit, a workflow file, an issue, or a chat. Put secrets only on GitHub's own web
+              page (Settings, Secrets and variables), and generate each one fresh. Never reuse a database connection
+              string, token secret or encryption key between stage and production, or between the main server and the
+              console. The deploy repository is public: its logs, variables and tags are readable by anyone. Only its
+              secrets are not.</p>
           </div>
+          <details class="more">
+            <summary>What you are building</summary>
+            <div class="panel panel-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>You create</th>
+                    <th>Why it exists</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>A public deploy repository, <code>one-ngo-deploy</code></td>
+                    <td>GitHub environments with required reviewers (the production approval) and per-environment
+                      secrets are free only on public repositories. It holds workflows, never source code.</td>
+                  </tr>
+                  <tr>
+                    <td>Two access tokens (fine-grained PATs)</td>
+                    <td>The private repository starts a deploy in the public one, and the public one downloads a
+                      release from the private one. Each token is limited to one repository and one permission.</td>
+                  </tr>
+                  <tr>
+                    <td>A stage and a production database, each with four logins</td>
+                    <td>Test data never touches real data, and each server uses the weakest login that works.</td>
+                  </tr>
+                  <tr>
+                    <td>A stage and a production Google Cloud project</td>
+                    <td>Separate quotas, secrets, accounts and blast radius.</td>
+                  </tr>
+                  <tr>
+                    <td>Workload Identity Federation in each project</td>
+                    <td>A GitHub job acts as the deploy account with a short-lived token, so no key file can leak.</td>
+                  </tr>
+                  <tr>
+                    <td>Variables and secrets per GitHub environment</td>
+                    <td>Stage and production never share a project name, password or key.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
 
-          <h3 id="pipeline-setup-before">Before you start</h3>
-          <h4>The shape of the setup</h4>
-          <p>Two repositories, two Google Cloud projects, two GitHub Apps. Knowing which piece guards what makes the
-            steps easier to follow:</p>
-          <div class="panel panel-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>You create</th>
-                  <th>Why it exists</th>
-                  <th>Step</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>The public deploy repository <code>one-ngo-deploy</code></td>
-                  <td>GitHub environments with required reviewers (the production approval) and per-environment secrets
-                    are free only on public repositories. This repository holds workflows, never source code, so
-                    making it public leaks nothing.</td>
-                  <td>1</td>
-                </tr>
-                <tr>
-                  <td>A stage and a production database, each with four logins</td>
-                  <td>Test data must never touch real data, and each server must use the least powerful login that
-                    still works.</td>
-                  <td>2</td>
-                </tr>
-                <tr>
-                  <td>A stage and a production Google Cloud project</td>
-                  <td>Separate quotas, secrets, accounts and blast radius.</td>
-                  <td>3, 5</td>
-                </tr>
-                <tr>
-                  <td>Workload Identity Federation in each project</td>
-                  <td>Lets a GitHub job act as the deploy account with a short-lived token instead of a key file that
-                    could leak.</td>
-                  <td>4, 6</td>
-                </tr>
-                <tr>
-                  <td>Two GitHub Apps: <code>onengo-release-dispatch</code> and <code>onengo-release-reader</code></td>
-                  <td>The private repository must start a deploy in the public one, and the public one must download a
-                    release from the private one. Each App gets exactly one of those powers.</td>
-                  <td>7</td>
-                </tr>
-                <tr>
-                  <td>Environment variables and secrets</td>
-                  <td>The deploy needs project names, accounts and credentials. Per-environment storage keeps stage and
-                    production from ever sharing one.</td>
-                  <td>8</td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- ---------- Shared checklist ---------- -->
+          <div class="ck-head">
+            <h3 id="pipeline-setup-shared">1. GitHub setup <span class="env-chip local">both environments</span></h3>
+            <span class="ck-count" data-count-for="ck-list-shared"></span>
+            <button type="button" class="ck-reset" data-reset-checks>Reset all ticks</button>
           </div>
-          <h4>Tools and access</h4>
-          <ul class="check">
-            <li><b>Accounts:</b> admin on the GitHub account or organisation that will own both repositories; owner or
-              editor on both Google Cloud projects, with a billing account to link (Cloud Run, Cloud Build and App
-              Engine do not work without billing); an administrator login on both PostgreSQL servers.</li>
-            <li><b>On your machine:</b> Node 22, Git, PowerShell, the GitHub CLI (<code>gh</code>), the Google Cloud CLI
-              (<code>gcloud</code>) and <code>psql</code>. The two scripts in the deploy repository's
-              <code>setup/</code> folder are bash, so they also need Git Bash or WSL, and <code>jq</code>.</li>
-            <li><b>Signed in:</b> <code>gh auth login</code> (admin scope on the repositories) and
-              <code>gcloud auth login</code>.</li>
+          <ul class="checklist" id="ck-list-shared">
+            <li>
+              <input type="checkbox" id="ck-tools" />
+              <label for="ck-tools"><b>Tools and names</b><span>Open Cloud Shell and save the names every later command
+                  uses.</span></label>
+              <button type="button" class="cta ghost ck-open" data-modal="pl-tools">Instructions</button>
+            </li>
+            <li>
+              <input type="checkbox" id="ck-gh-repo" />
+              <label for="ck-gh-repo"><b>Create the deploy repository</b><span>A public repository that holds only the
+                  deploy workflows.</span></label>
+              <button type="button" class="cta ghost ck-open" data-modal="pl-gh-repo">Instructions</button>
+            </li>
+            <li>
+              <input type="checkbox" id="ck-gh-tokens" />
+              <label for="ck-gh-tokens"><b>Create the two access tokens (PAT)</b><span>One starts deploys, one reads
+                  releases.</span></label>
+              <button type="button" class="cta ghost ck-open" data-modal="pl-gh-tokens">Instructions</button>
+            </li>
+            <li>
+              <input type="checkbox" id="ck-gh-settings" />
+              <label for="ck-gh-settings"><b>Repository settings</b><span>Lock down the deploy repository and set the
+                  values in <code>one-ngo</code>.</span></label>
+              <button type="button" class="cta ghost ck-open" data-modal="pl-gh-settings">Instructions</button>
+            </li>
           </ul>
-          <p><b>Why:</b> every later step is a command. A missing tool or a login with too few rights shows up as an
-            obscure permission error halfway through, so check them now.</p>
-          <h4>Decide the names once</h4>
-          <p>Set these in one PowerShell window and <b>keep that window open for the whole guide</b>. Later commands
-            reuse them; if you close it, run this block again.</p>
-          <pre class="cmd">$OWNER         = "your-github-user-or-org"
-$DEPLOY        = "$OWNER/one-ngo-deploy"         <span class="c"># public: workflows only, no source</span>
-$SOURCE        = "$OWNER/one-ngo"                <span class="c"># private: this repository</span>
-$STAGE_PROJECT = "your-stage-project-id"
-$PROD_PROJECT  = "your-prod-project-id"
-$REGION        = "asia-south1"                   <span class="c"># must match the App Engine region you pick in Step 5</span></pre>
-          <p><b>Why:</b> the same few names appear in thirty commands. Typing them once removes the most common source
-            of failure, a typo in one of them. The region is permanent for App Engine, so choose it deliberately; keep
-            Cloud Run in the same one so stage and production behave alike.</p>
 
-          <h3 id="pipeline-setup-repo">Step 1: Create the deploy repository</h3>
-          <div class="notice info"><strong>Why this is needed, and why it comes first</strong>
-            <p>The private repository cannot use GitHub environments on a free plan, and environments are what give you
-              a production approval and secrets that only a reviewed job can read. A separate public repository gets
-              them for free. It comes first because Step 4 and Step 6 need its numeric repository ID: Google Cloud is
-              told to trust that exact repository, so it has to exist before you can say so.</p>
+          <!-- ---------- Environment tabs ---------- -->
+          <h3 id="pipeline-setup-env">2. Set up each environment</h3>
+          <p>Do <b>Stage</b> first: it has no approval and no real data, and production refuses a version that never went
+            through stage.</p>
+          <div class="env-tabs" role="tablist" aria-label="Environment">
+            <button type="button" role="tab" id="tab-stage" aria-controls="panel-stage" aria-selected="true">
+              <span class="env-chip stage">Stage</span> Cloud Run</button>
+            <button type="button" role="tab" id="tab-prod" aria-controls="panel-prod" aria-selected="false" tabindex="-1">
+              <span class="env-chip prod">Production</span> App Engine</button>
           </div>
-          <ol class="steps">
-            <li><b>Create an empty public repository.</b> On GitHub: New repository, owner <code>OWNER</code>, name
-              <code>one-ngo-deploy</code>, <b>Public</b>, and tick nothing: no README, no license, no
-              <code>.gitignore</code>. <b>Why:</b> an empty repository has no history to leak and nothing to conflict
-              with the first push.</li>
-            <li><b>Set the code owner.</b> In the <code>one-ngo-deploy</code> folder, open
-              <code>.github/CODEOWNERS</code> and replace <code>@REPLACE_WITH_MAINTAINER</code> with your GitHub user
-              or team. <b>Why:</b> the ruleset in Step 7 requires a code-owner review on pull requests to
-              <code>main</code>, so anyone who can change a deploy workflow needs your approval first.</li>
-            <li><b>Push the folder to <code>main</code>.</b>
-              <pre class="cmd">cd one-ngo-deploy
-git init -b main
-git add .
-git commit -m "Deploy workflows"
-git remote add origin "https://github.com/$DEPLOY.git"
-git push -u origin main</pre>
-              <b>Why:</b> workflows only run from files on the default branch. Everything in this repository is
-              visible to the world from this moment, so make sure the folder holds no <code>.pem</code>, no
-              <code>bundle/</code> and no secret (<code>.gitignore</code> already excludes them).
-            </li>
-          </ol>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gh repo view $DEPLOY --json visibility,defaultBranchRef --jq '.visibility, .defaultBranchRef.name'
-<span class="c"># expected: PUBLIC, then main</span>
-$REPO_ID  = gh api repos/$DEPLOY --jq .id          <span class="c"># keep: Steps 4 and 6 use these two numbers</span>
-$OWNER_ID = gh api repos/$DEPLOY --jq .owner.id</pre>
-          <p>Then open the Actions tab. You should see the <b>Lint</b> workflow run and pass. If it fails, fix that
-            before continuing: it is the same check that will guard every later change.</p>
 
-          <h3 id="pipeline-setup-db">Step 2: The databases and four logins (stage and production)</h3>
-          <div class="notice info"><strong>Why this is needed</strong>
-            <p><b>Two databases</b> so a test never touches real data. <b>Four logins per database</b> because each
-              part of the product should hold only the power it needs. The <b>owner login</b> can change the schema, so
-              only the deploy job uses it, once per release, to run migrations. The two <b>serving logins</b> belong to
-              group roles and are <em>not</em> the owner. That matters: PostgreSQL's row-level security, which keeps
-              one organisation's rows away from another, does not apply to a table's owner. If the running server
-              signed in as the owner, tenant separation would silently switch off. The console gets its own pair so a
-              flaw in one server cannot read the other's data.</p>
-          </div>
-          <h4>2A. Stage database</h4>
-          <ol class="steps">
-            <li><b>Create the database and its owner</b> on your PostgreSQL 15+ server, and enable the
-              <code>pg_trgm</code> extension: <code>create extension if not exists pg_trgm;</code>
-              <b>Why:</b> search and fuzzy matching use trigram indexes, and the migrations fail without it. The server
-              must accept TLS connections from the internet or from Google Cloud, because Cloud Run and App Engine
-              connect from outside your network.</li>
-            <li><b>Run the first migration from your machine</b> with the owner login:
-              <pre class="cmd">npm ci
+          <!-- ========== STAGE ========== -->
+          <div class="env-panel" role="tabpanel" id="panel-stage" aria-labelledby="tab-stage">
+            <div class="ck-head">
+              <span class="ck-count" data-count-for="ck-list-stage"></span>
+            </div>
+            <ul class="checklist" id="ck-list-stage">
+              <li>
+                <input type="checkbox" id="ck-stage-db" />
+                <label for="ck-stage-db"><b>Database setup</b><span>Stage database, first migration, four
+                    logins.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-stage-db">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-stage-gcp" />
+                <label for="ck-stage-gcp"><b>Google Cloud setup</b><span>Project, billing, APIs and three service
+                    accounts.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-stage-gcp">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-stage-wif" />
+                <label for="ck-stage-wif"><b>Deploy access</b><span>Workload Identity and the deploy account's
+                    roles.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-stage-wif">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-stage-env" />
+                <label for="ck-stage-env"><b>GitHub environment, variables and secrets</b><span>Create
+                    <code>stage</code> and fill it in.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-stage-env">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-stage-run" />
+                <label for="ck-stage-run"><b>First stage deploy and checks</b><span>Deploy by hand, run the browser
+                    tests, then switch on automatic deploys.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-stage-run">Instructions</button>
+              </li>
+            </ul>
+
+            <!-- Stage: database -->
+            <dialog class="modal" id="pl-stage-db" aria-labelledby="pl-stage-db-t">
+              <div class="modal__head"><h4 id="pl-stage-db-t">Stage: database setup</h4><button type="button"
+                  class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>Stage gets its own database so a test never touches real data. It has <b>four serving logins</b> plus
+                  an <b>owner</b>. Only the deploy job uses the owner (to migrate). The servers use the other four, which
+                  cannot bypass row-level security.</p>
+                <ol class="steps">
+                  <li><b>Create the database.</b>
+                    <ul>
+                      <li>On a PostgreSQL 15+ server, create a database named <code>ngo_stage</code> and an owner login
+                        for it.</li>
+                      <li>Connect to it and run <code>create extension if not exists pg_trgm;</code></li>
+                      <li>The server must accept TLS connections from the internet, because Cloud Run connects from
+                        outside your network.</li>
+                    </ul>
+                  </li>
+                  <li><b>Put the source in Cloud Shell.</b>
+                    <ul>
+                      <li>On github.com open <code>one-ngo</code>, click <b>Code</b>, then <b>Download ZIP</b>.</li>
+                      <li>In Cloud Shell click the three-dot menu, choose <b>Upload</b>, and pick that zip.</li>
+                    </ul>
+                    <pre class="cmd">unzip -q one-ngo-main.zip &amp;&amp; mv one-ngo-main one-ngo
+ls ~/one-ngo/package.json</pre>
+                    <p class="see"><b>You should see:</b> the path printed back, with no error. (If your default branch is
+                      not <code>main</code>, use the folder name <code>unzip</code> shows.)</p>
+                  </li>
+                  <li><b>Run the first migration</b> with the owner login. The URL is typed at a hidden prompt, so it stays
+                    out of your shell history.
+                    <pre class="cmd">cd ~/one-ngo
+npm ci
 npm run build:server
-$env:DATABASE_OWNER_URL = "postgres://stage_owner:password@stage-db-host:5432/ngo_stage?sslmode=require"
-npm run deploy:prepare</pre>
-              <b>Why:</b> the serving logins can only be granted group roles that <code>deploy:prepare</code> creates,
-              so the schema and those roles must exist before step 3. Doing it by hand once, in front of you, also
-              proves the owner connection string works before the pipeline depends on it.</li>
-            <li><b>Create the four serving logins</b> as administrator, each with its own freshly generated password
-              (<code>openssl rand -base64 24</code>):
-              <pre
-                class="cmd">create role ngo_main_system_login      login password '&lt;stage-password-1&gt;';  grant ngo_main_system      to ngo_main_system_login;
-create role ngo_main_runtime_login     login password '&lt;stage-password-2&gt;';  grant ngo_main_runtime     to ngo_main_runtime_login;
-create role ngo_operator_login         login password '&lt;stage-password-3&gt;';  grant ngo_operator         to ngo_operator_login;
-create role ngo_operator_runtime_login login password '&lt;stage-password-4&gt;';  grant ngo_operator_runtime to ngo_operator_runtime_login;</pre>
-              <b>Why:</b> main system (background and administrative work), main runtime (every tenant request, bound by
-              row-level security), console control plane, console runtime. Four passwords, so leaking one reveals only
-              that login's reach.
-            </li>
-            <li><b>Write down five connection strings</b> (owner, main system, main runtime, console, console runtime),
-              each as <code>postgres://user:password@host:5432/db?sslmode=require</code>, in your password manager.
-              <b>Why:</b> they become secrets in Step 8, and GitHub never shows a secret again after you save it.</li>
-          </ol>
-          <h4>2B. Production database</h4>
-          <p>Repeat 2A against the production server, with a different owner, a different database
-            (<code>ngo_prod</code>), and four <b>new</b> passwords:</p>
-          <pre class="cmd">$env:DATABASE_OWNER_URL = "postgres://prod_owner:password@prod-db-host:5432/ngo_prod?sslmode=require"
-npm run deploy:prepare</pre>
-          <pre
-            class="cmd">create role ngo_main_system_login      login password '&lt;prod-password-1&gt;';  grant ngo_main_system      to ngo_main_system_login;
-create role ngo_main_runtime_login     login password '&lt;prod-password-2&gt;';  grant ngo_main_runtime     to ngo_main_runtime_login;
-create role ngo_operator_login         login password '&lt;prod-password-3&gt;';  grant ngo_operator         to ngo_operator_login;
-create role ngo_operator_runtime_login login password '&lt;prod-password-4&gt;';  grant ngo_operator_runtime to ngo_operator_runtime_login;</pre>
-          <p><b>Why different passwords:</b> if stage's file or log is ever exposed, production must stay safe. Stage is
-            the lower-security environment, so assume it will leak first.</p>
-          <p><b>Check it worked</b> (for each database, with the administrator connection):</p>
-          <pre class="cmd"><span class="c"># $env:ADMIN_URL: a connection string for the administrator login of that database</span>
-psql $env:ADMIN_URL -c "\du ngo_*"                                       <span class="c"># four login roles, each a member of its group</span>
-psql $env:ADMIN_URL -c "select extname from pg_extension where extname = 'pg_trgm'"
-psql $env:ADMIN_URL -c "select count(*) from information_schema.tables where table_schema = 'public'"   <span class="c"># more than 0</span></pre>
+read -rsp "Stage owner URL (hidden): " OWNER_DATABASE_URL; echo
+export OWNER_DATABASE_URL
+npm run deploy:prepare
+cd ~</pre>
+                    <p class="why">This creates the schema and the group roles that the serving logins need. It also proves the
+                      owner URL works before the pipeline depends on it.</p>
+                  </li>
+                  <li><b>Create the four serving logins.</b> Run as an administrator (or an owner login with CREATEROLE).
+                    The script asks for each password twice, hidden.
+                    <pre class="cmd">cd ~/one-ngo
+read -rsp "Stage admin URL (hidden): " ADMIN_URL; echo; export ADMIN_URL
+psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f utilities/access/create-serving-logins.sql</pre>
+                    <p class="see"><b>You should see:</b> <i>Serving logins created and verified.</i></p>
+                  </li>
+                  <li><b>Save five connection strings in your password manager,</b> each as
+                    <code>postgres://user:password@host:5432/db?sslmode=require</code>. GitHub never shows a secret again,
+                    so you need them for the environment step.
+                    <div class="panel panel-table">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Secret name</th>
+                            <th>Login</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr><td><code>OWNER_DATABASE_URL</code></td><td>the owner login</td></tr>
+                          <tr><td><code>SYSTEM_DATABASE_URL</code></td><td><code>ngo_main_system_login</code></td></tr>
+                          <tr><td><code>RUNTIME_DATABASE_URL</code></td><td><code>ngo_main_runtime_login</code></td></tr>
+                          <tr><td><code>CONSOLE_SYSTEM_DATABASE_URL</code></td><td><code>ngo_operator_login</code></td></tr>
+                          <tr><td><code>CONSOLE_RUNTIME_DATABASE_URL</code></td><td><code>ngo_operator_runtime_login</code></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p class="why">Use passwords of 32+ letters and digits only (<code>openssl rand -hex 32</code>). Symbols
+                      such as <code>@</code> or <code>/</code> break the URL.</p>
+                  </li>
+                </ol>
+                <details class="more">
+                  <summary>If a database administrator creates the logins</summary>
+                  <ol class="steps">
+                    <li>Send the DBA <code>utilities/access/create-serving-logins.sql</code> (no secrets in it), the server
+                      host, and the database name <code>ngo_stage</code>.</li>
+                    <li>The group roles must already exist: run step 3 above first, or the script stops and changes
+                      nothing.</li>
+                    <li>The DBA connects with <code>psql</code> (not a web editor, because of the password prompts) and runs
+                      the script: <code>psql "host=&lt;host&gt; port=5432 dbname=ngo_stage user=&lt;login&gt; sslmode=require" -v ON_ERROR_STOP=1 -f utilities/access/create-serving-logins.sql</code></li>
+                    <li>Check with <code>\du ngo_*</code>: four logins, empty Attributes column, one group each. Any
+                      <i>Superuser</i>, <i>Create role</i> or <i>Bypass RLS</i> means stop and ask for help.</li>
+                    <li>The DBA hands the strings over through the password manager's sharing feature, or enters them
+                      directly as environment secrets. Never by chat, email or ticket.</li>
+                  </ol>
+                  <p>To change a password later, connect and run <code>\password ngo_main_system_login</code>, then update
+                    the matching GitHub secret. Running the script again changes nothing.</p>
+                </details>
+                <h5>Check it worked</h5>
+                <pre class="cmd">read -rsp "Admin URL (hidden): " ADMIN_URL; echo; export ADMIN_URL
+psql "$ADMIN_URL" -c "\du ngo_*"
+psql "$ADMIN_URL" -c "select extname from pg_extension where extname = 'pg_trgm'"
+psql "$ADMIN_URL" -c "select count(*) from information_schema.tables where table_schema = 'public'"   <span class="c"># more than 0</span></pre>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-stage-db">Mark done</button></div>
+            </dialog>
 
-          <h3 id="pipeline-setup-stage-project">Step 3: Stage &mdash; Google Cloud project, APIs, and accounts</h3>
-          <div class="notice info"><strong>Why this is needed</strong>
-            <p>Stage runs on <b>Cloud Run</b> in its own project, so it never uses production's App Engine free hours,
-              never shares a secret store with production, and a mistake in stage cannot touch production resources.
-              Three service accounts are created: two <b>runtime accounts</b> that the running servers act as, and one
-              <b>deploy account</b> that the pipeline acts as. Keeping them apart means a compromised server cannot
-              deploy anything, and the pipeline cannot read secrets as a server would.</p>
-          </div>
-          <ol class="steps">
-            <li><b>Create the project and link billing</b> (skip if it exists):
-              <pre class="cmd">gcloud projects create $STAGE_PROJECT
-gcloud billing projects link $STAGE_PROJECT --billing-account=&lt;your-billing-account-id&gt;
+            <!-- Stage: Google Cloud -->
+            <dialog class="modal" id="pl-stage-gcp" aria-labelledby="pl-stage-gcp-t">
+              <div class="modal__head"><h4 id="pl-stage-gcp-t">Stage: Google Cloud setup</h4><button type="button"
+                  class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>Stage runs on <b>Cloud Run</b> in its own project. You create three accounts: two <b>runtime accounts</b>
+                  the servers run as, and one <b>deploy account</b> the pipeline acts as.</p>
+                <p>Run everything in Cloud Shell, after <code>source ~/onengo.env</code>.</p>
+                <ol class="steps">
+                  <li><b>Create the project and link billing</b> (skip if it exists).
+                    <pre class="cmd">gcloud projects create $STAGE_PROJECT
+gcloud billing projects link $STAGE_PROJECT --billing-account="$BILLING_ACCOUNT"
 gcloud config set project $STAGE_PROJECT</pre>
-              <b>Why:</b> Cloud Run, Cloud Build and Secret Manager refuse to run on a project with no billing
-              account. The free tiers still apply.</li>
-            <li><b>Enable the APIs.</b> Each one is something the deploy calls (the table below says what for):
-              <pre class="cmd">gcloud services enable `
-  run.googleapis.com `
-  cloudbuild.googleapis.com `
-  artifactregistry.googleapis.com `
-  cloudscheduler.googleapis.com `
-  secretmanager.googleapis.com `
-  iamcredentials.googleapis.com `
-  sts.googleapis.com `
-  iam.googleapis.com `
-  cloudresourcemanager.googleapis.com `
-  logging.googleapis.com `
+                  </li>
+                  <li><b>Turn on the APIs.</b>
+                    <pre class="cmd">gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  cloudscheduler.googleapis.com \
+  secretmanager.googleapis.com \
+  iamcredentials.googleapis.com \
+  sts.googleapis.com \
+  iam.googleapis.com \
+  cloudresourcemanager.googleapis.com \
+  logging.googleapis.com \
   storage.googleapis.com</pre>
+                    <p class="why">A missing API fails the deploy halfway with "API has not been used in project".</p>
+                  </li>
+                  <li><b>Create the three accounts.</b>
+                    <pre class="cmd">gcloud iam service-accounts create onengo-main    --display-name "Stage main runtime"
+gcloud iam service-accounts create onengo-console --display-name "Stage console runtime"
+gcloud iam service-accounts create gha-deploy     --display-name "Stage GitHub Actions deploy"</pre>
+                  </li>
+                  <li><b>Let the runtime accounts write logs.</b>
+                    <pre class="cmd">gcloud projects add-iam-policy-binding $STAGE_PROJECT \
+  --member "serviceAccount:onengo-main@$STAGE_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter
+gcloud projects add-iam-policy-binding $STAGE_PROJECT \
+  --member "serviceAccount:onengo-console@$STAGE_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter</pre>
+                    <p class="why">That is all they get at project level. The deploy grants each one access to its own
+                      secrets only.</p>
+                  </li>
+                </ol>
+                <details class="more">
+                  <summary>Want one project for both stage and production?</summary>
+                  <p>It works, but you give up separate quotas and a separate blast radius. Use distinct account names
+                    (<code>onengo-stage-main</code>, <code>onengo-prod-main</code>, and so on), two deploy accounts, and two
+                    providers in the pool: one with <code>assertion.environment=='stage'</code>, one with
+                    <code>'prod'</code>. Bind each deploy account to
+                    <code>principalSet://&hellip;/attribute.environment/&lt;env&gt;</code>, not to
+                    <code>attribute.repository</code>, so a stage job cannot act as the production deploy account.</p>
+                </details>
+                <h5>Check it worked</h5>
+                <pre class="cmd">gcloud services list --enabled --project $STAGE_PROJECT --filter="name:(run OR cloudbuild OR sts OR secretmanager OR cloudscheduler)" --format="value(name)"
+gcloud iam service-accounts list --project $STAGE_PROJECT --format="value(email)"   <span class="c"># three accounts</span></pre>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-stage-gcp">Mark done</button></div>
+            </dialog>
+
+            <!-- Stage: Workload Identity -->
+            <dialog class="modal" id="pl-stage-wif" aria-labelledby="pl-stage-wif-t">
+              <div class="modal__head"><h4 id="pl-stage-wif-t">Stage: deploy access (Workload Identity)</h4><button
+                  type="button" class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>This lets the pipeline prove who it is to Google Cloud <b>without a key file</b>. Each job gets a
+                  short-lived GitHub token. Google Cloud accepts it only if it comes from your deploy repository
+                  (matched by its numeric ID), on <code>main</code>, in the <code>stage</code> environment. It needs
+                  <code>REPO_ID</code> and <code>OWNER_ID</code> from your names file.</p>
+                <ol class="steps">
+                  <li><b>Create the pool and provider.</b>
+                    <pre class="cmd">source ~/onengo.env
+STAGE_NUMBER=$(gcloud projects describe "$STAGE_PROJECT" --format="value(projectNumber)")
+
+gcloud iam workload-identity-pools create github --project $STAGE_PROJECT --location=global
+gcloud iam workload-identity-pools providers create-oidc github-repo \
+  --project $STAGE_PROJECT --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.environment=assertion.environment" \
+  --attribute-condition="assertion.repository_id=='$REPO_ID' &amp;&amp; assertion.repository_owner_id=='$OWNER_ID' &amp;&amp; assertion.ref=='refs/heads/main' &amp;&amp; assertion.environment=='stage'"</pre>
+                    <p class="why">IDs are numbers that are never reused, so nobody can recreate a deleted repository under
+                      the same name and inherit the trust.</p>
+                  </li>
+                  <li><b>Let that identity act as the deploy account.</b>
+                    <pre class="cmd">gcloud iam service-accounts add-iam-policy-binding "gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com" \
+  --project $STAGE_PROJECT --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$STAGE_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$DEPLOY"</pre>
+                  </li>
+                  <li><b>Give the deploy account its roles.</b>
+                    <pre class="cmd">SA="serviceAccount:gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com"
+ROLES=(
+  roles/run.admin
+  roles/cloudbuild.builds.editor
+  roles/storage.admin
+  roles/artifactregistry.admin
+  roles/secretmanager.admin
+  roles/cloudscheduler.admin
+)
+for role in "${ROLES[@]}"; do
+  gcloud projects add-iam-policy-binding "$STAGE_PROJECT" --member "$SA" --role "$role" >/dev/null
+done
+for runtime in onengo-main onengo-console; do
+  gcloud iam service-accounts add-iam-policy-binding "$runtime@$STAGE_PROJECT.iam.gserviceaccount.com" \
+    --project "$STAGE_PROJECT" --member "$SA" --role roles/iam.serviceAccountUser >/dev/null
+done</pre>
+                    <p class="why">These are a starting set: Cloud Run revisions and traffic, builds, the source bucket, the
+                      image repository, secrets, the hourly job, and acting as the two runtime accounts. A permission error
+                      on the first deploy names the missing role; add that one, not a broad role.</p>
+                  </li>
+                </ol>
+                <details class="more">
+                  <summary>Moving an existing installation</summary>
+                  <p>If the provider already trusts the old single-repository pipeline, do not recreate it. From a copy of
+                    the deploy repository in Cloud Shell, run <code>setup/gcp-wif.sh</code> with <code>MODE=transition</code>.
+                    It adds the new condition and keeps the old one, so both pipelines work while you test. After the first
+                    good deploy, run it again with <code>MODE=final</code> and <code>OLD_REPO</code> to drop the old one.</p>
+                  <pre class="cmd">PROJECT=$STAGE_PROJECT POOL=github PROVIDER=github-repo \
+DEPLOY_SA=gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com \
+DEPLOY_REPO=$DEPLOY ENVIRONMENT=stage REPO_ID="$REPO_ID" OWNER_ID="$OWNER_ID" \
+MODE=transition OLD_REPO=$SOURCE \
+bash setup/gcp-wif.sh</pre>
+                </details>
+                <h5>Check it worked</h5>
+                <pre class="cmd">gcloud iam workload-identity-pools providers describe github-repo --project $STAGE_PROJECT \
+  --location global --workload-identity-pool github --format="value(attributeCondition)"
+<span class="c"># must contain your REPO_ID, OWNER_ID, refs/heads/main and 'stage'</span></pre>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-stage-wif">Mark done</button></div>
+            </dialog>
+
+            <!-- Stage: GitHub environment -->
+            <dialog class="modal" id="pl-stage-env" aria-labelledby="pl-stage-env-t">
+              <div class="modal__head"><h4 id="pl-stage-env-t">Stage: GitHub environment, variables and secrets</h4><button
+                  type="button" class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>Everything below is set in the <b>deploy repository</b>, on the <code>stage</code> environment, never at
+                  repository level. Open it on github.com: <code>one-ngo-deploy</code>, <b>Settings</b>,
+                  <b>Environments</b>.</p>
+                <ol class="steps">
+                  <li><b>Create the environment.</b>
+                    <ul>
+                      <li><b>New environment</b>, name it <code>stage</code>, click <b>Configure environment</b>.</li>
+                      <li>Leave <b>Required reviewers</b> unticked.</li>
+                      <li><b>Deployment branches and tags</b>: choose <b>Selected branches and tags</b>, click <b>Add
+                          deployment branch or tag rule</b>, type <code>main</code>, click <b>Add rule</b>.</li>
+                    </ul>
+                  </li>
+                  <li><b>Print the values</b> in Cloud Shell. Nothing here is secret.
+                    <pre class="cmd">source ~/onengo.env
+STAGE_NUMBER=$(gcloud projects describe "$STAGE_PROJECT" --format="value(projectNumber)")
+echo "GCP_PROJECT_ID                 = $STAGE_PROJECT"
+echo "GCP_REGION                     = $REGION"
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER = projects/$STAGE_NUMBER/locations/global/workloadIdentityPools/github/providers/github-repo"
+echo "GCP_SERVICE_ACCOUNT            = gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com"
+echo "SERVICE_ACCOUNT                = onengo-main@$STAGE_PROJECT.iam.gserviceaccount.com"
+echo "CONSOLE_SERVICE_ACCOUNT        = onengo-console@$STAGE_PROJECT.iam.gserviceaccount.com"
+echo "SOURCE_REPO                    = $SOURCE"</pre>
+                  </li>
+                  <li><b>Add the variables.</b> Under <b>Environment variables</b> click <b>Add environment variable</b>
+                    for each row. For the first seven, copy only the part after the equals sign.
+                    <div class="panel panel-table">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Name</th>
+                            <th>Value</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr><td><code>GCP_PROJECT_ID</code>, <code>GCP_REGION</code>, <code>GCP_WORKLOAD_IDENTITY_PROVIDER</code>, <code>GCP_SERVICE_ACCOUNT</code>, <code>SERVICE_ACCOUNT</code>, <code>CONSOLE_SERVICE_ACCOUNT</code>, <code>SOURCE_REPO</code></td><td>from Cloud Shell</td></tr>
+                          <tr><td><code>CONSOLE_OIDC_ISSUER</code></td><td>web address of the console's sign-in provider</td></tr>
+                          <tr><td><code>CONSOLE_OIDC_CLIENT_ID</code></td><td>the client ID you registered for the console</td></tr>
+                          <tr><td><code>CONSOLE_OIDC_AUDIENCE</code></td><td>the audience the console expects in sign-in tokens</td></tr>
+                          <tr><td><code>CONSOLE_IAP_AUDIENCE</code></td><td>the Identity-Aware Proxy audience for the console</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p>The four sign-in values are explained in the <a href="#variables">variables reference</a>. Do
+                      <b>not</b> add <code>PUBLIC_BASE_URL</code> or <code>CONSOLE_PUBLIC_BASE_URL</code> yet: Cloud Run only
+                      prints its addresses after the first deploy.</p>
+                    <p class="why">These are identifiers, not credentials, and anyone can read them in a public repository.
+                      Never put a credential in a variable.</p>
+                  </li>
+                  <li><b>Add the read token as a secret.</b> Under <b>Environment secrets</b> click <b>Add environment
+                      secret</b>, name it <code>RELEASE_READ_TOKEN</code>, and paste the <code>onengo-release-read</code>
+                    token from your password manager.</li>
+                  <li><b>Make the generated secrets</b> in Cloud Shell and add each one as an environment secret straight
+                    away (copy the part after the equals sign). Run the command <b>once</b>: it prints different values each
+                    time. Run <code>clear</code> when done.
+                    <pre class="cmd">echo "TOKEN_SECRET                  = $(openssl rand -hex 32)"
+echo "ENCRYPTION_KEY                = $(openssl rand -base64 32)"
+echo "CONSOLE_ENCRYPTION_KEY        = $(openssl rand -base64 32)"
+echo "CONSOLE_INTERNAL_TOKEN_SECRET = $(openssl rand -hex 32)"
+echo "TICK_SECRET                   = $(openssl rand -hex 32)"</pre>
+                  </li>
+                  <li><b>Add the secrets you already hold:</b> the five connection strings from the database item
+                    (<code>OWNER_DATABASE_URL</code>, <code>SYSTEM_DATABASE_URL</code>, <code>RUNTIME_DATABASE_URL</code>,
+                    <code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code>) and
+                    <code>CONSOLE_OIDC_CLIENT_SECRET</code> (the client secret from the console's sign-in provider;
+                    required on stage).</li>
+                </ol>
+                <h5>Check it worked</h5>
+                <p>The <code>stage</code> environment lists <b>eleven variables</b> and <b>twelve secrets</b>: the
+                  read token, the five generated secrets, the five connection strings, and the sign-in client secret.
+                  GitHub shows names only, so this proves each one exists, not what it holds.</p>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-stage-env">Mark done</button></div>
+            </dialog>
+
+            <!-- Stage: first deploy -->
+            <dialog class="modal" id="pl-stage-run" aria-labelledby="pl-stage-run-t">
+              <div class="modal__head"><h4 id="pl-stage-run-t">Stage: first deploy and checks</h4><button type="button"
+                  class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>This is the first time anything runs end to end. <code>DEPLOY_DISPATCH</code> is still
+                  <code>false</code>, so a merge will not start a deploy until you say so.</p>
+                <ol class="steps">
+                  <li><b>Merge a pull request into <code>develop</code>.</b> Wait for the <b>CI gate</b> to pass first.</li>
+                  <li><b>Watch <code>release.yml</code></b> in <code>one-ngo</code>. It publishes a prerelease
+                    <code>&lt;version&gt;-develop.1</code> and skips <b>Start the deploy</b>. Open the Release and confirm it
+                    has <code>onengo-&lt;version&gt;-develop.1.tgz</code> and its <code>.sha256</code>.</li>
+                  <li><b>Start the deploy yourself.</b> In <code>one-ngo-deploy</code>: <b>Actions, Deploy, Run workflow</b>,
+                    branch <code>main</code>, target <code>stage</code>, version <code>&lt;version&gt;-develop.1</code>.
+                    <p class="why">This proves the read token can download the release, Workload Identity accepts the job,
+                      and every variable and secret is right.</p>
+                  </li>
+                  <li><b>Read the step summary.</b> It lists the two Cloud Run addresses
+                    (<code>https://ngo-&hellip;.run.app</code> and <code>https://ngo-console-&hellip;.run.app</code>). The tag
+                    <code>stage/&lt;version&gt;-develop.1</code> now exists: it is the proof production asks for.</li>
+                  <li><b>Store the addresses, then deploy the same version again</b> before anyone signs in.
+                    <ul>
+                      <li>In the deploy repository's <code>stage</code> environment add the variables
+                        <code>PUBLIC_BASE_URL</code> (main address) and <code>CONSOLE_PUBLIC_BASE_URL</code> (console
+                        address).</li>
+                      <li>Run <b>Deploy</b> again with the same target and version.</li>
+                      <li>In <code>one-ngo</code> (<b>Settings, Secrets and variables, Actions, Variables</b>) add
+                        <code>STAGE_APP_URL</code> and <code>STAGE_CONSOLE_URL</code> with the same two addresses.</li>
+                    </ul>
+                    <p class="why">The first revision was built with <code>https://pending.invalid</code> in its links and
+                      cookies. The second run replaces it.</p>
+                  </li>
+                  <li><b>Run the browser tests.</b> In <code>one-ngo</code> run <b>Browser tests</b>
+                    (<code>e2e-test.yml</code>) with target <code>stage</code>, suite <code>selected</code>.</li>
+                  <li><b>Make each safeguard fail once.</b> Each must stop before any Google Cloud step:
+                    <ul>
+                      <li><b>Deploy</b> with version <code>1.2</code> (malformed).</li>
+                      <li>Target <code>prod</code> with a version that has no <code>stage/</code> tag.</li>
+                      <li><b>Deploy</b> run from a branch other than <code>main</code> (refused).</li>
+                    </ul>
+                  </li>
+                  <li><b>Switch on automatic deploys.</b> In <code>one-ngo</code> delete the <code>DEPLOY_DISPATCH</code>
+                    variable (or set it to <code>true</code>) and merge another change to <code>develop</code>.
+                    <b>Deploy &lt;version&gt;-develop.2 to stage</b> should start by itself. This proves the dispatch token,
+                    the last link nobody has used yet.</li>
+                </ol>
+                <div class="notice info"><strong>Cloud Build permission error?</strong>
+                  <p>The account Cloud Build runs as lacks a role. In newer projects it is the Compute Engine default
+                    account; the error names the role to grant it.</p>
+                </div>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-stage-run">Mark done</button></div>
+            </dialog>
+          </div>
+
+          <!-- ========== PRODUCTION ========== -->
+          <div class="env-panel" role="tabpanel" id="panel-prod" aria-labelledby="tab-prod" hidden>
+            <div class="ck-head">
+              <span class="ck-count" data-count-for="ck-list-prod"></span>
+            </div>
+            <ul class="checklist" id="ck-list-prod">
+              <li>
+                <input type="checkbox" id="ck-prod-db" />
+                <label for="ck-prod-db"><b>Database setup</b><span>Production database, first migration, four logins,
+                    all new passwords.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-prod-db">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-prod-gcp" />
+                <label for="ck-prod-gcp"><b>Google Cloud setup</b><span>Project, billing, APIs, the App Engine app and
+                    three service accounts.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-prod-gcp">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-prod-wif" />
+                <label for="ck-prod-wif"><b>Deploy access</b><span>Workload Identity and the deploy account's
+                    roles.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-prod-wif">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-prod-env" />
+                <label for="ck-prod-env"><b>GitHub environment, variables and secrets</b><span>Create <code>prod</code>
+                    with required reviewers and fill it in.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-prod-env">Instructions</button>
+              </li>
+              <li>
+                <input type="checkbox" id="ck-prod-run" />
+                <label for="ck-prod-run"><b>First production deploy</b><span>Merge to <code>main</code>, approve, verify,
+                    rehearse a rollback.</span></label>
+                <button type="button" class="cta ghost ck-open" data-modal="pl-prod-run">Instructions</button>
+              </li>
+            </ul>
+
+            <!-- Prod: database -->
+            <dialog class="modal" id="pl-prod-db" aria-labelledby="pl-prod-db-t">
+              <div class="modal__head"><h4 id="pl-prod-db-t">Production: database setup</h4><button type="button"
+                  class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>The same method as stage, against the production server, with a different owner, the database
+                  <code>ngo_prod</code>, and <b>four new passwords</b>. If stage's file or log is ever exposed, production
+                  must stay safe: assume stage leaks first.</p>
+                <ol class="steps">
+                  <li><b>Create the database.</b> On the production PostgreSQL 15+ server create <code>ngo_prod</code> and its
+                    owner login, then run <code>create extension if not exists pg_trgm;</code>. The server must accept TLS
+                    connections from Google Cloud.</li>
+                  <li><b>Have the source in Cloud Shell.</b> If you did the stage item, <code>~/one-ngo</code> is already
+                    there. If not, download the ZIP of <code>one-ngo</code> from GitHub, upload it with the Cloud Shell
+                    menu, and run <code>unzip -q one-ngo-main.zip &amp;&amp; mv one-ngo-main one-ngo</code>.</li>
+                  <li><b>Run the first migration</b> with the production owner login.
+                    <pre class="cmd">cd ~/one-ngo
+npm ci
+npm run build:server
+read -rsp "Production owner URL (hidden): " OWNER_DATABASE_URL; echo
+export OWNER_DATABASE_URL
+npm run deploy:prepare
+cd ~</pre>
+                  </li>
+                  <li><b>Create the four serving logins</b> as an administrator (or an owner login with CREATEROLE). The script
+                    asks for each password twice, hidden.
+                    <pre class="cmd">cd ~/one-ngo
+read -rsp "Production admin URL (hidden): " ADMIN_URL; echo; export ADMIN_URL
+psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f utilities/access/create-serving-logins.sql</pre>
+                    <p>If a database administrator does this, send them the script and the database name
+                      <code>ngo_prod</code>, and follow the DBA notes in the stage instructions.</p>
+                  </li>
+                  <li><b>Save five connection strings in your password manager,</b> using the same secret names as stage:
+                    <code>OWNER_DATABASE_URL</code>, <code>SYSTEM_DATABASE_URL</code> (<code>ngo_main_system_login</code>),
+                    <code>RUNTIME_DATABASE_URL</code> (<code>ngo_main_runtime_login</code>),
+                    <code>CONSOLE_SYSTEM_DATABASE_URL</code> (<code>ngo_operator_login</code>) and
+                    <code>CONSOLE_RUNTIME_DATABASE_URL</code> (<code>ngo_operator_runtime_login</code>). Each is
+                    <code>postgres://user:password@host:5432/ngo_prod?sslmode=require</code>.</li>
+                </ol>
+                <h5>Check it worked</h5>
+                <pre class="cmd">read -rsp "Admin URL (hidden): " ADMIN_URL; echo; export ADMIN_URL
+psql "$ADMIN_URL" -c "\du ngo_*"                                       <span class="c"># four logins, each in its group</span>
+psql "$ADMIN_URL" -c "select extname from pg_extension where extname = 'pg_trgm'"
+psql "$ADMIN_URL" -c "select count(*) from information_schema.tables where table_schema = 'public'"   <span class="c"># more than 0</span></pre>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-prod-db">Mark done</button></div>
+            </dialog>
+
+            <!-- Prod: Google Cloud -->
+            <dialog class="modal" id="pl-prod-gcp" aria-labelledby="pl-prod-gcp-t">
+              <div class="modal__head"><h4 id="pl-prod-gcp-t">Production: Google Cloud setup</h4><button type="button"
+                  class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>Production runs on <b>App Engine standard</b>, in a separate project from stage. Run everything in Cloud
+                  Shell, after <code>source ~/onengo.env</code>.</p>
+                <ol class="steps">
+                  <li><b>Create the project, link billing, and turn on the APIs.</b>
+                    <pre class="cmd">gcloud projects create $PROD_PROJECT
+gcloud billing projects link $PROD_PROJECT --billing-account="$BILLING_ACCOUNT"
+gcloud config set project $PROD_PROJECT
+
+gcloud services enable \
+  appengine.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  cloudscheduler.googleapis.com \
+  secretmanager.googleapis.com \
+  iamcredentials.googleapis.com \
+  sts.googleapis.com \
+  iam.googleapis.com \
+  cloudresourcemanager.googleapis.com \
+  logging.googleapis.com \
+  storage.googleapis.com</pre>
+                    <p class="why">Same as stage, except <code>appengine</code> replaces <code>run</code>. App Engine runs
+                      <code>cron.yaml</code> through Cloud Scheduler.</p>
+                  </li>
+                  <li><b>Create the App Engine app yourself, once.</b>
+                    <pre class="cmd">gcloud app create --project $PROD_PROJECT --region=$REGION</pre>
+                    <p class="why">The region cannot be changed afterwards, so a person chooses it. The deploy account is
+                      deliberately not allowed to create the app; without this step the deploy stops with <i>Create the App
+                        Engine app once</i>.</p>
+                  </li>
+                  <li><b>Create the three accounts and let the runtime accounts write logs.</b>
+                    <pre class="cmd">gcloud iam service-accounts create onengo-main    --display-name "Production main runtime"
+gcloud iam service-accounts create onengo-console --display-name "Production console runtime"
+gcloud iam service-accounts create gha-deploy     --display-name "Production GitHub Actions deploy"
+
+gcloud projects add-iam-policy-binding $PROD_PROJECT \
+  --member "serviceAccount:onengo-main@$PROD_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter
+gcloud projects add-iam-policy-binding $PROD_PROJECT \
+  --member "serviceAccount:onengo-console@$PROD_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter</pre>
+                    <p class="why">The names match stage but live in a different project, so they are different
+                      identities.</p>
+                  </li>
+                </ol>
+                <h5>Check it worked</h5>
+                <pre class="cmd">gcloud app describe --project $PROD_PROJECT --format="value(locationId, servingStatus)"   <span class="c"># region, SERVING</span>
+gcloud iam service-accounts list --project $PROD_PROJECT --format="value(email)"           <span class="c"># three accounts</span></pre>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-prod-gcp">Mark done</button></div>
+            </dialog>
+
+            <!-- Prod: Workload Identity -->
+            <dialog class="modal" id="pl-prod-wif" aria-labelledby="pl-prod-wif-t">
+              <div class="modal__head"><h4 id="pl-prod-wif-t">Production: deploy access (Workload Identity)</h4><button
+                  type="button" class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>The same as stage, with one difference that matters: this provider accepts only jobs in the
+                  <code>prod</code> environment. That environment needs a human reviewer, so a token for this project exists
+                  only after a person approves the run.</p>
+                <ol class="steps">
+                  <li><b>Create the pool, provider and binding.</b>
+                    <pre class="cmd">source ~/onengo.env
+PROD_NUMBER=$(gcloud projects describe "$PROD_PROJECT" --format="value(projectNumber)")
+
+gcloud iam workload-identity-pools create github --project $PROD_PROJECT --location=global
+gcloud iam workload-identity-pools providers create-oidc github-repo \
+  --project $PROD_PROJECT --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.environment=assertion.environment" \
+  --attribute-condition="assertion.repository_id=='$REPO_ID' &amp;&amp; assertion.repository_owner_id=='$OWNER_ID' &amp;&amp; assertion.ref=='refs/heads/main' &amp;&amp; assertion.environment=='prod'"
+
+gcloud iam service-accounts add-iam-policy-binding "gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com" \
+  --project $PROD_PROJECT --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$PROD_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$DEPLOY"</pre>
+                  </li>
+                  <li><b>Give the deploy account its roles.</b>
+                    <pre class="cmd">SA="serviceAccount:gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com"
+ROLES=(
+  roles/appengine.deployer
+  roles/appengine.serviceAdmin
+  roles/appengine.appViewer
+  roles/cloudbuild.builds.editor
+  roles/storage.objectAdmin
+  roles/secretmanager.admin
+  roles/cloudscheduler.admin
+)
+for role in "${ROLES[@]}"; do
+  gcloud projects add-iam-policy-binding "$PROD_PROJECT" --member "$SA" --role "$role" >/dev/null
+done
+for runtime in onengo-main onengo-console; do
+  gcloud iam service-accounts add-iam-policy-binding "$runtime@$PROD_PROJECT.iam.gserviceaccount.com" \
+    --project "$PROD_PROJECT" --member "$SA" --role roles/iam.serviceAccountUser >/dev/null
+done</pre>
+                    <p class="why">Deploy a new version without traffic, move traffic (and back), read which version is
+                      serving, build and stage the source, write the two production secrets, deploy
+                      <code>cron.yaml</code>, and act as the two runtime accounts.
+                      <code>appengine.appCreator</code> is deliberately not granted. Cleanup deletes untagged images, so add
+                      <code>roles/artifactregistry.repoAdmin</code> only if a dry run reports images.</p>
+                  </li>
+                </ol>
+                <details class="more">
+                  <summary>Moving an existing installation</summary>
+                  <p>Do not recreate a provider that already trusts the old pipeline. Run <code>setup/gcp-wif.sh</code> from a
+                    copy of the deploy repository with <code>MODE=transition</code> (both pipelines work), and again with
+                    <code>MODE=final</code> and <code>OLD_REPO</code> after the first production deploy. Use the stage
+                    command, with <code>PROJECT=$PROD_PROJECT</code>, <code>ENVIRONMENT=prod</code> and the production deploy
+                    account. Two phases, because cutting over in one go leaves you with no working pipeline if the new one
+                    has a mistake.</p>
+                </details>
+                <h5>Check it worked</h5>
+                <pre class="cmd">gcloud iam workload-identity-pools providers describe github-repo --project $PROD_PROJECT \
+  --location global --workload-identity-pool github --format="value(attributeCondition)"
+<span class="c"># must name 'prod', not 'stage'</span>
+gcloud iam service-accounts get-iam-policy "gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com" --project $PROD_PROJECT
+<span class="c"># must list roles/iam.workloadIdentityUser for the deploy repository</span></pre>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-prod-wif">Mark done</button></div>
+            </dialog>
+
+            <!-- Prod: GitHub environment -->
+            <dialog class="modal" id="pl-prod-env" aria-labelledby="pl-prod-env-t">
+              <div class="modal__head"><h4 id="pl-prod-env-t">Production: GitHub environment, variables and secrets</h4><button
+                  type="button" class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>Same method as stage, with <b>completely fresh values: never stage's</b>. Everything is set in the
+                  <b>deploy repository</b> on the <code>prod</code> environment. Open it on github.com:
+                  <code>one-ngo-deploy</code>, <b>Settings</b>, <b>Environments</b>.</p>
+                <ol class="steps">
+                  <li><b>Create the environment with a reviewer.</b>
+                    <ul>
+                      <li><b>New environment</b>, name it <code>prod</code>, click <b>Configure environment</b>.</li>
+                      <li>Tick <b>Required reviewers</b> and add each person who may approve a production deploy.</li>
+                      <li>With two or more reviewers also tick <b>Prevent self-review</b>. With only one, leave it unticked,
+                        or nothing could ever deploy.</li>
+                      <li>Click <b>Save protection rules</b>.</li>
+                      <li><b>Deployment branches and tags</b>: <b>Selected branches and tags</b>, with the rule
+                        <code>main</code>.</li>
+                    </ul>
+                    <p class="why">This is the production approval. Until a reviewer approves, no production secret is
+                      readable and no Google Cloud call is made.</p>
+                  </li>
+                  <li><b>Print the values</b> in Cloud Shell.
+                    <pre class="cmd">source ~/onengo.env
+PROD_NUMBER=$(gcloud projects describe "$PROD_PROJECT" --format="value(projectNumber)")
+echo "GCP_PROJECT_ID                 = $PROD_PROJECT"
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER = projects/$PROD_NUMBER/locations/global/workloadIdentityPools/github/providers/github-repo"
+echo "GCP_SERVICE_ACCOUNT            = gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com"
+echo "SERVICE_ACCOUNT                = onengo-main@$PROD_PROJECT.iam.gserviceaccount.com"
+echo "CONSOLE_SERVICE_ACCOUNT        = onengo-console@$PROD_PROJECT.iam.gserviceaccount.com"
+echo "PUBLIC_BASE_URL                = https://$PROD_PROJECT.$REGION.r.appspot.com"
+echo "CONSOLE_PUBLIC_BASE_URL        = https://console-dot-$PROD_PROJECT.$REGION.r.appspot.com"
+echo "SOURCE_REPO                    = $SOURCE"</pre>
+                  </li>
+                  <li><b>Add the variables.</b> Add the eight printed lines as environment variables (the value is the part
+                    after the equals sign), plus the four sign-in values, using the <b>production</b> ones:
+                    <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code>,
+                    <code>CONSOLE_OIDC_AUDIENCE</code> and <code>CONSOLE_IAP_AUDIENCE</code>. There is no
+                    <code>GCP_REGION</code> on <code>prod</code>.
+                    <p class="why">Production needs its public addresses now: the deploy writes them into each
+                      <code>app.yaml</code>, and a missing one stops the run before anything changes.</p>
+                  </li>
+                  <li><b>Add the read token as a secret.</b> Name it <code>RELEASE_READ_TOKEN</code> and paste the
+                    <code>onengo-release-read</code> token (the same one is fine: it can only read releases).</li>
+                  <li><b>Make fresh generated secrets</b> and add each as an environment secret straight away, then run
+                    <code>clear</code>.
+                    <pre class="cmd">echo "TOKEN_SECRET                  = $(openssl rand -hex 32)"
+echo "ENCRYPTION_KEY                = $(openssl rand -base64 32)"
+echo "CONSOLE_ENCRYPTION_KEY        = $(openssl rand -base64 32)"
+echo "CONSOLE_INTERNAL_TOKEN_SECRET = $(openssl rand -hex 32)"</pre>
+                    <p><b>Back up <code>ENCRYPTION_KEY</code> outside GitHub now</b>, for example in your password manager.
+                      It encrypts stored sensitive values, and a secret cannot be read back from GitHub. Lose it and that
+                      data cannot be decrypted. There is no <code>TICK_SECRET</code> on <code>prod</code>.</p>
+                  </li>
+                  <li><b>Add the production connection strings</b> from the database item:
+                    <code>OWNER_DATABASE_URL</code>, <code>SYSTEM_DATABASE_URL</code>, <code>RUNTIME_DATABASE_URL</code>,
+                    <code>CONSOLE_SYSTEM_DATABASE_URL</code> and <code>CONSOLE_RUNTIME_DATABASE_URL</code>. Add
+                    <code>CONSOLE_OIDC_CLIENT_SECRET</code> only if you use one (optional on production).</li>
+                </ol>
+                <h5>Check it worked</h5>
+                <p>The <code>prod</code> environment lists <b>twelve variables</b> and <b>ten secrets</b> (eleven with the
+                  optional sign-in secret): the read token, the four generated secrets, and the five connection strings.</p>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-prod-env">Mark done</button></div>
+            </dialog>
+
+            <!-- Prod: first deploy -->
+            <dialog class="modal" id="pl-prod-run" aria-labelledby="pl-prod-run-t">
+              <div class="modal__head"><h4 id="pl-prod-run-t">Production: first deploy</h4><button type="button"
+                  class="modal__close" data-close aria-label="Close">&times;</button></div>
+              <div class="modal__body">
+                <p>Do this only after the stage item is finished and stage is healthy.</p>
+                <ol class="steps">
+                  <li><b>Merge <code>develop</code> into <code>main</code></b> with a <b>merge commit or fast-forward, never
+                      a squash</b>, after the CI gate passes on the pull request.
+                    <p class="why">Production checks that the stage release's commit is in the history of the commit being
+                      released. A squash creates a new commit and the proof disappears.</p>
+                  </li>
+                  <li><b>Watch <code>release.yml</code>.</b> It confirms a <code>&lt;version&gt;-develop.N</code> tag is in
+                    the history, publishes <code>&lt;version&gt;</code>, and starts <b>Deploy</b> with target
+                    <code>prod</code>.</li>
+                  <li><b>Approve the run.</b> In the deploy repository the <b>Production (App Engine)</b> job waits. A
+                    <code>prod</code> reviewer opens the run, clicks <b>Review deployments</b>, ticks <code>prod</code>, and
+                    approves.</li>
+                  <li><b>Write down the previous versions</b> from the deploy summary. A rollback needs their names.</li>
+                  <li><b>Confirm no secret reached the App Engine version.</b>
+                    <pre class="cmd">gcloud app versions describe &lt;version&gt; --service=default --project $PROD_PROJECT</pre>
+                    <p><code>env_variables</code> must hold only non-secret settings. Database URLs, token secrets and keys
+                      live in Secret Manager only.</p>
+                  </li>
+                  <li><b>Verify the live service.</b>
+                    <ul>
+                      <li>Open <code>https://&lt;project&gt;.&lt;region&gt;.r.appspot.com/health</code>.</li>
+                      <li>In <code>one-ngo</code> add the variables <code>PROD_APP_URL</code> and
+                        <code>PROD_CONSOLE_URL</code> (the same <code>PUBLIC_BASE_URL</code> and
+                        <code>CONSOLE_PUBLIC_BASE_URL</code> as the <code>prod</code> environment).</li>
+                      <li>Run <b>Browser tests</b> with target <code>prod</code>, suite <code>selected</code> (read-only).</li>
+                      <li>Continue with <a href="#first-operator">The first console account</a>.</li>
+                    </ul>
+                  </li>
+                  <li><b>Rehearse recovery once, before real data is in.</b> Run <b>Rollback</b> (target <code>prod</code>,
+                    the previous versions) and <b>Cleanup</b> as a dry run. The first time you roll back must not be during
+                    an incident. If you moved an existing installation, finish with <code>setup/gcp-wif.sh</code>
+                    <code>MODE=final</code> for both projects.</li>
+                </ol>
+              </div>
+              <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                  data-done="ck-prod-run">Mark done</button></div>
+            </dialog>
+          </div>
+
+          <!-- ========== SHARED MODALS ========== -->
+          <dialog class="modal" id="pl-tools" aria-labelledby="pl-tools-t">
+            <div class="modal__head"><h4 id="pl-tools-t">Tools and names</h4><button type="button" class="modal__close"
+                data-close aria-label="Close">&times;</button></div>
+            <div class="modal__body">
+              <p>You need: admin on the GitHub account or organisation that will own both repositories; owner on both Google
+                Cloud projects, with a billing account to link; and an administrator login on both PostgreSQL servers.</p>
+              <ol class="steps">
+                <li><b>Open Cloud Shell:</b> <code>shell.cloud.google.com</code>. It already has <code>gcloud</code>,
+                  <code>git</code> and <code>openssl</code>. Everything you type there is bash. Then check two things:
+                  <pre class="cmd">node -v          <span class="c"># must be v22; if older: nvm install 22</span>
+psql --version   <span class="c"># if missing: sudo apt-get install -y postgresql-client</span></pre>
+                </li>
+                <li><b>Sign in to github.com</b> in your browser as an admin of both repositories. All GitHub work in this
+                  guide is clicking in the browser; no GitHub command-line tool is needed.</li>
+                <li><b>Save the names once,</b> in a file in your Cloud Shell home folder so they survive a closed session.
+                  Replace the placeholder values first. Names only, never secrets.
+                  <pre class="cmd">cat &gt; ~/onengo.env &lt;&lt;'EOF'
+OWNER=your-github-user-or-org
+DEPLOY="$OWNER/one-ngo-deploy"       # public: workflows only, no source
+SOURCE="$OWNER/one-ngo"              # private: this repository
+STAGE_PROJECT=your-stage-project-id
+PROD_PROJECT=your-prod-project-id
+BILLING_ACCOUNT=000000-000000-000000    # find it with: gcloud billing accounts list
+REGION=asia-south1                   # permanent for App Engine, so choose it deliberately
+EOF
+source ~/onengo.env</pre>
+                  <p class="why">The same few names appear in thirty commands, and a typo in one of them is the most common
+                    failure. Start every new Cloud Shell session with <code>source ~/onengo.env</code>.</p>
+                </li>
+              </ol>
+              <h5>Check it worked</h5>
+              <pre class="cmd">source ~/onengo.env &amp;&amp; echo "$DEPLOY $STAGE_PROJECT $PROD_PROJECT $REGION"</pre>
+            </div>
+            <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                data-done="ck-tools">Mark done</button></div>
+          </dialog>
+
+          <dialog class="modal" id="pl-gh-repo" aria-labelledby="pl-gh-repo-t">
+            <div class="modal__head"><h4 id="pl-gh-repo-t">Create the deploy repository</h4><button type="button"
+                class="modal__close" data-close aria-label="Close">&times;</button></div>
+            <div class="modal__body">
+              <p>GitHub environments with a production approval and per-environment secrets are free only on public
+                repositories. This one holds workflows, never source code, so making it public leaks nothing. It comes
+                first because Google Cloud is told to trust this exact repository by its numeric ID.</p>
+              <ol class="steps">
+                <li><b>Create it.</b> On github.com click <b>+</b> at the top right, then <b>New repository</b>.
+                  <ul>
+                    <li><b>Owner:</b> your account or organisation. <b>Name:</b> <code>one-ngo-deploy</code>.
+                      <b>Visibility:</b> <b>Public</b>.</li>
+                    <li>Leave <b>Add a README file</b> off, and <b>.gitignore</b> and <b>license</b> on <i>None</i>.</li>
+                    <li>Click <b>Create repository</b>. You should see an empty page headed <i>Quick setup</i>.</li>
+                  </ul>
+                </li>
+                <li><b>Set the code owner, on your computer.</b> Open <code>one-ngo-deploy/.github/CODEOWNERS</code> in a text
+                  editor (show hidden items if you cannot see <code>.github</code>). Replace
+                  <code>@REPLACE_WITH_MAINTAINER</code> with <code>@</code> and your GitHub user name, or a team such as
+                  <code>@my-org/maintainers</code>. Save.
+                  <p class="why">The branch rule you set later requires a code-owner review, so changing a deploy workflow needs
+                    your approval.</p>
+                </li>
+                <li><b>Upload the files.</b> On the empty repository page click <b>uploading an existing file</b>. Open the
+                  <code>one-ngo-deploy</code> folder, press <b>Ctrl+A</b>, and drag everything onto the page. Wait for every
+                  file to show a tick.
+                  <ul>
+                    <li><b>Read the list before you go on.</b> It must show <code>.github/workflows</code>,
+                      <code>.github/CODEOWNERS</code> and <code>setup</code>. It must not show a <code>.pem</code> file or a
+                      <code>bundle</code> folder.</li>
+                    <li>GitHub accepts at most 100 files at once. If it refuses, upload one folder at a time.</li>
+                  </ul>
+                  <p class="why">Everything you upload is visible to the world from the moment you save it.</p>
+                </li>
+                <li><b>Save the upload.</b> Type <code>Deploy workflows</code> in the <b>Commit changes</b> box, choose
+                  <b>Commit directly to the <code>main</code> branch</b>, and click <b>Commit changes</b>.</li>
+                <li><b>Check Lint.</b> The repository shows <b>Public</b> next to its name. Open the <b>Actions</b> tab: a
+                  workflow called <b>Lint</b> starts by itself. Wait about a minute for a green tick. If it is red, read the
+                  error, fix the file on your computer, and upload it again.</li>
+                <li><b>Read the two ID numbers.</b> Open
+                  <code>https://api.github.com/repos/OWNER/one-ngo-deploy</code> in a new tab (your owner in place of
+                  <code>OWNER</code>). The first <code>"id":</code> line is the <b>repository ID</b>. Press <b>Ctrl+F</b>,
+                  search for <code>"owner"</code>, and read the <code>"id":</code> line just below: the <b>owner ID</b>.</li>
+                <li><b>Save them in Cloud Shell,</b> typing your own numbers in place of the two examples:
+                  <pre class="cmd">printf 'REPO_ID=%s\nOWNER_ID=%s\n' 12345678 87654321 &gt;&gt; ~/onengo.env   <span class="c"># replace both numbers</span>
+source ~/onengo.env</pre>
+                </li>
+              </ol>
+            </div>
+            <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                data-done="ck-gh-repo">Mark done</button></div>
+          </dialog>
+
+          <dialog class="modal" id="pl-gh-tokens" aria-labelledby="pl-gh-tokens-t">
+            <div class="modal__head"><h4 id="pl-gh-tokens-t">Create the two access tokens (PAT)</h4><button type="button"
+                class="modal__close" data-close aria-label="Close">&times;</button></div>
+            <div class="modal__body">
+              <p>The two repositories talk to each other through two <b>fine-grained personal access tokens</b>. Each is
+                limited to <b>one repository</b> and <b>one permission</b>, so neither can do more than its one job.</p>
               <div class="panel panel-table">
                 <table>
                   <thead>
                     <tr>
-                      <th>API</th>
-                      <th>What the deploy calls it for</th>
+                      <th>Token name</th>
+                      <th>Repository</th>
+                      <th>Permission</th>
+                      <th>Saved as</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr><td><code>run</code></td><td>Cloud Run: the two services.</td></tr>
-                    <tr><td><code>cloudbuild</code>, <code>artifactregistry</code></td><td>Build the container images from the staged source and store them.</td></tr>
-                    <tr><td><code>cloudscheduler</code></td><td>The hourly <code>ngo-tick</code> job.</td></tr>
-                    <tr><td><code>secretmanager</code></td><td>Where each server's secrets live.</td></tr>
-                    <tr><td><code>iamcredentials</code>, <code>sts</code>, <code>iam</code></td><td>Workload Identity Federation: exchange the GitHub token and issue short-lived credentials for the deploy account (Step 4).</td></tr>
-                    <tr><td><code>cloudresourcemanager</code></td><td>Lets the IAM bindings in Steps 3 and 4 resolve the project.</td></tr>
-                    <tr><td><code>logging</code>, <code>storage</code></td><td>Server logs; the bucket that holds uploaded source for the build.</td></tr>
+                    <tr>
+                      <td><code>onengo-dispatch</code></td>
+                      <td><code>one-ngo-deploy</code> only</td>
+                      <td>Actions: Read and write</td>
+                      <td>secret <code>DEPLOY_DISPATCH_TOKEN</code> in <code>one-ngo</code></td>
+                    </tr>
+                    <tr>
+                      <td><code>onengo-release-read</code></td>
+                      <td><code>one-ngo</code> only</td>
+                      <td>Contents: Read-only</td>
+                      <td>secret <code>RELEASE_READ_TOKEN</code> in the deploy repository's <code>stage</code> and
+                        <code>prod</code> environments</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
-              <b>Why:</b> a missing API fails the deploy partway with "API has not been used in project". Enabling
-              them now turns a mid-deploy surprise into a one-minute step.</li>
-            <li><b>Create the three accounts:</b>
-              <pre class="cmd">gcloud iam service-accounts create ngo-main    --display-name "Stage main runtime"
-gcloud iam service-accounts create ngo-console --display-name "Stage console runtime"
-gcloud iam service-accounts create gha-deploy  --display-name "Stage GitHub Actions deploy"</pre>
-              <b>Why:</b> <code>ngo-main</code> and <code>ngo-console</code> are the identities the servers run as, so
-              each can be allowed to read only its own secrets. <code>gha-deploy</code> is what the pipeline becomes
-              after Google Cloud accepts the GitHub token in Step 4.
-            </li>
-            <li><b>Let the runtime accounts write logs:</b>
-              <pre class="cmd">gcloud projects add-iam-policy-binding $STAGE_PROJECT `
-  --member "serviceAccount:ngo-main@$STAGE_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter
-gcloud projects add-iam-policy-binding $STAGE_PROJECT `
-  --member "serviceAccount:ngo-console@$STAGE_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter</pre>
-              <b>Why:</b> this is all they get at project level. Access to secrets is granted <em>per secret</em> by the
-              deploy, so a server can never read a secret that is not its own.
-            </li>
-          </ol>
-          <div class="notice info"><strong>One project for both?</strong>
-            <p>It works: the services do not clash (<code>ngo</code>, <code>ngo-console</code> on Cloud Run;
-              <code>default</code>, <code>console</code> on App Engine). Use distinct account names
-              (<code>ngo-stage-main</code>, <code>ngo-prod-main</code>, &hellip;), two deploy accounts
-              (<code>gha-deploy-stage</code>, <code>gha-deploy-prod</code>), and two providers in the pool, one with
-              <code>assertion.environment=='stage'</code> and one with <code>'prod'</code>. Bind each deploy account to
-              <code>principalSet://&hellip;/attribute.environment/&lt;env&gt;</code> rather than
-              <code>attribute.repository</code>, so a stage job cannot act as the production deploy account. Point each
-              environment's <code>GCP_WORKLOAD_IDENTITY_PROVIDER</code> and <code>GCP_SERVICE_ACCOUNT</code> at its
-              own pair. You give up the separate quotas and the separate blast radius, which is why two projects are
-              the default.</p>
-          </div>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gcloud services list --enabled --project $STAGE_PROJECT --filter="name:(run OR cloudbuild OR sts OR secretmanager OR cloudscheduler)" --format="value(name)"
-gcloud iam service-accounts list --project $STAGE_PROJECT --format="value(email)"   <span class="c"># three accounts</span></pre>
+              <h5>Make a token (do this twice)</h5>
+              <ol class="steps">
+                <li><b>Open the form.</b> Click your profile photo, then <b>Settings, Developer settings, Personal access
+                    tokens, Fine-grained tokens, Generate new token</b>.</li>
+                <li><b>Fill it in.</b>
+                  <ul>
+                    <li><b>Token name:</b> from the table.</li>
+                    <li><b>Expiration:</b> <b>1 year</b>. Put a reminder in your calendar a week before.</li>
+                    <li><b>Resource owner:</b> the account or organisation that owns the repositories.</li>
+                    <li><b>Repository access:</b> <b>Only select repositories</b>, then pick the one repository from the
+                      table.</li>
+                    <li><b>Permissions, Repository permissions:</b> set only the permission in the table. Leave everything
+                      else on <i>No access</i> (Metadata: Read-only is added for you).</li>
+                  </ul>
+                </li>
+                <li><b>Click Generate token</b> and copy it now: GitHub shows it once. Paste it into your password manager.</li>
+              </ol>
+              <h5>Save the dispatch token now</h5>
+              <ol class="steps">
+                <li>Open <code>one-ngo</code>, then <b>Settings, Secrets and variables, Actions, Secrets, New repository
+                    secret</b>.</li>
+                <li>Name it <code>DEPLOY_DISPATCH_TOKEN</code>, paste the <code>onengo-dispatch</code> token, and click
+                  <b>Add secret</b>.</li>
+              </ol>
+              <p>Keep the <code>onengo-release-read</code> token in your password manager for now. You add it to each
+                environment later.</p>
+              <div class="notice info"><strong>Good to know</strong>
+                <ul>
+                  <li>A token belongs to the person who made it, and stops working if that person loses access. If you can,
+                    create both from a shared service account rather than a personal one.</li>
+                  <li>When a token expires, deploys fail with a 401 or 404 error. Make a new token with the same settings and
+                    replace the secret.</li>
+                  <li>If <b>Resource owner</b> does not list your organisation, an organisation owner must allow fine-grained
+                    tokens in the organisation's <b>Settings, Personal access tokens</b>.</li>
+                </ul>
+              </div>
+              <h5>Check it worked</h5>
+              <p><b>Settings, Developer settings, Fine-grained tokens</b> lists both tokens, each showing <i>1
+                  repository</i>. <code>one-ngo</code> lists the secret <code>DEPLOY_DISPATCH_TOKEN</code>.</p>
+            </div>
+            <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                data-done="ck-gh-tokens">Mark done</button></div>
+          </dialog>
 
-          <h3 id="pipeline-setup-stage-iam">Step 4: Stage &mdash; Workload Identity and deploy roles</h3>
-          <div class="notice info"><strong>Why this is needed</strong>
-            <p>The pipeline must prove to Google Cloud who it is. The old way was a service-account key file stored as
-              a GitHub secret: it never expires, and anyone who copies it can deploy from anywhere. With Workload
-              Identity Federation there is no key. Each job asks GitHub for a signed, short-lived token that states
-              exactly which repository, branch and environment it runs in. Google Cloud checks that statement against a
-              condition you write. If it matches, the job becomes <code>gha-deploy</code> for a few minutes. The
-              condition below is deliberately narrow, so even a leaked token is useless from anywhere else.</p>
-          </div>
-          <figure class="diagram" style="margin-left:0;margin-right:0">
-            <svg viewBox="0 0 880 200" role="img" aria-labelledby="d-wif-t d-wif-d">
-              <title id="d-wif-t">How GitHub deploys without a key file</title>
-              <desc id="d-wif-d">A job in the deploy repository asks GitHub for a signed token. The workload identity
-                provider checks the repository ID, owner ID, branch and environment. If all match, the job acts as the
-                deploy account.</desc>
-              <rect class="n" x="20" y="40" width="170" height="80" rx="10" /><text class="t t-b" x="105" y="72"
-                text-anchor="middle">Deploy job</text><text class="t-s" x="105" y="92" text-anchor="middle">deploy
-                repo · main</text><text class="t-s" x="105" y="108" text-anchor="middle">environment stage</text>
-              <rect class="n" x="230" y="40" width="190" height="80" rx="10" /><text class="t t-b" x="325" y="72"
-                text-anchor="middle">GitHub token</text><text class="t-s" x="325" y="92"
-                text-anchor="middle">repository_id · ref</text><text class="t-s" x="325" y="108"
-                text-anchor="middle">environment · short-lived</text>
-              <rect class="n-warn" x="460" y="40" width="200" height="80" rx="10" /><text class="t t-b" x="560" y="72"
-                text-anchor="middle">Provider condition</text><text class="t-s" x="560" y="92"
-                text-anchor="middle">all four must match</text><text class="t-s" x="560" y="108"
-                text-anchor="middle">this project's environment</text>
-              <rect class="n-ok" x="700" y="40" width="160" height="80" rx="10" /><text class="t t-b" x="780" y="72"
-                text-anchor="middle">gha-deploy</text><text class="t-s" x="780" y="92" text-anchor="middle">this
-                project only</text>
-              <path class="edge" d="M192 80 H228" />
-              <path class="edge" d="M422 80 H458" />
-              <path class="edge edge-ok" d="M662 80 H698" />
-              <text class="t-s" x="560" y="150" text-anchor="middle">Any other repository, branch or environment is
-                refused.</text>
-            </svg>
-            <figcaption><b>No key file exists to leak.</b> Each project trusts only the deploy repository's
-              <code>main</code>, and only jobs in its own environment.</figcaption>
-          </figure>
-          <h4>4A. Create the pool and provider</h4>
-          <pre class="cmd">$STAGE_NUMBER = gcloud projects describe $STAGE_PROJECT --format="value(projectNumber)"
-
-gcloud iam workload-identity-pools create github --project $STAGE_PROJECT --location=global
-gcloud iam workload-identity-pools providers create-oidc github-repo `
-  --project $STAGE_PROJECT --location=global --workload-identity-pool=github `
-  --issuer-uri="https://token.actions.githubusercontent.com" `
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.environment=assertion.environment" `
-  --attribute-condition="assertion.repository_id=='$REPO_ID' &amp;&amp; assertion.repository_owner_id=='$OWNER_ID' &amp;&amp; assertion.ref=='refs/heads/main' &amp;&amp; assertion.environment=='stage'"</pre>
-          <p><b>Why each part of the condition:</b></p>
-          <ul class="check">
-            <li><b><code>repository_id</code> and <code>repository_owner_id</code></b> are numbers. A name can be
-              reused: if someone deletes your repository and creates another with the same name, a name-based rule
-              would trust it. The number is never reused.</li>
-            <li><b><code>ref == refs/heads/main</code></b> because the GitHub environments only accept
-              <code>main</code>. A job from a feature branch gets no token at all.</li>
-            <li><b><code>environment == 'stage'</code></b> so only a job gated by the <code>stage</code> environment can
-              reach this project. A job without it, or in <code>prod</code>, is refused.</li>
-            <li><b>The attribute mapping</b> copies those claims onto the token's identity so the condition and the
-              next binding can read them.</li>
-          </ul>
-          <h4>4B. Let that identity act as the deploy account</h4>
-          <pre class="cmd">gcloud iam service-accounts add-iam-policy-binding "gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com" `
-  --project $STAGE_PROJECT --role roles/iam.workloadIdentityUser `
-  --member "principalSet://iam.googleapis.com/projects/$STAGE_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$DEPLOY"</pre>
-          <p><b>Why:</b> the provider only decides whether a token is genuine. This binding decides <em>which account</em>
-            such a token may become. Without it, a valid token authenticates and then can do nothing.</p>
-          <h4>4C. Give the deploy account its roles</h4>
-          <pre class="cmd">$SA = "serviceAccount:gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com"
-foreach ($role in "roles/run.admin", "roles/cloudbuild.builds.editor", "roles/storage.admin",
-                  "roles/artifactregistry.admin", "roles/secretmanager.admin", "roles/cloudscheduler.admin") {
-  gcloud projects add-iam-policy-binding $STAGE_PROJECT --member $SA --role $role
-}
-foreach ($runtime in "ngo-main", "ngo-console") {
-  gcloud iam service-accounts add-iam-policy-binding "$runtime@$STAGE_PROJECT.iam.gserviceaccount.com" `
-    --project $STAGE_PROJECT --member $SA --role roles/iam.serviceAccountUser
-}</pre>
-          <div class="panel panel-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Role</th>
-                  <th>What the deploy uses it for</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>run.admin</code></td>
-                  <td>Create revisions, tag the candidate, and move traffic (and move it back).</td>
-                </tr>
-                <tr>
-                  <td><code>cloudbuild.builds.editor</code></td>
-                  <td><code>gcloud run deploy --source</code> starts a Cloud Build job to turn the staged source into an
-                    image.</td>
-                </tr>
-                <tr>
-                  <td><code>storage.admin</code></td>
-                  <td>Cloud Build reads the uploaded source from a storage bucket the deploy creates.</td>
-                </tr>
-                <tr>
-                  <td><code>artifactregistry.admin</code></td>
-                  <td>Create the image repository on the first deploy and push each image to it.</td>
-                </tr>
-                <tr>
-                  <td><code>secretmanager.admin</code></td>
-                  <td>Create each <code>ngo-*</code> secret, add new versions, and grant the matching runtime account
-                    read access to that one secret.</td>
-                </tr>
-                <tr>
-                  <td><code>cloudscheduler.admin</code></td>
-                  <td>Create or update the hourly <code>ngo-tick</code> job.</td>
-                </tr>
-                <tr>
-                  <td><code>iam.serviceAccountUser</code> on each runtime account</td>
-                  <td>Cloud Run refuses to start a service as an account the deployer is not allowed to act as. This is
-                    granted on the two accounts only, not project-wide.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p>These are a starting set. A permission error during the first deploy names the role that is missing;
-            add that one rather than a broad role.</p>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gcloud iam workload-identity-pools providers describe github-repo --project $STAGE_PROJECT `
-  --location global --workload-identity-pool github --format="value(attributeCondition)"
-<span class="c"># the condition must contain your REPO_ID, your OWNER_ID, refs/heads/main and 'stage'</span>
-Write-Output "projects/$STAGE_NUMBER/locations/global/workloadIdentityPools/github/providers/github-repo"
-<span class="c"># keep this line: it is GCP_WORKLOAD_IDENTITY_PROVIDER in Step 8</span></pre>
-
-          <h3 id="pipeline-setup-prod-project">Step 5: Production &mdash; Google Cloud project, App Engine, and
-            accounts</h3>
-          <div class="notice info"><strong>Why this is needed</strong>
-            <p>Production runs on <b>App Engine standard</b>. It is a separate project from stage so that stage's
-              traffic never uses production's daily App Engine hours, stage's secrets sit in a different store, and an
-              error in a stage setting cannot reach production. App Engine has two quirks that the commands below
-              handle on purpose: the app can be created <b>only once per project</b> with a <b>permanent region</b>, and
-              the deploy account is <b>not</b> allowed to create it. A pipeline that could create the app could also
-              pick the wrong region by accident, with no way back.</p>
-          </div>
-          <ol class="steps">
-            <li><b>Create the project, link billing, and enable the APIs.</b>
-              <pre class="cmd">gcloud projects create $PROD_PROJECT
-gcloud billing projects link $PROD_PROJECT --billing-account=&lt;your-billing-account-id&gt;
-gcloud config set project $PROD_PROJECT
-
-gcloud services enable `
-  appengine.googleapis.com `
-  cloudbuild.googleapis.com `
-  artifactregistry.googleapis.com `
-  cloudscheduler.googleapis.com `
-  secretmanager.googleapis.com `
-  iamcredentials.googleapis.com `
-  sts.googleapis.com `
-  iam.googleapis.com `
-  cloudresourcemanager.googleapis.com `
-  logging.googleapis.com `
-  storage.googleapis.com</pre>
-              <b>Why these APIs:</b> the same as stage (see the table in Step 3), except <code>appengine</code> replaces
-              <code>run</code> (the two services), <code>cloudbuild</code> is what App Engine uses to build each deployed
-              version, and <code>cloudscheduler</code> is needed because App Engine runs <code>cron.yaml</code> through
-              it.</li>
-            <li><b>Create the App Engine app yourself, once:</b>
-              <pre class="cmd">gcloud app create --project $PROD_PROJECT --region=$REGION</pre>
-              <b>Why:</b> the region cannot be changed afterwards, so a person chooses it. The deploy stops with
-              <code>Create the App Engine app once</code> if you skip this.
-            </li>
-            <li><b>Create the three accounts and let the runtime accounts write logs:</b>
-              <pre class="cmd">gcloud iam service-accounts create ngo-main    --display-name "Production main runtime"
-gcloud iam service-accounts create ngo-console --display-name "Production console runtime"
-gcloud iam service-accounts create gha-deploy  --display-name "Production GitHub Actions deploy"
-
-gcloud projects add-iam-policy-binding $PROD_PROJECT `
-  --member "serviceAccount:ngo-main@$PROD_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter
-gcloud projects add-iam-policy-binding $PROD_PROJECT `
-  --member "serviceAccount:ngo-console@$PROD_PROJECT.iam.gserviceaccount.com" --role roles/logging.logWriter</pre>
-              <b>Why:</b> the same split as stage. The accounts have the same names as in stage but live in a
-              different project, so they are different identities.
-            </li>
-          </ol>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gcloud app describe --project $PROD_PROJECT --format="value(locationId, servingStatus)"   <span class="c"># region, SERVING</span>
-gcloud iam service-accounts list --project $PROD_PROJECT --format="value(email)"           <span class="c"># three accounts</span></pre>
-
-          <h3 id="pipeline-setup-prod-iam">Step 6: Production &mdash; Workload Identity and deploy roles</h3>
-          <div class="notice info"><strong>Why this is needed</strong>
-            <p>The same reasoning as Step 4, with one difference that matters: this provider accepts only jobs in the
-              <code>prod</code> environment. That environment requires a human reviewer, so a token for this project
-              exists only after a person has approved the run. A <code>stage</code> job's token is refused here, and the
-              reverse.</p>
-          </div>
-          <ol class="steps">
-            <li><b>Create the pool, provider and binding:</b>
-              <pre class="cmd">$PROD_NUMBER = gcloud projects describe $PROD_PROJECT --format="value(projectNumber)"
-
-gcloud iam workload-identity-pools create github --project $PROD_PROJECT --location=global
-gcloud iam workload-identity-pools providers create-oidc github-repo `
-  --project $PROD_PROJECT --location=global --workload-identity-pool=github `
-  --issuer-uri="https://token.actions.githubusercontent.com" `
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.environment=assertion.environment" `
-  --attribute-condition="assertion.repository_id=='$REPO_ID' &amp;&amp; assertion.repository_owner_id=='$OWNER_ID' &amp;&amp; assertion.ref=='refs/heads/main' &amp;&amp; assertion.environment=='prod'"
-
-gcloud iam service-accounts add-iam-policy-binding "gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com" `
-  --project $PROD_PROJECT --role roles/iam.workloadIdentityUser `
-  --member "principalSet://iam.googleapis.com/projects/$PROD_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$DEPLOY"</pre></li>
-            <li><b>Give the deploy account its roles:</b>
-              <pre class="cmd">$SA = "serviceAccount:gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com"
-foreach ($role in "roles/appengine.deployer", "roles/appengine.serviceAdmin", "roles/appengine.appViewer",
-                  "roles/cloudbuild.builds.editor", "roles/storage.objectAdmin", "roles/secretmanager.admin",
-                  "roles/cloudscheduler.admin") {
-  gcloud projects add-iam-policy-binding $PROD_PROJECT --member $SA --role $role
-}
-foreach ($runtime in "ngo-main", "ngo-console") {
-  gcloud iam service-accounts add-iam-policy-binding "$runtime@$PROD_PROJECT.iam.gserviceaccount.com" `
-    --project $PROD_PROJECT --member $SA --role roles/iam.serviceAccountUser
-}</pre></li>
-          </ol>
-          <div class="panel panel-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Role</th>
-                  <th>What the deploy uses it for</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>appengine.deployer</code></td>
-                  <td>Create a new version of each service (<code>gcloud app deploy --no-promote</code>).</td>
-                </tr>
-                <tr>
-                  <td><code>appengine.serviceAdmin</code></td>
-                  <td>Move traffic to the new version, and back if a check fails.</td>
-                </tr>
-                <tr>
-                  <td><code>appengine.appViewer</code></td>
-                  <td>Read which version is serving now, so a failed release knows where to return.</td>
-                </tr>
-                <tr>
-                  <td><code>cloudbuild.builds.editor</code>, <code>storage.objectAdmin</code></td>
-                  <td>App Engine uploads the source to a staging bucket and builds it.</td>
-                </tr>
-                <tr>
-                  <td><code>secretmanager.admin</code></td>
-                  <td>Write <code>ngo-prod-config</code> and <code>ngo-console-prod-config</code> and let each runtime
-                    account read its own.</td>
-                </tr>
-                <tr>
-                  <td><code>cloudscheduler.admin</code></td>
-                  <td>Deploy <code>cron.yaml</code>, which App Engine runs through Cloud Scheduler.</td>
-                </tr>
-                <tr>
-                  <td><code>iam.serviceAccountUser</code> on each runtime account</td>
-                  <td>App Engine refuses a version that runs as an account the deployer cannot act as.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p><b>Deliberately not granted:</b> <code>appengine.appCreator</code> (see Step 5). Cleanup also deletes
-            untagged images, so add <code>roles/artifactregistry.repoAdmin</code> only if a dry run reports images. Keep
-            human access to Secret Manager in this project small: it holds every production secret.</p>
-          <div class="notice info"><strong>Moving an existing installation</strong>
-            <p>If the providers already trust the old single-repository pipeline (<code>one-ngo</code> on
-              <code>develop</code> or <code>main</code>), do not recreate them. In the deploy repository run
-              <code>setup/gcp-wif.sh</code> once per project with <code>MODE=transition</code>: it adds the condition
-              above and keeps the old one, so both pipelines work while you test. After the first production deploy
-              from the deploy repository, run it again with <code>MODE=final</code> and <code>OLD_REPO</code>, which
-              drops the old condition and the old repository's binding. <b>Why two phases:</b> cutting over in one go
-              leaves you with no working pipeline if the new one has a mistake.</p>
-            <pre class="cmd"><span class="c"># bash, from the deploy repository; then again with PROJECT=$PROD_PROJECT ENVIRONMENT=prod</span>
-PROJECT=&lt;stage-project&gt; POOL=github PROVIDER=github-repo \
-DEPLOY_SA=gha-deploy@&lt;stage-project&gt;.iam.gserviceaccount.com \
-DEPLOY_REPO=OWNER/one-ngo-deploy ENVIRONMENT=stage \
-MODE=transition OLD_REPO=OWNER/one-ngo \
-bash setup/gcp-wif.sh</pre>
-          </div>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gcloud iam workload-identity-pools providers describe github-repo --project $PROD_PROJECT `
-  --location global --workload-identity-pool github --format="value(attributeCondition)"
-<span class="c"># must name 'prod', not 'stage'</span>
-gcloud iam service-accounts get-iam-policy "gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com" --project $PROD_PROJECT
-<span class="c"># must list roles/iam.workloadIdentityUser with the principalSet for the deploy repository</span></pre>
-
-          <h3 id="pipeline-setup-github">Step 7: GitHub &mdash; the two Apps and the repository settings</h3>
-          <div class="notice info"><strong>Why this is needed</strong>
-            <p>The two repositories must talk to each other, and neither should be able to do more than its one job.
-              After a merge, the private repository has to start a deploy in the public one. Before a deploy, the
-              public one has to download the release from the private one. Personal access tokens would do both, but
-              they are tied to a person, last for months, and reach every repository that person can. A GitHub App is
-              the better tool: it belongs to no person, and each job asks it for a token that is limited to one
-              repository and one permission and expires within an hour.</p>
-          </div>
-          <h4>7A. Create the two GitHub Apps</h4>
-          <p>GitHub, then Settings (your user, or the organisation), Developer settings, GitHub Apps, <b>New GitHub
-              App</b>. Create both with the same choices, except the permission and the name:</p>
-          <ol class="steps">
-            <li><b>Name and homepage.</b> Use the names in the table below; any homepage URL (the repository's) will
-              do.</li>
-            <li><b>Untick Webhook: Active.</b> <b>Why:</b> neither App receives events; it only mints tokens.</li>
-            <li><b>Set one repository permission</b> (table below) and no others, no organisation or account
-              permissions. <b>Why:</b> the permission is the whole point of having two Apps.</li>
-            <li><b>Where can this App be installed: Only on this account.</b> <b>Why:</b> nobody else can install your
-              App and obtain a token with it.</li>
-            <li><b>Create, then note the Client ID</b> (not the numeric App ID) and click <b>Generate a private
-                key</b>. A <code>.pem</code> file downloads. <b>Why the Client ID:</b> the token action takes
-              <code>client-id</code>; its older <code>app-id</code> input is deprecated.</li>
-            <li><b>Install App, Only select repositories,</b> and pick the one repository in the table. <b>Why:</b> an
-              App's permission applies to every repository it is installed on, so install it where it is needed and
-              nowhere else.</li>
-          </ol>
-          <div class="panel panel-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>App</th>
-                  <th>Repository permission</th>
-                  <th>Install on</th>
-                  <th>Client ID and key go to (Step 8)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>onengo-release-dispatch</code></td>
-                  <td>Actions: Read and write</td>
-                  <td><code>one-ngo-deploy</code> only</td>
-                  <td>one-ngo: variable <code>DISPATCH_APP_CLIENT_ID</code>, secret
-                    <code>DISPATCH_APP_PRIVATE_KEY</code></td>
-                </tr>
-                <tr>
-                  <td><code>onengo-release-reader</code></td>
-                  <td>Contents: Read-only</td>
-                  <td><code>one-ngo</code> only</td>
-                  <td>one-ngo-deploy, environments <code>stage</code> and <code>prod</code>: variable
-                    <code>READER_APP_CLIENT_ID</code>, secret <code>READER_APP_PRIVATE_KEY</code></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p><b>Why two Apps, not one:</b> a single App with both powers would need both permissions on both
-            repositories. Its key would then sit in the public repository's environment and could start workflows in the
-            private one. Split, the key that can <em>start a deploy</em> lives in the private repository and cannot
-            approve anything, and the key that can <em>read the release</em> lives in the public repository and can
-            only read. Store the <code>.pem</code> files somewhere safe now; Step 8 puts them into secrets, then delete
-            the files.</p>
-          <h4>7B. Apply the deploy repository's settings</h4>
-          <pre class="cmd"><span class="c"># bash, from the one-ngo-deploy folder, gh signed in as a repository admin</span>
-DEPLOY_REPO=OWNER/one-ngo-deploy SOURCE_REPO=OWNER/one-ngo \
-PROD_REVIEWERS="alice bob" READER_APP_CLIENT_ID=&lt;reader client id&gt; \
-bash setup/github-settings.sh</pre>
-          <p>The script is safe to re-run. It refuses a repository that is not public, then sets each of these, for
-            these reasons:</p>
-          <div class="panel panel-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Setting</th>
-                  <th>Why</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Only GitHub-owned actions and <code>google-github-actions/*</code> may run</td>
-                  <td>Every third-party action runs with your secrets in reach. Allowing two publishers keeps the
-                    supply chain short.</td>
-                </tr>
-                <tr>
-                  <td>Default <code>GITHUB_TOKEN</code> read-only; it may not approve pull requests</td>
-                  <td>A workflow gets only the access it asks for, and cannot approve its own change.</td>
-                </tr>
-                <tr>
-                  <td>Every outside contributor's workflow run waits for approval</td>
-                  <td>The repository is public, so anyone can fork it and open a pull request. Without this, their
-                    workflow code would run on your runners.</td>
-                </tr>
-                <tr>
-                  <td>Environment <code>stage</code> (no reviewer) and <code>prod</code> (the
-                    <code>PROD_REVIEWERS</code>)</td>
-                  <td>The production approval. With two or more reviewers, self-review is blocked so the person who
-                    started a deploy cannot also approve it; with one, it is allowed or nothing could ever deploy.</td>
-                </tr>
-                <tr>
-                  <td>Both environments deployable from <code>main</code> only</td>
-                  <td>A pushed branch cannot read the environment's secrets, because the job is refused its environment.
-                  </td>
-                </tr>
-                <tr>
-                  <td>Variables <code>SOURCE_REPO</code> and <code>READER_APP_CLIENT_ID</code> on both environments</td>
-                  <td>Tells each job which repository to download from and which App to use.</td>
-                </tr>
-                <tr>
-                  <td>A ruleset on <code>main</code>: pull request with approvals and a code-owner review, no force
-                    push, no deletion</td>
-                  <td>The workflows on <code>main</code> are the deploy. Changing them needs a second pair of eyes, and
-                    history cannot be rewritten to hide a change.</td>
-                </tr>
-                <tr>
-                  <td>A warning if any repository-level secret exists</td>
-                  <td>A repository-level secret is readable by every job, including ones with no environment gate. All
-                    secrets belong in the environments.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p>Then, in the deploy repository, Settings, Rules, Rulesets, <b>main</b>, add the <code>Lint</code> check as
-            a required status check. <b>Why:</b> it is the only automated review of a change to the deploy workflows
-            (actionlint, shellcheck, and the rules that forbid <code>pull_request_target</code>, unpinned actions and
-            uploading the bundle).</p>
-          <h4>7C. This repository (<code>one-ngo</code>)</h4>
-          <p>A free private repository has no environments and no branch protection, so its settings are
-            repository-level and few. Leave Settings, Actions, General, Workflow permissions on <b>Read repository
-              contents</b>: <code>release.yml</code> asks for <code>contents: write</code> in the publish job only. Turn
-            on immutable releases if the settings offer it, so a published release cannot be replaced afterwards. The
-            values themselves go in at Step 8.</p>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gh api repos/$DEPLOY/environments --jq '.environments[].name'                  <span class="c"># stage, prod</span>
-gh api repos/$DEPLOY/rulesets --jq '.[].name'                                     <span class="c"># main</span>
-gh variable list --repo $DEPLOY --env prod                                        <span class="c"># SOURCE_REPO, READER_APP_CLIENT_ID</span></pre>
-          <p>The Apps have no command-line check. In GitHub, Settings, Applications, Installed GitHub Apps, confirm each
-            App shows only its one repository.</p>
-
-          <h3 id="pipeline-setup-variables">Step 8: Variables and secrets</h3>
-          <div class="notice info"><strong>Why this is needed, and why environment level</strong>
-            <p>The workflows contain no project names, accounts or credentials; they read them from GitHub. Values are
-              set per <b>environment</b> (<code>--env</code>), never per repository, for two reasons. A repository-level
-              value is readable by every job, so a job outside the environment gate could use it. And a repository-level
-              value is shared, so stage and production would end up with one project ID and one database password.
-              Environment-level values are only released to a job that has passed that environment's rules, which for
-              <code>prod</code> includes the reviewer's approval.</p>
-          </div>
-          <h4>8A. Deploy repository, environment <code>stage</code></h4>
-          <p><code>SOURCE_REPO</code> and <code>READER_APP_CLIENT_ID</code> were set in Step 7. Everything else:</p>
-          <pre class="cmd">gh variable set GCP_PROJECT_ID                 --repo $DEPLOY --env stage --body "$STAGE_PROJECT"
-gh variable set GCP_REGION                     --repo $DEPLOY --env stage --body "$REGION"
-gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo $DEPLOY --env stage --body "projects/$STAGE_NUMBER/locations/global/workloadIdentityPools/github/providers/github-repo"
-gh variable set GCP_SERVICE_ACCOUNT            --repo $DEPLOY --env stage --body "gha-deploy@$STAGE_PROJECT.iam.gserviceaccount.com"
-gh variable set SERVICE_ACCOUNT                --repo $DEPLOY --env stage --body "ngo-main@$STAGE_PROJECT.iam.gserviceaccount.com"
-gh variable set CONSOLE_SERVICE_ACCOUNT        --repo $DEPLOY --env stage --body "ngo-console@$STAGE_PROJECT.iam.gserviceaccount.com"
-gh variable set CONSOLE_OIDC_ISSUER            --repo $DEPLOY --env stage --body "&lt;issuer&gt;"
-gh variable set CONSOLE_OIDC_CLIENT_ID         --repo $DEPLOY --env stage --body "&lt;client id&gt;"
-gh variable set CONSOLE_OIDC_AUDIENCE          --repo $DEPLOY --env stage --body "&lt;audience&gt;"
-gh variable set CONSOLE_IAP_AUDIENCE           --repo $DEPLOY --env stage --body "&lt;iap audience&gt;"
-<span class="c"># Leave PUBLIC_BASE_URL and CONSOLE_PUBLIC_BASE_URL unset until the first stage deploy prints the addresses (Step 9A)</span></pre>
-          <p><b>Why variables and not secrets:</b> these are identifiers, not credentials, and the deploy logs and
-            summaries need to show them. Remember they are readable by anyone in a public repository: never put a
-            credential in a variable.</p>
-          <pre class="cmd">Get-Content -Raw onengo-release-reader.private-key.pem | gh secret set READER_APP_PRIVATE_KEY --repo $DEPLOY --env stage
-<span class="c"># Each command below prompts for its value</span>
-foreach ($name in "DATABASE_OWNER_URL", "SYSTEM_DATABASE_URL", "RUNTIME_DATABASE_URL",
-                  "CONSOLE_DATABASE_URL", "CONSOLE_RUNTIME_URL",
-                  "TOKEN_SECRET",                  <span class="c"># openssl rand -hex 32</span>
-                  "ENCRYPTION_KEY",                <span class="c"># openssl rand -base64 32</span>
-                  "CONSOLE_ENCRYPTION_KEY",        <span class="c"># openssl rand -base64 32</span>
-                  "CONSOLE_INTERNAL_TOKEN_SECRET", <span class="c"># openssl rand -hex 32</span>
-                  "CONSOLE_OIDC_CLIENT_SECRET",    <span class="c"># required on stage</span>
-                  "TICK_SECRET") {                 <span class="c"># openssl rand -hex 32, stage only</span>
-  gh secret set $name --repo $DEPLOY --env stage
-}</pre>
-          <p><b>Why generate each value fresh:</b> a secret copied from somewhere else is a secret that already exists
-            somewhere else. <b>Why the owner URL is here at all:</b> the deploy job runs the migrations with it, then
-            the job ends. The running servers never receive it. <b>Why <code>CONSOLE_OIDC_CLIENT_SECRET</code> is
-              required on stage:</b> the stage secret sync stores every value and refuses an empty one.</p>
-          <h4>8B. Deploy repository, environment <code>prod</code></h4>
-          <pre class="cmd">gh variable set GCP_PROJECT_ID                 --repo $DEPLOY --env prod --body "$PROD_PROJECT"
-gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo $DEPLOY --env prod --body "projects/$PROD_NUMBER/locations/global/workloadIdentityPools/github/providers/github-repo"
-gh variable set GCP_SERVICE_ACCOUNT            --repo $DEPLOY --env prod --body "gha-deploy@$PROD_PROJECT.iam.gserviceaccount.com"
-gh variable set SERVICE_ACCOUNT                --repo $DEPLOY --env prod --body "ngo-main@$PROD_PROJECT.iam.gserviceaccount.com"
-gh variable set CONSOLE_SERVICE_ACCOUNT        --repo $DEPLOY --env prod --body "ngo-console@$PROD_PROJECT.iam.gserviceaccount.com"
-gh variable set PUBLIC_BASE_URL                --repo $DEPLOY --env prod --body "https://$PROD_PROJECT.$REGION.r.appspot.com"
-gh variable set CONSOLE_PUBLIC_BASE_URL        --repo $DEPLOY --env prod --body "https://console-dot-$PROD_PROJECT.$REGION.r.appspot.com"
-gh variable set CONSOLE_OIDC_ISSUER            --repo $DEPLOY --env prod --body "&lt;issuer&gt;"
-gh variable set CONSOLE_OIDC_CLIENT_ID         --repo $DEPLOY --env prod --body "&lt;client id&gt;"
-gh variable set CONSOLE_OIDC_AUDIENCE          --repo $DEPLOY --env prod --body "&lt;audience&gt;"
-gh variable set CONSOLE_IAP_AUDIENCE           --repo $DEPLOY --env prod --body "&lt;iap audience&gt;"
-
-Get-Content -Raw onengo-release-reader.private-key.pem | gh secret set READER_APP_PRIVATE_KEY --repo $DEPLOY --env prod
-<span class="c"># Completely fresh values; never stage's</span>
-foreach ($name in "DATABASE_OWNER_URL", "SYSTEM_DATABASE_URL", "RUNTIME_DATABASE_URL",
-                  "CONSOLE_DATABASE_URL", "CONSOLE_RUNTIME_URL", "TOKEN_SECRET",
-                  "ENCRYPTION_KEY",                <span class="c"># back it up outside GitHub</span>
-                  "CONSOLE_ENCRYPTION_KEY", "CONSOLE_INTERNAL_TOKEN_SECRET",
-                  "CONSOLE_OIDC_CLIENT_SECRET") {  <span class="c"># optional on prod</span>
-  gh secret set $name --repo $DEPLOY --env prod
-}</pre>
-          <p><b>Why production needs the public addresses now:</b> the deploy writes them, and the console's sign-in
-            settings, into each <code>app.yaml</code> by replacing <code>REPLACE_WITH_</code> placeholders. If one is
-            missing, the run stops before anything changes. <b>Why back up <code>ENCRYPTION_KEY</code> outside
-              GitHub:</b> it encrypts stored sensitive values, and a secret cannot be read back from GitHub. Lose it and
-            that data cannot be decrypted.</p>
-          <h4>8C. This repository (<code>one-ngo</code>)</h4>
-          <pre class="cmd">gh variable set DEPLOY_REPO            --repo $SOURCE --body $DEPLOY
-gh variable set DISPATCH_APP_CLIENT_ID --repo $SOURCE --body "&lt;dispatch client id&gt;"
-gh variable set DEPLOY_DISPATCH        --repo $SOURCE --body "false"   <span class="c"># until Step 9B</span>
-Get-Content -Raw onengo-release-dispatch.private-key.pem | gh secret set DISPATCH_APP_PRIVATE_KEY --repo $SOURCE
-
-<span class="c"># Browser tests (e2e-test.yml)</span>
-gh variable set STAGE_APP_URL     --repo $SOURCE --body "https://ngo-&lt;hash&gt;-&lt;region&gt;.a.run.app"
-gh variable set STAGE_CONSOLE_URL --repo $SOURCE --body "https://ngo-console-&lt;hash&gt;-&lt;region&gt;.a.run.app"
-gh variable set PROD_APP_URL      --repo $SOURCE --body "https://$PROD_PROJECT.$REGION.r.appspot.com"
-gh variable set PROD_CONSOLE_URL  --repo $SOURCE --body "https://console-dot-$PROD_PROJECT.$REGION.r.appspot.com"
-gh secret set E2E_PASSWORD        --repo $SOURCE   <span class="c"># only for the full suite</span></pre>
-          <p><b>Why <code>DEPLOY_DISPATCH=false</code> for now:</b> the first deploy should be one you start and watch,
-            not one a merge starts while the setup is untested. <b>Why the browser tests live here:</b> their report
-            holds screenshots and traces of the running app, and this repository is private. The stage addresses stay
-            placeholders until Step 9A prints the real ones.</p>
-          <p>Remove any Google Cloud secrets, variables and environments left in this repository from the old
-            single-repository pipeline; nothing here uses them any more. Then delete the downloaded
-            <code>.pem</code> files.</p>
-          <p><b>Check it worked</b></p>
-          <pre class="cmd">gh variable list --repo $DEPLOY --env stage      <span class="c"># 12 variables, no PUBLIC_BASE_URL yet</span>
-gh secret list   --repo $DEPLOY --env stage      <span class="c"># 12 secrets, names only (values are never shown)</span>
-gh secret list   --repo $DEPLOY --env prod       <span class="c"># 11 secrets, no TICK_SECRET</span>
-gh secret list   --repo $DEPLOY                  <span class="c"># must be empty: nothing at repository level</span>
-gh variable list --repo $SOURCE; gh secret list --repo $SOURCE</pre>
-
-          <h3 id="pipeline-setup-first-run">Step 9: First runs and verification</h3>
-          <div class="notice info"><strong>Why this is needed, and why in this order</strong>
-            <p>Nothing so far has been exercised end to end. The first runs prove each link in turn, and they are
-              ordered so a failure is cheap. Stage comes first because it has no approval and no real data, and because
-              production refuses a version that never went through stage. The deliberate failures come before automatic
-              deploys are switched on, because a safeguard you have never seen fire is a safeguard you cannot trust.</p>
-          </div>
-          <h4 id="pipeline-setup-stage-run">9A. First stage deploy (by hand)</h4>
-          <ol class="steps">
-            <li><b>Open a pull request into <code>develop</code>.</b> Wait for the <b>CI gate</b>, then merge it.
-              <b>Why:</b> this proves CI passes on a clean runner, not only on your machine.</li>
-            <li><b>Watch <code>release.yml</code> in this repository.</b> It runs the gate again and publishes the
-              prerelease <code>&lt;version&gt;-develop.1</code> with its two files. Because
-              <code>DEPLOY_DISPATCH</code> is <code>false</code>, <b>Start the deploy</b> is skipped. <b>Why:</b>
-              this proves the build, the bundle check and the Release, with nothing deployed yet. Open the Release and
-              confirm it has <code>onengo-&lt;version&gt;-develop.1.tgz</code> and its <code>.sha256</code>.</li>
-            <li><b>Start the deploy yourself.</b> In the deploy repository: Actions, <b>Deploy</b>, Run workflow, branch
-              <code>main</code>, target <code>stage</code>, version <code>&lt;version&gt;-develop.1</code>. <b>Why:</b>
-              this proves the reader App can download the release, Workload Identity accepts the job, and every
-              variable and secret from Step 8 is right.</li>
-            <li><b>Read the step summary</b> when it succeeds. It lists the source commit, the revisions, and the Cloud
-              Run addresses (<code>https://ngo-&hellip;.run.app</code>, <code>https://ngo-console-&hellip;.run.app</code>).
-              The tag <code>stage/&lt;version&gt;-develop.1</code> now exists in the deploy repository. <b>Why the
-                tag matters:</b> it is the proof production will ask for.</li>
-            <li><b>Store the addresses, then run <b>Deploy</b> again</b> with the same version, <b>before anyone signs
-                in</b>:
-              <pre
-                class="cmd">gh variable set PUBLIC_BASE_URL         --repo $DEPLOY --env stage --body "https://ngo-&lt;hash&gt;-&lt;region&gt;.a.run.app"
-gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https://ngo-console-&lt;hash&gt;-&lt;region&gt;.a.run.app"</pre>
-              <b>Why:</b> Cloud Run only reveals its address after the first deploy, so the first revision was built
-              with <code>https://pending.invalid</code> in its links and cookies. The second run replaces it.</li>
-            <li><b>Run the browser tests.</b> In this repository run <b>Browser tests</b> (<code>e2e-test.yml</code>)
-              with target <code>stage</code>, suite <code>selected</code>. <b>Why:</b> <code>/health</code> only proves
-              the process is up; this proves a real browser can open both sign-in pages.</li>
-          </ol>
-          <p><b>If the stage build fails with a permission error from Cloud Build,</b> the account Cloud Build runs as
-            lacks a role. In newer projects this is the Compute Engine default account; the error names the role to
-            grant it.</p>
-          <h4>9B. Checks that must fail, then automatic dispatch</h4>
-          <ol class="steps">
-            <li><b>Make each safeguard fire once.</b> Each of these must stop in the deploy repository before any Google
-              Cloud step: <b>Deploy</b> with version <code>1.2</code> (malformed); target <code>prod</code> with a
-              version that has no <code>stage/</code> tag (the stage proof); target <code>stage</code> after deleting
-              <code>READER_APP_PRIVATE_KEY</code> from <code>stage</code> (no download; set it again afterwards). Also
-              try running <b>Deploy</b> from a branch other than <code>main</code>: the run is refused. <b>Why:</b>
-              each is a protection you rely on. A check that has never failed might not be checking anything.</li>
-            <li><b>Turn on automatic deploys.</b> In this repository delete the <code>DEPLOY_DISPATCH</code> variable
-              (or set it to <code>true</code>) and merge another change to <code>develop</code>.
-              <code>release.yml</code> should start <b>Deploy &lt;version&gt;-develop.2 to stage</b> in the deploy
-              repository on its own. <b>Why:</b> this proves the dispatch App and its key, the last link nobody has
-              used yet.</li>
-          </ol>
-          <h4 id="pipeline-setup-prod-run">9C. First production deploy</h4>
-          <ol class="steps">
-            <li><b>Merge <code>develop</code> into <code>main</code></b> with a <b>merge commit or fast-forward, never
-                a squash</b>, after the CI gate passes on the pull request. <b>Why:</b> production checks that the
-              stage release's commit is in the history of the commit being released. A squash creates a new commit and
-              the proof disappears.</li>
-            <li><b>Watch <code>release.yml</code>.</b> It confirms a <code>&lt;version&gt;-develop.N</code> tag is in the
-              history, publishes <code>&lt;version&gt;</code>, and starts <b>Deploy</b> with target <code>prod</code>.
-            </li>
-            <li><b>Approve the run.</b> In the deploy repository the <b>Production (App Engine)</b> job waits. A
-              <code>prod</code> reviewer opens the run, clicks Review deployments, ticks <code>prod</code>, and
-              Approves. <b>Why:</b> this is the human gate. Until then no production secret is readable and no Google
-              Cloud call is made.</li>
-            <li><b>Read what the job does,</b> and write down the previous versions from the summary: it checks the
-              bundle and the stage proof, fills the manifests, migrates with <code>dist/deploy.js</code>, writes
-              <code>ngo-prod-config</code> and <code>ngo-console-prod-config</code>, deploys both services with
-              <code>--no-promote</code>, smoke-tests them, moves traffic, checks the public addresses, and deploys
-              <code>cron.yaml</code>. <b>Why write them down:</b> a rollback needs the names of the previous versions.
-            </li>
-            <li><b>Confirm no secret reached the App Engine version:</b>
-              <pre class="cmd">gcloud app versions describe &lt;version&gt; --service=default --project $PROD_PROJECT</pre>
-              <code>env_variables</code> must hold only non-secret settings; database URLs, token secrets and keys live
-              in Secret Manager only. <b>Why:</b> the version description is readable by anyone with project access, so
-              a secret there would defeat the whole secrets design.
-            </li>
-            <li><b>Verify the live service.</b> Open <code>https://$PROD_PROJECT.$REGION.r.appspot.com/health</code>,
-              then run <b>Browser tests</b> with target <code>prod</code>, suite <code>selected</code> (read-only).
-              Continue with <a href="#first-operator">The first console account</a>.</li>
-            <li><b>Rehearse recovery once, before real data is in.</b> Run <b>Rollback</b> (target <code>prod</code>,
-              the previous versions) and <b>Cleanup</b> as a dry run. <b>Why:</b> the first time you use a rollback
-              must not be during an incident. If you moved an existing installation, finish with
-              <code>setup/gcp-wif.sh</code> <code>MODE=final</code> for both projects.</li>
-          </ol>
+          <dialog class="modal" id="pl-gh-settings" aria-labelledby="pl-gh-settings-t">
+            <div class="modal__head"><h4 id="pl-gh-settings-t">Repository settings</h4><button type="button"
+                class="modal__close" data-close aria-label="Close">&times;</button></div>
+            <div class="modal__body">
+              <h5>Deploy repository (<code>one-ngo-deploy</code>): Settings</h5>
+              <ol class="steps">
+                <li><b>Limit which actions may run.</b> <b>Actions, General</b>. Under <b>Actions permissions</b> choose the
+                  third option (<i>Allow OWNER, and select non-OWNER, actions and reusable workflows</i>). Tick <b>Allow
+                    actions created by GitHub</b>, leave <b>verified creators</b> unticked, and type
+                  <code>google-github-actions/*</code> in the box. <b>Save</b>.</li>
+                <li><b>Make the default token read-only.</b> Same page, <b>Workflow permissions</b>: choose <b>Read repository
+                    contents and packages permissions</b>, leave <b>Allow GitHub Actions to create and approve pull
+                    requests</b> unticked. <b>Save</b>.</li>
+                <li><b>Hold outside contributors' runs.</b> Same page, <b>Fork pull request workflows from outside
+                    collaborators</b>: choose <b>Require approval for all external contributors</b>. <b>Save</b>.
+                  <p class="why">The repository is public, so anyone can fork it and open a pull request.</p>
+                </li>
+                <li><b>Protect <code>main</code>.</b> <b>Rules, Rulesets, New ruleset, New branch ruleset</b>.
+                  <ul>
+                    <li><b>Ruleset Name:</b> <code>main</code>. <b>Enforcement status:</b> <b>Active</b>.</li>
+                    <li><b>Target branches, Add target, Include default branch</b>.</li>
+                    <li>Keep <b>Restrict deletions</b> and <b>Block force pushes</b> ticked (the default).</li>
+                    <li>Tick <b>Require a pull request before merging</b>, <b>Required approvals</b> <code>1</code>, and under
+                      it <b>Dismiss stale pull request approvals</b>, <b>Require review from Code Owners</b> and <b>Require
+                        approval of the most recent reviewable push</b>.</li>
+                    <li>Tick <b>Require status checks to pass</b>, <b>Add checks</b>, type <code>Lint</code>, and click it.
+                      (It appears because Lint already ran.)</li>
+                    <li>Click <b>Create</b>. If you work alone, set <b>Required approvals</b> to <code>0</code> and untick the
+                      three options under it, or you could never merge your own change.</li>
+                  </ul>
+                  <p class="why">The workflows on <code>main</code> <em>are</em> the deploy. Changing them needs a second pair
+                    of eyes, and Lint is the only automated review of such a change.</p>
+                </li>
+                <li><b>Confirm no repository-level secret exists.</b> <b>Secrets and variables, Actions</b>: under
+                  <b>Repository secrets</b> there must be none. Secrets belong in an environment, where only a job that passed
+                  that environment's rules can read them.</li>
+              </ol>
+              <p>You create the <code>stage</code> and <code>prod</code> environments later, in each tab.</p>
+              <h5>This repository (<code>one-ngo</code>): Settings</h5>
+              <ol class="steps">
+                <li><b>Keep the default token read-only.</b> <b>Actions, General, Workflow permissions</b>: <b>Read repository
+                    contents and packages permissions</b>. <b>Save</b>.</li>
+                <li><b>Add the variables.</b> <b>Secrets and variables, Actions, Variables, New repository variable</b>:
+                  <div class="panel panel-table">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Value</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><code>DEPLOY_REPO</code></td><td><code>OWNER/one-ngo-deploy</code></td></tr>
+                        <tr><td><code>DEPLOY_DISPATCH</code></td><td><code>false</code> (until the first stage deploy works)</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="why">With <code>DEPLOY_DISPATCH</code> set to <code>false</code> the first deploy is one you start
+                    and watch, not one a merge starts while the setup is untested.</p>
+                </li>
+                <li><b>Turn on immutable releases,</b> if your page offers it: <b>General</b>, then the <b>Releases</b>
+                  section. A published release then cannot be replaced, so the file that was tested is the file that is
+                  deployed. If you cannot find it, skip this.</li>
+                <li><b>Remove leftovers.</b> Delete any Google Cloud secrets, variables and environments left from the old
+                  single-repository pipeline, and any old GitHub App values
+                  (<code>DISPATCH_APP_PRIVATE_KEY</code>, <code>DISPATCH_APP_CLIENT_ID</code>).</li>
+              </ol>
+              <h5>Check it worked</h5>
+              <p>In <code>one-ngo-deploy</code>, <b>Rules, Rulesets</b> shows <code>main</code> as <i>Active</i> and the
+                repository secrets list is empty. In <code>one-ngo</code> the variables <code>DEPLOY_REPO</code> and
+                <code>DEPLOY_DISPATCH</code> and the secret <code>DEPLOY_DISPATCH_TOKEN</code> exist.</p>
+            </div>
+            <div class="modal__foot"><button type="button" data-close>Close</button><button type="button" class="cta"
+                data-done="ck-gh-settings">Mark done</button></div>
+          </dialog>
         </section>
 
         <section class="card" id="variables">
           <h2>Variables and secrets</h2>
           <p>Variables are not secret; in the public deploy repository anyone can read them, so never put a credential
             in one. Secrets are write-only after you set them. A value required for a deploy must be non-empty: the
-            store steps refuse to write an empty one and fail the run. SMTP, gateway, and connector credentials are not
-            here, because each organisation sets its own gateway and mail in the app.</p>
+            store steps refuse to write an empty one and fail the run. Gateway and connector credentials are not
+            here, because each organisation sets its own gateway and mail in the app. There is no <code>SMTP_*</code>
+            setting.</p>
           <h3>Deploy repository: variables (environment level)</h3>
           <div class="panel panel-table">
             <table>
@@ -2584,11 +2811,6 @@ gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https
                   <td><code>SOURCE_REPO</code></td>
                   <td>Stage, prod</td>
                   <td><code>OWNER/one-ngo</code>: where Releases are downloaded from.</td>
-                </tr>
-                <tr>
-                  <td><code>READER_APP_CLIENT_ID</code></td>
-                  <td>Stage, prod</td>
-                  <td>Client ID of <code>onengo-release-reader</code>.</td>
                 </tr>
                 <tr>
                   <td><code>GCP_PROJECT_ID</code></td>
@@ -2643,8 +2865,8 @@ gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https
                 <tr>
                   <td><code>CONSOLE_IAP_AUDIENCE</code></td>
                   <td>Stage, prod</td>
-                  <td>The Identity-Aware Proxy audience for the console (becomes <code>OPERATOR_IAP_AUDIENCE</code>).
-                    Required on prod.</td>
+                  <td>The Identity-Aware Proxy audience the console requires outside local mode
+                    (<code>/projects/&lt;number&gt;/apps/&lt;project id&gt;</code>). Required on prod.</td>
                 </tr>
               </tbody>
             </table>
@@ -2660,11 +2882,11 @@ gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https
               </thead>
               <tbody>
                 <tr>
-                  <td><code>READER_APP_PRIVATE_KEY</code></td>
-                  <td>Private key of <code>onengo-release-reader</code>, to download the Release.</td>
+                  <td><code>RELEASE_READ_TOKEN</code></td>
+                  <td>Fine-grained token (<code>onengo-release-read</code>: Contents read-only, <code>one-ngo</code> only), to download the Release. Expires; renew it.</td>
                 </tr>
                 <tr>
-                  <td><code>DATABASE_OWNER_URL</code></td>
+                  <td><code>OWNER_DATABASE_URL</code></td>
                   <td>Owner login for migrations (the release's <code>dist/deploy.js</code>). Not used at runtime.</td>
                 </tr>
                 <tr>
@@ -2672,7 +2894,7 @@ gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https
                   <td>The main server's two logins: system, and non-owner for tenant traffic.</td>
                 </tr>
                 <tr>
-                  <td><code>CONSOLE_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_URL</code></td>
+                  <td><code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code></td>
                   <td>The console's control-plane and runtime logins.</td>
                 </tr>
                 <tr>
@@ -2724,16 +2946,11 @@ gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https
                   <td><code>OWNER/one-ngo-deploy</code>.</td>
                 </tr>
                 <tr>
-                  <td><code>DISPATCH_APP_CLIENT_ID</code></td>
-                  <td>Variable</td>
-                  <td><code>release.yml</code></td>
-                  <td>Client ID of <code>onengo-release-dispatch</code>.</td>
-                </tr>
-                <tr>
-                  <td><code>DISPATCH_APP_PRIVATE_KEY</code></td>
+                  <td><code>DEPLOY_DISPATCH_TOKEN</code></td>
                   <td>Secret</td>
                   <td><code>release.yml</code></td>
-                  <td>Private key of <code>onengo-release-dispatch</code>.</td>
+                  <td>Fine-grained token (<code>onengo-dispatch</code>: Actions read and write, <code>one-ngo-deploy</code>
+                    only), to start the deploy. Expires; renew it.</td>
                 </tr>
                 <tr>
                   <td><code>DEPLOY_DISPATCH</code></td>
@@ -2859,7 +3076,7 @@ gh variable set CONSOLE_PUBLIC_BASE_URL --repo $DEPLOY --env stage --body "https
             <pre class="cmd">npm ci
 npm run build:server        <span class="c"># dist/server.js and dist/deploy.js</span>
 npm run web:build           <span class="c"># apps/onengo/web/dist/web/browser</span>
-$env:DATABASE_URL = '&lt;target database&gt;'
+export OWNER_DATABASE_URL='&lt;owner connection string&gt;'
 npm run deploy:prepare      <span class="c"># migrations, platform package, re-sync, profiles, shipped modules</span>
 gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</span></pre>
             <p>The deploy step runs once per release from one place. Running it again is harmless. If it fails, do not
@@ -2900,16 +3117,16 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
           <ol class="steps">
             <li>Merge your branch into <code>develop</code>, then <code>develop</code> into <code>main</code> once the
               gate is green on a pull request.</li>
-            <li>Create the deploy repository (<a href="#pipeline-setup-repo">Step 1</a>).</li>
+            <li>Create the deploy repository, the two access tokens, and the repository settings (<a
+                href="#pipeline-setup-shared">GitHub setup</a>).</li>
             <li>Create the database, run the first <code>deploy:prepare</code>, and create the four logins (<a
-                href="#pipeline-setup-db">Step 2</a>).</li>
+                href="#pl-prod-db">Production database setup</a>).</li>
             <li>Create the production project, App Engine app, service accounts, and workload identity trusting the
-              deploy repository (<a href="#pipeline-setup-prod-project">Steps 5 and 6</a>).</li>
-            <li>Create the two GitHub Apps and run <code>setup/github-settings.sh</code> (<a
-                href="#pipeline-setup-github">Step 7</a>).</li>
+              deploy repository (<a href="#pl-prod-gcp">Google Cloud setup</a> and <a href="#pl-prod-wif">Deploy
+                access</a>).</li>
             <li>Add the <code>prod</code> environment's variables and secrets in the deploy repository, and this
-              repository's <code>DEPLOY_REPO</code> and dispatch App values (<a
-                href="#pipeline-setup-variables">Step 8</a>).</li>
+              repository's <code>DEPLOY_REPO</code> and <code>DEPLOY_DISPATCH_TOKEN</code> (<a
+                href="#pl-prod-env">Production environment</a>).</li>
             <li>Require the <code>Lint</code> check in the deploy repository's <code>main</code> ruleset. This
               repository cannot require the CI gate on the free plan; <code>release.yml</code> runs it again before
               any Release.</li>
@@ -2961,7 +3178,7 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
               normal private channel.</li>
             <li><b>Run the script</b> as the owner login. The owner URL is a secret: take it from where you keep it, and
               never paste it into a ticket, a chat, or a file.
-              <pre class="cmd">psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 \
+              <pre class="cmd">psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 \
   -v issuer='&lt;Provider shown on the sign-in page&gt;' \
   -v subject='&lt;Subject shown on the sign-in page&gt;' \
   -v name='&lt;Full name of the operator&gt;' \
@@ -2993,7 +3210,7 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
                   <td>The refusal only appears after the identity provider completes sign-in. A provider error shows a
                     different message.</td>
                   <td>Check the redirect address <code>/op/auth/callback</code> is registered with the provider and that
-                    the console's <code>OPERATOR_OIDC_*</code> settings are right.</td>
+                    the console's <code>CONSOLE_OIDC_*</code> settings are right.</td>
                 </tr>
                 <tr>
                   <td>Still refused after the script</td>
@@ -3103,16 +3320,16 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
             file name in a working folder <code>monitoring/</code> with <code>metrics/</code> and <code>policies/</code>
             inside (the folder is not part of the repository). Apply metrics first, then policies, then the dashboard.
           </p>
-          <pre class="cmd">$project = 'my-ngo-project'
-Get-ChildItem monitoring/metrics/*.json | ForEach-Object {
-  gcloud logging metrics create $_.BaseName --project=$project --config-from-file=$_.FullName
-}
-gcloud beta monitoring channels list --project=$project     <span class="c"># find or create the channel first</span>
-$channel = "projects/$project/notificationChannels/CHANNEL_ID"
-Get-ChildItem monitoring/policies/*.json | ForEach-Object {
-  gcloud alpha monitoring policies create --project=$project --policy-from-file=$_.FullName --notification-channels=$channel
-}
-gcloud monitoring dashboards create --project=$project --config-from-file=monitoring/dashboard.json</pre>
+          <pre class="cmd">project='my-ngo-project'
+for f in monitoring/metrics/*.json; do
+  gcloud logging metrics create "$(basename "$f" .json)" --project="$project" --config-from-file="$f"
+done
+gcloud beta monitoring channels list --project="$project"     <span class="c"># find or create the channel first</span>
+channel="projects/$project/notificationChannels/CHANNEL_ID"
+for f in monitoring/policies/*.json; do
+  gcloud alpha monitoring policies create --project="$project" --policy-from-file="$f" --notification-channels="$channel"
+done
+gcloud monitoring dashboards create --project="$project" --config-from-file=monitoring/dashboard.json</pre>
           <p><b>Do not run <code>create</code> twice</b>: it makes a second policy or dashboard. To change one, use
             <code>gcloud logging metrics update</code>, <code>gcloud alpha monitoring policies update</code>, or
             <code>gcloud monitoring dashboards update</code>. The job, memory, and outbox policies fire on any value
@@ -3120,7 +3337,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
           <h3>Check that an alert fires</h3>
           <p>Write a test entry. Use Bash, not PowerShell, which mangles the JSON.</p>
           <pre class="cmd">gcloud logging write ngo-alert-check '{"alert":"job.failed","kind":"alert-check","message":"Alert check"}' \
-  --project=&lt;project id&gt; --payload-type=json --severity=ERROR \
+  --project="$project" --payload-type=json --severity=ERROR \
   --monitored-resource-type=gae_app --monitored-resource-labels=module_id=default,version_id=alert-check</pre>
           <p>An incident should open within minutes and close itself 30 minutes after the last entry. Repeat with
             <code>memory.high</code> at <code>WARNING</code>. Tune the error-rate threshold after a week of real
@@ -3194,8 +3411,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
                 </tr>
                 <tr>
                   <td><code>Create the App Engine app once: gcloud app create …</code></td>
-                  <td>The production project has no App Engine app yet (<a href="#pipeline-setup-prod-project">Step
-                      4</a>).</td>
+                  <td>The production project has no App Engine app yet (<a href="#pl-prod-gcp">Production Google Cloud setup</a>).</td>
                 </tr>
                 <tr>
                   <td><code>Release X is already tagged on another commit</code> or <code>X is already released</code>
@@ -3209,11 +3425,10 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
                     a merge commit, not a squash.</td>
                 </tr>
                 <tr>
-                  <td><b>Start the deploy</b> fails creating the token, or <code>gh workflow run</code> answers 403 or
-                    404</td>
-                  <td><code>onengo-release-dispatch</code> is not installed on the deploy repository, lacks Actions:
-                    Read and write, or <code>DISPATCH_APP_CLIENT_ID</code> / <code>DISPATCH_APP_PRIVATE_KEY</code> do
-                    not belong to it. <code>DEPLOY_REPO</code> must be <code>OWNER/one-ngo-deploy</code>.</td>
+                  <td><b>Start the deploy</b> fails, or the request to start <b>Deploy</b> is refused (401, 403 or 404)</td>
+                  <td>The <code>DEPLOY_DISPATCH_TOKEN</code> secret is missing, has expired, does not cover the deploy
+                    repository, or lacks Actions: Read and write. Make a new <code>onengo-dispatch</code> token and replace
+                    the secret. <code>DEPLOY_REPO</code> must be <code>OWNER/one-ngo-deploy</code>.</td>
                 </tr>
                 <tr>
                   <td><code>Deploy from main. The environments accept no other branch.</code></td>
@@ -3222,7 +3437,8 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
                 <tr>
                   <td><code>OWNER/one-ngo has no published Release X</code></td>
                   <td>The Release does not exist (did <code>release.yml</code> finish?), or
-                    <code>onengo-release-reader</code> is not installed on this repository, so the lookup is refused.
+                    <code>RELEASE_READ_TOKEN</code> is missing, has expired, or does not cover this repository, so the lookup
+                    is refused.
                   </td>
                 </tr>
                 <tr>
@@ -3242,7 +3458,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
                   <td>The provider does not trust this job. It must run in the deploy repository (by numeric ID), from
                     <code>main</code>, in the environment that project's condition names. Check the condition with
                     <code>gcloud iam workload-identity-pools providers describe</code> (<a
-                      href="#pipeline-setup-stage-iam">Step 4</a>, <a href="#pipeline-setup-prod-iam">Step 6</a>).</td>
+                      href="#pl-stage-wif">Stage</a>, <a href="#pl-prod-wif">Production</a>).</td>
                 </tr>
                 <tr>
                   <td>Production instances fail to start</td>
@@ -3257,8 +3473,8 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
                 <tr>
                   <td>A permission error during deploy</td>
                   <td>The message names the missing role. Add it to the deploy account (<a
-                      href="#pipeline-setup-prod-iam">Step 6 for Production</a> or <a
-                      href="#pipeline-setup-stage-iam">Step 4 for Stage</a>).</td>
+                      href="#pl-prod-wif">Production</a> or <a
+                      href="#pl-stage-wif">Stage</a> deploy access).</td>
                 </tr>
                 <tr>
                   <td>Sign-in links go to <code>pending.invalid</code> on stage</td>

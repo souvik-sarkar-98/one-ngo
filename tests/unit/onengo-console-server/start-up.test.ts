@@ -19,22 +19,22 @@ const answering = (...bodies: (object | number)[]): typeof fetch => {
 describe('console start-up settings', () => {
   it('requires the operator identity provider and names every missing setting at once', () => {
     expect(() => assertConsoleSettings(complete)).not.toThrow();
-    expect(() => assertConsoleSettings({ ...complete, OPERATOR_OIDC_ISSUER: ' ', OPERATOR_OIDC_CLIENT_ID: '', OPERATOR_OIDC_AUDIENCE: undefined }))
-      .toThrow('Set OPERATOR_OIDC_ISSUER, OPERATOR_OIDC_CLIENT_ID, OPERATOR_OIDC_AUDIENCE.');
+    expect(() => assertConsoleSettings({ ...complete, CONSOLE_OIDC_ISSUER: ' ', CONSOLE_OIDC_CLIENT_ID: '', CONSOLE_OIDC_AUDIENCE: undefined }))
+      .toThrow('Set CONSOLE_OIDC_ISSUER, CONSOLE_OIDC_CLIENT_ID, CONSOLE_OIDC_AUDIENCE.');
     expect(() => assertConsoleSettings({})).toThrow(new RegExp(REQUIRED_SETTINGS.join(', ')));
   });
 
   it('refuses to start outside local mode without an IAP audience, and still starts locally without one', () => {
-    expect(iapAudience({ OPERATOR_IAP_AUDIENCE: ' /projects/1/apps/p ' }, false)).toBe('/projects/1/apps/p');
-    expect(() => iapAudience({}, false)).toThrow('Set OPERATOR_IAP_AUDIENCE.');
-    expect(() => iapAudience({ OPERATOR_IAP_AUDIENCE: '  ' }, false)).toThrow('Set OPERATOR_IAP_AUDIENCE.');
+    expect(iapAudience({ CONSOLE_IAP_AUDIENCE: ' /projects/1/apps/p ' }, false)).toBe('/projects/1/apps/p');
+    expect(() => iapAudience({}, false)).toThrow('Set CONSOLE_IAP_AUDIENCE.');
+    expect(() => iapAudience({ CONSOLE_IAP_AUDIENCE: '  ' }, false)).toThrow('Set CONSOLE_IAP_AUDIENCE.');
     expect(iapAudience({}, true)).toBeUndefined();
-    expect(() => iapAudience({ OPERATOR_IAP_AUDIENCE: '/projects/1/apps/p' }, true)).toThrow(/OPERATOR_LOCAL_WITHOUT_IAP/);
+    expect(() => iapAudience({ CONSOLE_IAP_AUDIENCE: '/projects/1/apps/p' }, true)).toThrow(/CONSOLE_LOCAL_WITHOUT_IAP/);
   });
 
   it('lists the IAP audience as a required console deploy setting', () => {
     const manifest = readFileSync(repoPath('apps', 'onengo-console', 'server', 'app.yaml'), 'utf8');
-    expect(manifest).toContain('OPERATOR_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
+    expect(manifest).toContain('CONSOLE_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
   });
 });
 

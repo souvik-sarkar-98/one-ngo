@@ -91,7 +91,100 @@
     if (card && card.classList.contains('is-folded')) setFold(card, false);
     for (var d = target.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
     if (target.tagName === 'DETAILS') target.open = true;
+    var panel = target.closest('.env-panel');
+    if (panel) showPanel(panel.id);
+    if (target.tagName === 'DIALOG') openModal(target);
   }
+
+  // Environment tabs (role="tablist"): each button names its panel in aria-controls.
+  function showPanel(id) {
+    $('.env-tabs button').forEach(function (b) {
+      var on = b.getAttribute('aria-controls') === id;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+      var p = document.getElementById(b.getAttribute('aria-controls'));
+      if (p) p.hidden = !on;
+    });
+    try { localStorage.setItem('onengo-doc-tab', id); } catch (e) { /* ignore */ }
+  }
+  $('.env-tabs button').forEach(function (b, i, all) {
+    b.addEventListener('click', function () { showPanel(b.getAttribute('aria-controls')); });
+    b.addEventListener('keydown', function (e) {
+      var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1;
+      if (j < 0) return;
+      var n = all[(j + all.length) % all.length];
+      n.focus(); showPanel(n.getAttribute('aria-controls'));
+    });
+  });
+  try {
+    var savedTab = localStorage.getItem('onengo-doc-tab');
+    var hashTarget = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    var hashInPanel = hashTarget && hashTarget.closest && hashTarget.closest('.env-panel');
+    if (!hashInPanel && savedTab && $('.env-tabs button[aria-controls="' + savedTab + '"]').length) showPanel(savedTab);
+  } catch (e) { /* ignore */ }
+
+  // Instruction modals: <button data-modal="id"> opens <dialog class="modal" id="id">.
+  function openModal(dlg) {
+    if (!dlg || dlg.tagName !== 'DIALOG') return;
+    var card = dlg.closest('section.card');
+    if (card && card.classList.contains('is-folded')) setFold(card, false);
+    $('dialog.modal[open]').forEach(function (o) { if (o !== dlg) o.close(); });
+    if (!dlg.open) dlg.showModal();
+    var body = dlg.querySelector('.modal__body');
+    if (body) body.scrollTop = 0;
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var opener = t.closest('[data-modal]');
+    if (opener) { openModal(document.getElementById(opener.getAttribute('data-modal'))); return; }
+    var done = t.closest('[data-done]');
+    if (done) {
+      var box = document.getElementById(done.getAttribute('data-done'));
+      if (box && !box.checked) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+    var closer = t.closest('[data-close], [data-done]');
+    if (closer) { var d = closer.closest('dialog'); if (d) d.close(); return; }
+    // A click on the dimmed backdrop lands on the dialog element itself.
+    if (t.tagName === 'DIALOG' && t.classList.contains('modal')) {
+      var r = t.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close();
+    }
+  });
+
+  // Checklists: ticks are remembered in this browser only.
+  (function () {
+    var KEY = 'onengo-doc-checks';
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    var boxes = $('.checklist input[type="checkbox"]');
+    function refresh() {
+      boxes.forEach(function (b) { var li = b.closest('li'); if (li) li.classList.toggle('done', b.checked); });
+      $('[data-count-for]').forEach(function (out) {
+        var list = document.getElementById(out.getAttribute('data-count-for'));
+        if (!list) return;
+        var all = $('input[type="checkbox"]', list);
+        out.textContent = all.filter(function (b) { return b.checked; }).length + ' of ' + all.length + ' done';
+      });
+    }
+    boxes.forEach(function (b) {
+      if (saved[b.id]) b.checked = true;
+      b.addEventListener('change', function () {
+        if (b.checked) saved[b.id] = 1; else delete saved[b.id];
+        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* ignore */ }
+        refresh();
+      });
+    });
+    $('[data-reset-checks]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        boxes.forEach(function (b) { b.checked = false; });
+        saved = {};
+        try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+        refresh();
+      });
+    });
+    refresh();
+  })();
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="#"]');
     if (a) reveal(a.getAttribute('href'));

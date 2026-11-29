@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { assertUuid, TENANT_PREAMBLE, type Database, type SqlExecutor, type SqlResult, type TransactionOptions } from './db.js';
+import fs from 'node:fs';
 
 export interface PgDatabaseOptions {
   connectionString: string;
@@ -13,6 +14,7 @@ export interface PgDatabaseOptions {
   maxConnections?: number;
   /** Schema to work in, for isolated test schemas. Defaults to the server's search path. */
   schema?: string;
+  caCertificate?: string;
 }
 
 /** `DATABASE_URL`, e.g. postgres://postgres@localhost:5432/ngo. */
@@ -22,9 +24,9 @@ export function databaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return url;
 }
 
-/** `DATABASE_RUNTIME_URL`, the optional non-owner login for tenant traffic; undefined when unset. */
+/** `RUNTIME_DATABASE_URL`, the optional non-owner login for tenant traffic; undefined when unset. */
 export function runtimeDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return env.DATABASE_RUNTIME_URL?.trim() || undefined;
+  return env.RUNTIME_DATABASE_URL?.trim() || undefined;
 }
 
 /** Host, port and database of a connection string, without credentials. */
@@ -115,6 +117,8 @@ export class PgDatabase implements Database {
         idleTimeoutMillis: 10_000,
         // Day boundaries (date filters, fiscal periods) are UTC as on hosted PostgreSQL, whatever the server's own zone.
         options: pgSessionOptions(options.schema),
+        // SSL is enabled only when a certificate is present in the env var
+        ...(options.caCertificate ? { ssl: { ca: options.caCertificate, rejectUnauthorized: true } } : {}),
       });
     this.pool = pool(options.connectionString);
     this.runtimePool = options.runtimeConnectionString ? pool(options.runtimeConnectionString) : this.pool;
@@ -143,7 +147,7 @@ export class PgDatabase implements Database {
       )
     ).rows;
     const problem = runtimeRoleProblem(role!, owner!.owner, owner!.acts);
-    if (problem) throw new Error(`Refusing DATABASE_RUNTIME_URL: ${problem}.`);
+    if (problem) throw new Error(`Refusing RUNTIME_DATABASE_URL: ${problem}.`);
   }
 
   migratorTarget() {

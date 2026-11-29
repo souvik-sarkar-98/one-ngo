@@ -19,17 +19,18 @@ describe('deployment credential boundaries', () => {
     expect(operatorManifest).toMatch(/service_account:\s*REPLACE_WITH_CONSOLE_SERVICE_ACCOUNT/);
     expect(operatorManifest).not.toMatch(/ingress_settings/);
     // Secret values live in Secret Manager. The bootstrap reads them at start-up, so the manifests carry no secret names.
-    const secretNames = /DATABASE_(SYSTEM|RUNTIME|OWNER)_URL|OPERATOR_(DATABASE|RUNTIME)_URL|TOKEN_SECRET|ENCRYPTION_KEY|CLIENT_SECRET/;
+    // (OWNER|SYSTEM|RUNTIME)_DATABASE_URL also covers CONSOLE_SYSTEM_ and CONSOLE_RUNTIME_DATABASE_URL. Keep in step with .github/scripts/package-release.mjs.
+    const secretNames = /(OWNER|SYSTEM|RUNTIME)_DATABASE_URL|TOKEN_SECRET|ENCRYPTION_KEY|CLIENT_SECRET/;
     for (const manifest of [mainManifest, operatorManifest]) {
       expect(manifest).toMatch(/entrypoint:\s*node --enable-source-maps dist\/bootstrap\.js/);
       expect(manifest).not.toMatch(secretNames);
     }
     for (const serving of [mainManifest, operatorManifest, text('apps/onengo/server/src/main.ts'), text('apps/onengo-console/server/src/main.ts'), text('apps/onengo/server/src/bootstrap.ts'), text('apps/onengo-console/server/src/bootstrap.ts')]) {
-      expect(serving).not.toContain('DATABASE_OWNER_URL');
+      expect(serving).not.toContain('OWNER_DATABASE_URL');
       expect(serving).not.toMatch(/(?:^|\s)DATABASE_URL\s*[:=]/);
     }
     expect(text('apps/onengo/server/src/deploy.ts')).toContain('openDeployDatabase(process.env)');
-    expect(text('packages/platform/src/composition/entry.ts')).toContain("requiredDatabaseUrl(env, 'DATABASE_OWNER_URL')");
+    expect(text('packages/platform/src/composition/entry.ts')).toContain("requiredDatabaseUrl(env, 'OWNER_DATABASE_URL')");
   });
 
   it('checks in the main cron and the public console service', () => {
@@ -38,6 +39,6 @@ describe('deployment credential boundaries', () => {
   });
 
   it('requires the console IAP audience as a deploy placeholder', () => {
-    expect(text('apps/onengo-console/server/app.yaml')).toContain('OPERATOR_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
+    expect(text('apps/onengo-console/server/app.yaml')).toContain('CONSOLE_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
   });
 });

@@ -36,12 +36,18 @@ function requiredDatabaseUrl(env: Environment, name: string): string {
 }
 
 /** The server's PostgreSQL pool. */
-export function openServerDatabase(env: Environment): Promise<Database> {
-  const connectionString = requiredDatabaseUrl(env, 'DATABASE_SYSTEM_URL');
-  const runtimeConnectionString = requiredDatabaseUrl(env, 'DATABASE_RUNTIME_URL');
-  return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
-    PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3) }),
-  ).then(({ db }) => db);
+export async function openServerDatabase(env: Environment): Promise<Database> {
+  const connectionString = requiredDatabaseUrl(env, 'SYSTEM_DATABASE_URL');
+  const runtimeConnectionString = requiredDatabaseUrl(env, 'RUNTIME_DATABASE_URL');
+  const ca = getCaFromEnv();
+  const { db } = await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
+      maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3),
+      ...(ca ? { caCertificate: ca } : {})
+    }));
+  return db;
 }
 
 /** `CONNECTOR_ALLOWED_HOSTS`: the connector transport, refusing non-public addresses except for the listed hosts. */
@@ -97,18 +103,54 @@ export function paymentProvidersFromEnvironment(env: Environment): PaymentProvid
   ];
 }
 
+/** Reads the CA from env. Supports raw PEM, PEM with literal "\n", or base64. */
+export function getCaFromEnv(): string | undefined {
+  const raw = process.env.DB_CA_CERT?.trim();
+  if (!raw) return undefined;
+  if (raw.includes("BEGIN CERTIFICATE")) {
+    console.log('Certificate found in environment variable. Encoding Type: raw');
+    return raw.replace(/\\n/g, "\n"); // handles single-line "\n" escaped values
+  }
+  console.log('Certificate found in environment variable. Encoding Type: base64');
+  // otherwise assume base64-encoded PEM
+  return Buffer.from(raw, "base64").toString("utf8");
+}
+
+/** Removes sslmode so it can't override the ssl object below. */
+export function stripSslMode(connectionString: string): string {
+  const url = new URL(connectionString);
+  if (url.searchParams.has("sslmode")) {
+    url.searchParams.delete("sslmode");
+    console.warn("SSL mode set. This will be ignored because we are using SSL certificates.");
+  }
+  return url.toString();
+}
+
 /** The deploy step's database, after the supported-version check. */
 export async function openDeployDatabase(env: Environment): Promise<Database> {
-  const connectionString = requiredDatabaseUrl(env, 'DATABASE_OWNER_URL');
-  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) => PgDatabase.connect({ connectionString: url, maxConnections: 2 }))).db;
+  const connectionString = requiredDatabaseUrl(env, 'OWNER_DATABASE_URL');
+  const ca = getCaFromEnv();
+  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      maxConnections: 2,
+      ...(ca ? { caCertificate: ca } : {})
+    }))).db;
 }
 
 /** The operator control-plane database. */
 export function openOperatorDatabase(env: Environment = process.env): Promise<Database> {
-  const connectionString = requiredDatabaseUrl(env, 'OPERATOR_DATABASE_URL');
-  const runtimeConnectionString = requiredDatabaseUrl(env, 'OPERATOR_RUNTIME_URL');
+  const connectionString = requiredDatabaseUrl(env, 'CONSOLE_SYSTEM_DATABASE_URL');
+  const runtimeConnectionString = requiredDatabaseUrl(env, 'CONSOLE_RUNTIME_DATABASE_URL');
+  const ca = getCaFromEnv();
+
   return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
-    PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: 2 }),
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
+      maxConnections: 2,
+      ...(ca ? { caCertificate: ca } : {})
+    }),
   ).then(({ db }) => db);
 }
 

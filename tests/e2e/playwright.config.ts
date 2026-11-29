@@ -17,8 +17,7 @@ export default defineConfig({
     headless: !(process.env.CI || process.env.E2E_HEADLESS),
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    viewport: { width: 1280, height: 900 },
     ...devices['Desktop Chrome'],
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [{ name: 'chromium', use: { browserName: 'chromium', channel: 'chrome' } }],
 });

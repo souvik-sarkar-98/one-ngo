@@ -1085,7 +1085,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 </tr>
 <tr>
 <td><code>npm run deploy:prepare</code></td>
-<td>The deploy step: runs <code>dist/deploy.js</code> with plain <code>node</code> against <code>DATABASE_URL</code>, then exits</td>
+<td>The deploy step: runs <code>dist/deploy.js</code> with plain <code>node</code> against <code>OWNER_DATABASE_URL</code>, then exits</td>
 </tr>
 <tr>
 <td><code>npm start</code></td>
@@ -1104,9 +1104,9 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <td>The deploy step with <code>--reencrypt-sensitive-fields</code> (section 8.5)</td>
 </tr>
 </tbody></table></div>
-<p><strong>The deploy step runs once per release, before the new version starts</strong> (<code>packages/platform/src/prepare-deployment.ts</code>, wired by <code>packages/platform/src/composition/deployment.ts</code>). It applies pending migrations, publishes the platform package (<code>packages/platform/</code>), re-applies each organisation&#39;s changes onto a changed platform definition, creates missing member profiles, and publishes the shipped modules named in <code>SHIPPED_MODULES</code> (comma-separated folders under <code>packages/product/modules/</code>; default <code>donations</code>, empty for none). It reads only <code>DATABASE_URL</code> and <code>SHIPPED_MODULES</code>, no secrets. Running it again changes nothing. Organisations whose changes no longer fit a new platform definition keep their version and are logged as a warning. Run one copy at a time.</p>
+<p><strong>The deploy step runs once per release, before the new version starts</strong> (<code>packages/platform/src/prepare-deployment.ts</code>, wired by <code>packages/platform/src/composition/deployment.ts</code>). It applies pending migrations, publishes the platform package (<code>packages/platform/</code>), re-applies each organisation&#39;s changes onto a changed platform definition, creates missing member profiles, and publishes the shipped modules named in <code>SHIPPED_MODULES</code> (comma-separated folders under <code>packages/product/modules/</code>; default <code>donations</code>, empty for none). It reads <code>OWNER_DATABASE_URL</code> and <code>SHIPPED_MODULES</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA. It does not read <code>TOKEN_SECRET</code>. <code>npm run fields:reencrypt</code> also reads <code>ENCRYPTION_KEY</code>. Running it again changes nothing. Organisations whose changes no longer fit a new platform definition keep their version and are logged as a warning. Run one copy at a time.</p>
 <p><strong>Process start does no deploy work.</strong> It does not migrate, publish or walk organisations, so a second instance starts as fast as the first. It stops with exit code 1 and a <code>Start-up failed</code> log entry naming the deploy step if either check fails: every file in <code>packages/platform/migrations/</code> is recorded in <code>kysely_migration</code> and no recorded migration is unknown to this version; each platform definition is published at the checksum of the files in this version.</p>
-<p><strong>App Engine order.</strong> Build (<code>npm run build:server</code>, <code>npm run web:build</code>), run <code>npm run deploy:prepare</code> from the build machine or CI with the production <code>DATABASE_URL</code>, then <code>gcloud app deploy</code>. Migrations must stay compatible with the version still serving: add before use, drop in a later release. If the deploy step fails, do not deploy; a failed migration file rolls back, so the serving version keeps its schema.</p>
+<p><strong>App Engine order.</strong> Build (<code>npm run build:server</code>, <code>npm run web:build</code>), run <code>npm run deploy:prepare</code> from the build machine or CI with the production <code>OWNER_DATABASE_URL</code>, then <code>gcloud app deploy</code>. Migrations must stay compatible with the version still serving: add before use, drop in a later release. If the deploy step fails, do not deploy; a failed migration file rolls back, so the serving version keeps its schema.</p>
 <ul>
 <li><strong>npm packages stay external.</strong> The bundle holds only this repository&#39;s code; App Engine installs <code>dependencies</code>. QuickJS finds its WebAssembly file in its own package.</li>
 <li><strong>The bundle must stay in <code>dist/</code> directly under the package root.</strong> It finds <code>product/</code>, <code>web/</code> and <code>.data/</code> one folder up, as the source does from <code>src/</code>.</li>
@@ -1328,7 +1328,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 </thead>
 <tbody><tr>
 <td>Owner</td>
-<td>Deploy job only (<code>DATABASE_OWNER_URL</code>)</td>
+<td>Deploy job only (<code>OWNER_DATABASE_URL</code>)</td>
 <td>DDL, migrations, re-encryption</td>
 </tr>
 <tr>
@@ -1352,9 +1352,9 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <td>The tenant steps onboarding runs</td>
 </tr>
 </tbody></table></div>
-<p>No serving role owns tables, has <code>BYPASSRLS</code> or is a member of the owner. The main server requires <code>DATABASE_SYSTEM_URL</code> and <code>DATABASE_RUNTIME_URL</code>; the console requires <code>OPERATOR_DATABASE_URL</code> and <code>OPERATOR_RUNTIME_URL</code>. A role test checks each role can do only its listed work.</p>
-<p><strong>Operator identity.</strong> An identity provider that can prove multi-factor authentication authenticates operators (OpenID Connect, authorization code with PKCE, server-held state, nonce and verifier; Auth0 by default; Google used directly is not accepted). A local <code>operator_account</code> table authorizes each action and its UUID is the audit identity; provider permission claims and one Auth0 Organization per NGO were rejected as the authority, and there is no local operator password, including for break-glass. Operators exist only in <code>operator_account</code>, never in <code>app_user</code> or <code>tenant_member</code>. Sign-in refuses a token whose <code>amr</code> does not show MFA. The console is a backend-for-frontend: opaque server-side sessions in the host-only <code>__Host-ngo_operator</code> cookie, tokens never reach the browser, refresh rotation and local revocation, so disabling an account applies on the next request. Actions (<code>onboard</code>, <code>status</code>, <code>retry</code>, <code>suspend</code>, <code>reactivate</code>, <code>close</code>, <code>sign_in</code>, <code>operators</code>, <code>audit</code>; <code>OPERATOR_ACTIONS</code> in <code>packages/platform/src/http/contracts/operator.ts</code>) are granted per operator. <code>suspend</code>, <code>reactivate</code>, <code>close</code>, <code>sign_in</code> (organisation sign-in policy) and <code>operators</code> (manage operators) need a one-time step-up record (<code>max_age=0</code>, fresh MFA, <code>auth_time</code> within 5 minutes, used once, bound to session, action and target) and fail closed while the provider is down. Onboard and retry need no step-up because onboard is idempotent with a validate-only mode and retry resumes the same request. Audit rows store the operator UUID with issuer, subject, display snapshot, action, permission, <code>auth_time</code>, assurance and session ids. Re-linking issuer and subject after a provider change is an audited command. If the provider is migrated, <code>operator_account.id</code> stays the same. The optional Identity-Aware Proxy audience (<code>iapAudience</code>) is verified by the application itself, never trusted from network placement. Member tokens are refused by the console and operator tokens by the main server. The first operator is inserted with SQL (<code>utilities/seed/console-operator.sql</code> locally; a database administrator in production; there is no grant command).</p>
-<p><strong>Console screens.</strong> Lookup by organisation code or request id, not a list of every organisation: sign-in, callback and step-up pages; find, status, onboard (with validate-only), lifecycle panel and retry panel; operators (accounts, actions and logins); activity (a read of <code>platform_audit</code>). The NGO admin invitation keeps its own delivery: a single-use hashed link, seven days, sent directly, so the console has its own <code>SMTP_*</code> and encryption key. Operators with the <code>sign_in</code> grant also set each organisation&#39;s sign-in policy (<code>docs/documents.html#deployment</code>).</p>
+<p>No serving role owns tables, has <code>BYPASSRLS</code> or is a member of the owner. The main server requires <code>SYSTEM_DATABASE_URL</code> and <code>RUNTIME_DATABASE_URL</code>; the console requires <code>CONSOLE_SYSTEM_DATABASE_URL</code> and <code>CONSOLE_RUNTIME_DATABASE_URL</code>. A role test checks each role can do only its listed work.</p>
+<p><strong>Operator identity.</strong> An identity provider that can prove multi-factor authentication authenticates operators (OpenID Connect, authorization code with PKCE, server-held state, nonce and verifier; Auth0 by default; Google used directly is not accepted). A local <code>operator_account</code> table authorizes each action and its UUID is the audit identity; provider permission claims and one Auth0 Organization per NGO were rejected as the authority, and there is no local operator password, including for break-glass. Operators exist only in <code>operator_account</code>, never in <code>app_user</code> or <code>tenant_member</code>. Sign-in refuses a token whose <code>amr</code> does not show MFA. The console is a backend-for-frontend: opaque server-side sessions in the host-only <code>__Host-ngo_operator</code> cookie, tokens never reach the browser, refresh rotation and local revocation, so disabling an account applies on the next request. Actions (<code>onboard</code>, <code>status</code>, <code>retry</code>, <code>suspend</code>, <code>reactivate</code>, <code>close</code>, <code>sign_in</code>, <code>operators</code>, <code>audit</code>; <code>CONSOLE_ACTIONS</code> in <code>packages/platform/src/http/contracts/operator.ts</code>) are granted per operator. <code>suspend</code>, <code>reactivate</code>, <code>close</code>, <code>sign_in</code> (organisation sign-in policy) and <code>operators</code> (manage operators) need a one-time step-up record (<code>max_age=0</code>, fresh MFA, <code>auth_time</code> within 5 minutes, used once, bound to session, action and target) and fail closed while the provider is down. Onboard and retry need no step-up because onboard is idempotent with a validate-only mode and retry resumes the same request. Audit rows store the operator UUID with issuer, subject, display snapshot, action, permission, <code>auth_time</code>, assurance and session ids. Re-linking issuer and subject after a provider change is an audited command. If the provider is migrated, <code>operator_account.id</code> stays the same. The optional Identity-Aware Proxy audience (<code>iapAudience</code>) is verified by the application itself, never trusted from network placement. Member tokens are refused by the console and operator tokens by the main server. The first operator is inserted with SQL (<code>utilities/seed/console-operator.sql</code> locally; a database administrator in production; there is no grant command).</p>
+<p><strong>Console screens.</strong> Lookup by organisation code or request id, not a list of every organisation: sign-in, callback and step-up pages; find, status, onboard (with validate-only), lifecycle panel and retry panel; operators (accounts, actions and logins); activity (a read of <code>platform_audit</code>). The NGO admin invitation is a single-use hashed link, valid for seven days, sent through that organisation&#39;s email connector. There is no SMTP setting. The console keeps its own <code>CONSOLE_ENCRYPTION_KEY</code>. Operators with the <code>sign_in</code> grant also set each organisation&#39;s sign-in policy (<code>docs/documents.html#deployment</code>).</p>
 <p><strong>Main-server sign-in policy and assurance</strong> (ADR-18). Three stages in <code>packages/platform/src/application/identity/</code>: verify the credential, resolve the account and enforce assurance, issue the session. Password, email code and OpenID Connect all pass through it, so session issuing, tenant scope, throttling and audit are not duplicated and a weaker method cannot bypass a stronger policy. Email code alone is never strong assurance. A provider counts as MFA only through an explicit per-provider mapping; otherwise local TOTP follows. A per-NGO policy covers methods, providers, whether passwords are on, assurance per role and recovery. OpenID Connect is opt-in per NGO (Google is a template each NGO turns on); passwords stay on by default, and turning them off needs two strongly protected admins so an NGO cannot lock itself out. Sessions record the method that created them, and disabling a method revokes that NGO&#39;s sessions from it. Identity linking is atomic, refuses conflicts and ambiguity, never relinks automatically and is audited.</p>
 <p><strong>Compatibility and release order</strong> (ADR-19). One version across workspace packages; one migration stream, run only by the deploy job. <code>SCHEMA_LEVEL</code> is the last migration number; each server declares the minimum level it needs and refuses to start below it, or when the database holds a newer migration marked <code>breaking</code>. Migrations are add-before-use, and a destructive one waits a release. Release order: run the deploy job once, then deploy both services from the same commit. Cookies are host-only with different names because both services share the <code>appspot.com</code> parent domain. Every artifact is built and tested from a clean deployment folder.</p>
 <p><strong>Deliberately left out:</strong> an ORM; publishing any package; provider RBAC or Auth0 Organizations as the authorization source; a local operator password; dual approval for close (until the team is larger); listing or searching all organisations; bulk or CSV onboarding, usage metering and a device-login CLI; changing admin-invitation delivery. MySQL and offline capture stay on their own roadmap.</p>
@@ -1975,8 +1975,8 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 </ul>
 <h4 id="architecture--610-notifications-and-connectors">6.10 Notifications and connectors</h4>
 <ul>
-<li><strong>Channels:</strong> in-app (always), email through SMTP (<code>nodemailer</code>; per-NGO connector or platform default), SMS, WhatsApp and webhooks through connectors. Recipients: roles, users, creator, an email or phone expression, a person field (<code>personField</code>, resolved to that member&#39;s inbox, email and profile phone), named fixed recipients (scripts). Templates use the expression language; WhatsApp templates name their parameters.</li>
-<li><strong>Connectors</strong> are rows per NGO: <code>connector (tenant_id, key, kind smtp | sms | whatsapp | webhook, settings, secret_enc, enabled)</code>. SMS is a generic HTTP gateway with URL, header and body templates; WhatsApp is the Business Cloud API; webhooks are a URL with an HMAC secret, sent as JSON with record, event, organisation and time and signed <code>x-ngo-signature: sha256=&lt;hmac&gt;</code>. Nothing is called unless an administrator configures and enables a connector. Deliveries retry with backoff through the outbox and are logged (migration 011). Routes under <code>/api/admin/connectors</code> (<code>admin:connectors</code>), including test and deliveries.</li>
+<li><strong>Channels:</strong> in-app (always), email only through the organisation&#39;s email connector (there is no <code>SMTP_*</code> setting and no installation mail fallback), SMS, WhatsApp and webhooks through connectors. Recipients: roles, users, creator, an email or phone expression, a person field (<code>personField</code>, resolved to that member&#39;s inbox, email and profile phone), named fixed recipients (scripts). Templates use the expression language; WhatsApp templates name their parameters.</li>
+<li><strong>Connectors</strong> are rows per NGO: <code>connector (tenant_id, key, kind email | sms | whatsapp | webhook | http | oauth | storage, settings, secret_enc, enabled)</code>. SMS is a generic HTTP gateway with URL, header and body templates; WhatsApp is the Business Cloud API; webhooks are a URL with an HMAC secret, sent as JSON with record, event, organisation and time and signed <code>x-ngo-signature: sha256=&lt;hmac&gt;</code>. Nothing is called unless an administrator configures and enables a connector. Deliveries retry with backoff through the outbox and are logged (migration 011). Routes under <code>/api/admin/connectors</code> (<code>admin:connectors</code>), including test and deliveries.</li>
 <li>Razorpay and Cashfree are payment providers (section 7.4), not connectors. Web Push, Firebase Cloud Messaging, WhatsApp share links and Google Calendar are planned.</li>
 </ul>
 <h4 id="architecture--611-background-jobs-and-the-outbox">6.11 Background jobs and the outbox</h4>
@@ -2144,7 +2144,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 </tr>
 </tbody></table></div>
 <p>Rejected: a physical table per record type (runtime schema changes); entity-attribute-value rows (slow and large).</p>
-<p><strong>Persistence:</strong> one <code>Database</code> port with a node-postgres adapter, used for hosted, local (<code>DATABASE_URL</code>, <code>utilities/start-dev.ts</code>) and tests (a derived <code>&lt;name&gt;_test</code> database, a schema per test world). Kysely (<code>typed(tx)</code>) is bound to the transaction opened by <code>withTenant()</code>/<code>asSystem()</code> after the tenant preamble, with no pool of its own; both take <code>{ isolation, readOnly }</code>. Types are generated from the migrations (<code>npm run db:types</code>, checked in, stale-checked by a test). Migration history is <code>kysely_migration</code>, one transaction and advisory lock per file. Stores live in <code>packages/platform/src/infrastructure/postgres/stores/</code> behind ports next to the core code (P2). Record queries, index DDL and the money triggers stay parameterised SQL.</p>
+<p><strong>Persistence:</strong> one <code>Database</code> port with a node-postgres adapter, used for hosted (<code>SYSTEM_DATABASE_URL</code> and <code>RUNTIME_DATABASE_URL</code>; the deploy step uses <code>OWNER_DATABASE_URL</code>), local (<code>DATABASE_URL</code>, which the dev scripts copy into those; <code>utilities/start-dev.ts</code>) and tests (a derived <code>&lt;name&gt;_test</code> database, a schema per test world). Kysely (<code>typed(tx)</code>) is bound to the transaction opened by <code>withTenant()</code>/<code>asSystem()</code> after the tenant preamble, with no pool of its own; both take <code>{ isolation, readOnly }</code>. Types are generated from the migrations (<code>npm run db:types</code>, checked in, stale-checked by a test). Migration history is <code>kysely_migration</code>, one transaction and advisory lock per file. Stores live in <code>packages/platform/src/infrastructure/postgres/stores/</code> behind ports next to the core code (P2). Record queries, index DDL and the money triggers stay parameterised SQL.</p>
 <p><strong>Typed queries and migrations.</strong> Money and large counters stay <code>string</code> in the generated types. After adding a migration under <code>packages/platform/migrations/</code>, run <code>npm run db:types</code>: it migrates a throwaway schema in the test database, reads the columns and writes <code>packages/platform/src/infrastructure/postgres/db-types.ts</code>. Commit that file with the migration; <code>npm run db:types -- --check</code>, which a test also runs, fails while it is stale. Use <code>typed(tx)</code> for new queries on fixed tables; a new raw <code>.query(</code> on a fixed table fails the ratchet in <code>tests/unit/platform/kysely-architecture.test.ts</code>. The raw SQL that remains is a small reviewed boundary, each file with a reason in <code>tests/support/platform/raw-sql-baseline.json</code>: the database adapter and migrator, the record query functions (<code>app_record_ids</code>, <code>app_record_count</code>, <code>app_record_agg</code>) and managed-index DDL, batched retention deletes and the tenant export over dynamic table names, the people CTE, the approvals queries over <code>unnest()</code> of eligible (type, step) pairs, and the <code>pg_trgm</code> catalog check. Plan-equality tests (<code>tests/integration/platform/kysely-plans.test.ts</code>) check that Kysely statements plan the same as the SQL they replaced. Tests run on local PostgreSQL only; PGlite is gone.</p>
 <h4 id="architecture--82-core-tables">8.2 Core tables</h4>
 <pre><code class="language-text">tenant(id, name, config_version, access_version, default_locale, status, …), tenant_setting, tenant_asset
@@ -6172,7 +6172,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td>Console access</td>
-<td>Behind Google Identity-Aware Proxy: the console verifies the IAP token against <code>CONSOLE_IAP_AUDIENCE</code> (passed as <code>OPERATOR_IAP_AUDIENCE</code>, required outside local mode), so only <code>/health</code> answers without a sign-in. Getting in also needs an enabled console account and a fresh two-factor sign-in (required again for suspend, reactivate, close). An earlier version of this page said &quot;no IAP&quot;; the code, manifest and smoke test say otherwise</td>
+<td>Behind Google Identity-Aware Proxy: the console verifies the IAP token against <code>CONSOLE_IAP_AUDIENCE</code> (required outside local mode; leave it empty only when <code>CONSOLE_LOCAL_WITHOUT_IAP=1</code>), so only <code>/health</code> answers without a sign-in. Getting in also needs an enabled console account and a fresh two-factor sign-in (required again for suspend, reactivate, close). An earlier version of this page said &quot;no IAP&quot;; the code, manifest and smoke test say otherwise</td>
 </tr>
 <tr>
 <td>Database</td>
@@ -6188,7 +6188,7 @@ interface PeopleMapping {
 </tr>
 </tbody></table></div>
 <p>Hosts: <code>https://&lt;project&gt;.&lt;region&gt;.r.appspot.com</code> and <code>https://console-dot-&lt;project&gt;.&lt;region&gt;.r.appspot.com</code>. A custom domain changes <code>PUBLIC_BASE_URL</code> and the redirect addresses registered with the identity provider and each connector.</p>
-<p><strong>One database, four serving logins.</strong> <code>DATABASE_OWNER_URL</code> (migrations, deploy job only), <code>SYSTEM_DATABASE_URL</code> and <code>RUNTIME_DATABASE_URL</code> (main), <code>CONSOLE_DATABASE_URL</code> and <code>CONSOLE_RUNTIME_URL</code> (console). Pointing two of them at one login defeats the separation.</p>
+<p><strong>One database, five connection strings.</strong> <code>OWNER_DATABASE_URL</code> is the owner login (migrations and <code>fields:reencrypt</code> only). The four serving logins are <code>SYSTEM_DATABASE_URL</code> and <code>RUNTIME_DATABASE_URL</code> (main) and <code>CONSOLE_SYSTEM_DATABASE_URL</code> and <code>CONSOLE_RUNTIME_DATABASE_URL</code> (console). <code>DATABASE_URL</code> is local setup, seeds and tests; serving processes do not read it. Pointing two serving URLs at one login defeats the separation.</p>
 <p><strong>Cost.</strong> App Engine gives 28 F1 hours a day per project. <code>max_instances: 1</code> matters because a candidate version runs beside the live one during every deploy. Watch the quota page in the first week. Cleanup (section 5) keeps stored versions small.</p>
 <h3 id="deployment--2-server-settings">2. Server settings</h3>
 <p>The server reads environment variables (commented in <code>.env.example</code>) and never reads <code>.env</code> in production.</p>
@@ -6202,8 +6202,28 @@ interface PeopleMapping {
 </thead>
 <tbody><tr>
 <td><code>DATABASE_URL</code></td>
+<td>local</td>
+<td>PostgreSQL 15 or later. Local setup, seeds and tests. Serving processes do not read it. <code>npm run dev</code> and <code>npm run dev:setup</code> copy it into the owner and system URLs and create the runtime logins. Another scheme, MySQL, or an older server logs <code>Start-up failed</code> and exits 1</td>
+</tr>
+<tr>
+<td><code>OWNER_DATABASE_URL</code></td>
+<td>deploy</td>
+<td>Owner login for <code>npm run deploy:prepare</code> and <code>npm run fields:reencrypt</code>. Not used by either serving process. Leave empty locally</td>
+</tr>
+<tr>
+<td><code>SYSTEM_DATABASE_URL</code></td>
 <td>yes</td>
-<td>PostgreSQL 15 or later only. Another scheme, MySQL, or an older server logs <code>Start-up failed</code> and exits 1 before migrating. Use the provider&#39;s pooled TLS string</td>
+<td>Main API work outside one organisation (<code>asSystem()</code>). Production login is a member of <code>ngo_main_system</code></td>
+</tr>
+<tr>
+<td><code>RUNTIME_DATABASE_URL</code></td>
+<td>yes</td>
+<td>Main API tenant requests (<code>withTenant()</code>). A superuser URL is refused. Leave empty locally; <code>npm run dev</code> creates <code>ngo_main_runtime_local</code></td>
+</tr>
+<tr>
+<td><code>DB_CA_CERT</code></td>
+<td>no</td>
+<td>Private CA for the deploy connection, as a PEM or base64 PEM. Empty keeps the provider default</td>
 </tr>
 <tr>
 <td><code>INSTALLATION_MODE</code></td>
@@ -6256,14 +6276,9 @@ interface PeopleMapping {
 <td>Default 300. Threshold for the <code>memory.high</code> alert</td>
 </tr>
 <tr>
-<td><code>AUDIT_ARCHIVE_BUCKET</code></td>
+<td><code>AUDIT_ARCHIVE_BUCKET</code>, <code>AUDIT_ARCHIVE_PREFIX</code>, <code>AUDIT_ARCHIVE_DIR</code>, <code>AUDIT_RETENTION_DAYS</code></td>
 <td>no</td>
-<td>Bucket for the operator audit archive</td>
-</tr>
-<tr>
-<td><code>SMTP_*</code></td>
-<td>no</td>
-<td>Without them, sign-in codes and invitations are not sent</td>
+<td>Archive audit events, then remove them. Prefix defaults to <code>audit-archive/</code>. <code>AUDIT_ARCHIVE_DIR</code> is the local folder when the bucket is empty. Retention defaults to 548 days. Leave the bucket and the folder empty to keep every event in the database</td>
 </tr>
 <tr>
 <td><code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code>, <code>OIDC_ISSUER</code>, <code>OIDC_ALLOWED_DOMAINS</code>, <code>OIDC_PROVIDER_ID</code>, <code>OIDC_PROVIDER_LABEL</code></td>
@@ -6278,7 +6293,27 @@ interface PeopleMapping {
 <tr>
 <td><code>BREACHED_PASSWORD_CHECK</code></td>
 <td>no</td>
-<td><code>online</code> (default) or <code>off</code></td>
+<td><code>online</code> (default) or <code>off</code>. Empty <code>PWNED_PASSWORDS_API_BASE</code> uses Have I Been Pwned. <code>COMMON_PASSWORDS_FILE</code> is an optional extra list, one password per line</td>
+</tr>
+<tr>
+<td><code>PASSKEY_ORIGINS</code></td>
+<td>no</td>
+<td>Extra web origins allowed to run passkey ceremonies, comma separated. <code>PUBLIC_BASE_URL</code> is always allowed</td>
+</tr>
+<tr>
+<td><code>CORS_ORIGINS</code></td>
+<td>no</td>
+<td>Browser origins allowed to call this API when the web app is served elsewhere, comma separated. Empty keeps the app same-origin only</td>
+</tr>
+<tr>
+<td><code>RAZORPAY_API_BASE</code>, <code>CASHFREE_API_BASE</code></td>
+<td>no</td>
+<td>Empty uses the real gateways. <code>CASHFREE_API_BASE</code> replaces both the Cashfree sandbox and production hosts</td>
+</tr>
+<tr>
+<td><code>FINANCIAL_RETENTION_YEARS</code></td>
+<td>no</td>
+<td>Years journals, receipts and payments are kept after their date. Unset is 8, pending counsel</td>
 </tr>
 <tr>
 <td><code>TRUST_PROXY</code></td>
@@ -6286,7 +6321,8 @@ interface PeopleMapping {
 <td>Reverse-proxy hops to trust for <code>X-Forwarded-For</code>: a number or list of addresses. Unset trusts none; App Engine defaults to 1. <code>true</code> and <code>*</code> are refused. IPv6 callers group by /64</td>
 </tr>
 </tbody></table></div>
-<p><strong>Console and sign-in.</strong> Operators with the <code>sign_in</code> grant set each organisation&#39;s sign-in policy, shared-provider opt-in and own OpenID providers, with a fresh step-up and a reason, audited without secrets. Provider secrets live in <code>connector.secret_enc</code> under <code>ENCRYPTION_KEY</code>, so the console gets the main <code>ENCRYPTION_KEY</code> (and <code>_PREVIOUS</code> during rotation) beside its own <code>OPERATOR_ENCRYPTION_KEY</code>. It reads the non-secret <code>OIDC_*</code> values and never <code>OIDC_CLIENT_SECRET</code>. The first operator is inserted in SQL (local development: <code>utilities/seed/console-operator.sql</code>). In production the database administrator creates the first operator once with <code>utilities/access/create-first-operator.sql</code>, using the issuer and subject the console shows when it refuses a sign-in (see <a href="developer.html#first-operator">Developer guide, first console account</a>).</p>
+<p><strong>Email.</strong> There is no <code>SMTP_*</code> setting. Outgoing mail is sent only through each organisation&#39;s email connector. Until that connector is on, the setup checklist stays open, and sign-in codes, password resets and other email are refused.</p>
+<p><strong>Console and sign-in.</strong> The console process also requires <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>, <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code> and <code>CONSOLE_OIDC_AUDIENCE</code>. <code>CONSOLE_OIDC_MFA_ACR</code> is optional. <code>CONSOLE_IAP_AUDIENCE</code> is required outside local mode. Operators with the <code>sign_in</code> grant set each organisation&#39;s sign-in policy, shared-provider opt-in and own OpenID providers, with a fresh step-up and a reason, audited without secrets. Provider secrets live in <code>connector.secret_enc</code> under <code>ENCRYPTION_KEY</code>, so the console gets the main <code>ENCRYPTION_KEY</code> (and <code>_PREVIOUS</code> during rotation) beside its own <code>CONSOLE_ENCRYPTION_KEY</code>. It reads the non-secret <code>OIDC_*</code> values and never <code>OIDC_CLIENT_SECRET</code>. The first operator is inserted in SQL (local development: <code>utilities/seed/console-operator.sql</code>). In production the database administrator creates the first operator once with <code>utilities/access/create-first-operator.sql</code>, using the issuer and subject the console shows when it refuses a sign-in (see <a href="developer.html#first-operator">Developer guide, first console account</a>).</p>
 <p><strong>OAuth connectors.</strong> An organisation&#39;s administrator registers the redirect <code>&lt;PUBLIC_BASE_URL&gt;/api/connectors/oauth/callback</code> with the provider, so <code>PUBLIC_BASE_URL</code> must be exact. Losing the key means reconnecting every oauth connector.</p>
 <p><strong>GitHub environment variables</strong> (in the <strong>deploy repository</strong>, set in each of <code>prod</code> and <code>stage</code> at <strong>environment level</strong>, never at repository level, or stage and production would share one value, including the Google Cloud project). Not secret, but kept per environment, and visible in that public repository&#39;s logs. Each environment also needs <code>SOURCE_REPO</code> (this repository, <code>&lt;owner&gt;/one-ngo</code>) and <code>READER_APP_CLIENT_ID</code> (the <code>onengo-release-reader</code> GitHub App).</p>
 <div class="tw"><table>
@@ -6345,7 +6381,7 @@ interface PeopleMapping {
 <tr>
 <td><code>CONSOLE_IAP_AUDIENCE</code></td>
 <td>all</td>
-<td>The Identity-Aware Proxy audience for the console (<code>OPERATOR_IAP_AUDIENCE</code>)</td>
+<td>The Identity-Aware Proxy audience the console requires outside local mode (<code>/projects/&lt;number&gt;/apps/&lt;project id&gt;</code>)</td>
 </tr>
 </tbody></table></div>
 <p><strong>This repository&#39;s settings</strong> (repository level; private repositories on the free plan have no environments): <code>DEPLOY_REPO</code>, <code>DISPATCH_APP_CLIENT_ID</code> and secret <code>DISPATCH_APP_PRIVATE_KEY</code> (the <code>onengo-release-dispatch</code> GitHub App), optional <code>DEPLOY_DISPATCH=false</code> to publish without deploying. Browser tests (<code>e2e-test.yml</code>): <code>STAGE_APP_URL</code>, <code>STAGE_CONSOLE_URL</code>, <code>PROD_APP_URL</code>, <code>PROD_CONSOLE_URL</code>, optional <code>E2E_ORG</code>, <code>E2E_CONSOLE</code>, <code>CONSOLE_E2E_OPERATOR</code>, and secret <code>E2E_PASSWORD</code>.</p>
@@ -6358,7 +6394,7 @@ interface PeopleMapping {
 </tr>
 </thead>
 <tbody><tr>
-<td><code>DATABASE_OWNER_URL</code></td>
+<td><code>OWNER_DATABASE_URL</code></td>
 <td>Owner login for migrations (<code>npm run deploy:prepare</code>). Not used at runtime</td>
 </tr>
 <tr>
@@ -6366,7 +6402,7 @@ interface PeopleMapping {
 <td>Main server&#39;s logins: system, and non-owner for tenant traffic</td>
 </tr>
 <tr>
-<td><code>CONSOLE_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_URL</code></td>
+<td><code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code></td>
 <td>Console&#39;s control-plane and runtime logins</td>
 </tr>
 <tr>
@@ -6398,14 +6434,14 @@ interface PeopleMapping {
 <td>Key of the <code>onengo-release-reader</code> GitHub App: a read-only token for this repository&#39;s Releases, minted per job</td>
 </tr>
 </tbody></table></div>
-<p>A value required for production must be non-empty: the store step refuses to write an empty one and fails the run. SMTP, gateway and connector credentials are optional; organisations set their own gateway and mail in the app.</p>
+<p>A value required for production must be non-empty: the store step refuses to write an empty one and fails the run. Gateway and connector credentials are not installation secrets; each organisation sets them in the app. There is no <code>SMTP_*</code> setting. Outgoing mail uses that organisation&#39;s email connector.</p>
 <h3 id="deployment--3-releasing">3. Releasing</h3>
 <p>On the build machine or in CI:</p>
 <pre><code class="language-powershell">npm ci
 npm --prefix web ci
 npm run build:server        # dist/server.js and dist/deploy.js
 npm run web:build           # web/dist/web/browser
-$env:DATABASE_URL = &#39;&lt;target database&gt;&#39;
+$env:OWNER_DATABASE_URL = &#39;&lt;owner connection string&gt;&#39;
 npm run deploy:prepare      # migrations, platform package, organisation re-sync, profiles, shipped modules
 gcloud app deploy           # only if deploy:prepare succeeded
 </code></pre>
@@ -6502,7 +6538,7 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <p><strong>Database</strong> (PostgreSQL 15+ with <code>pg_trgm</code>). The serving logins can only be granted group roles that the first <code>deploy:prepare</code> creates, so do this once by hand:</p>
 <pre><code class="language-powershell">npm ci
 npm run build:server
-$env:DATABASE_OWNER_URL = &quot;postgres://owner:...@host/db?sslmode=require&quot;
+$env:OWNER_DATABASE_URL = &quot;postgres://owner:...@host/db?sslmode=require&quot;
 npm run deploy:prepare
 </code></pre>
 <pre><code class="language-sql">create role ngo_main_system_login      login password &#39;&lt;generated&gt;&#39;;  grant ngo_main_system      to ngo_main_system_login;
@@ -6516,8 +6552,8 @@ create role ngo_operator_runtime_login login password &#39;&lt;generated&gt;&#39
 gcloud config set project $PROJECT
 gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com cloudscheduler.googleapis.com iamcredentials.googleapis.com iam.googleapis.com cloudresourcemanager.googleapis.com logging.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com storage.googleapis.com
 gcloud app create --region=asia-south1        # permanent
-gcloud iam service-accounts create ngo-main    --display-name &quot;NGO main runtime&quot;
-gcloud iam service-accounts create ngo-console --display-name &quot;NGO console runtime&quot;
+gcloud iam service-accounts create onengo-main    --display-name &quot;NGO main runtime&quot;
+gcloud iam service-accounts create onengo-console --display-name &quot;NGO console runtime&quot;
 # each runtime account needs only roles/logging.logWriter
 
 $REPO = &quot;OWNER/one-ngo-deploy&quot;                       # the public deploy repository, never this one
@@ -7734,9 +7770,9 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <h4 id="testing--73-mail-and-providers">7.3 Mail and providers</h4>
 <p><strong>Mail:</strong></p>
 <ul>
-<li>Locally the fixture SMTP keeps the last 200 messages.</li>
-<li>On shared test, use a real mailbox.</li>
-<li>Email falls back from the organisation&#39;s own HTTP email sender, to its SMTP connector, to the installation&#39;s mail (OneNGO&#39;s email service). An organisation with no connector still sends, through the installation&#39;s mail; only an installation with no mail either sends nothing. Plan the no-mail cases accordingly.</li>
+<li>Locally the sandbox inbox keeps the last 200 messages.</li>
+<li>On shared test, use a real mailbox through the organisation&#39;s email connector.</li>
+<li>There is no <code>SMTP_*</code> setting and no installation mail fallback. With no email connector, sign-in codes, password resets and other email are refused. Plan those cases as blocked until an administrator turns the connector on.</li>
 <li>If mail is unavailable, every case that reads a message is <strong>Blocked</strong>, not Pass.</li>
 </ul>
 <p><strong>Fixture providers:</strong></p>
@@ -7867,7 +7903,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <td>FT-OPC-007</td>
 <td>P1</td>
 <td>Neg</td>
-<td>With <code>OPERATOR_OIDC_MFA_ACR</code> set, sign in with a token whose <code>acr</code> differs</td>
+<td>With <code>CONSOLE_OIDC_MFA_ACR</code> set, sign in with a token whose <code>acr</code> differs</td>
 <td><code>The required operator assurance level was not met.</code></td>
 </tr>
 <tr>
@@ -15113,9 +15149,9 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <tbody><tr>
 <td>MT-CON-01</td>
 <td>P1</td>
-<td>With no email connector on the organisation, trigger a message the product would send (for example a donation reminder, once Donations is in use). Read the <strong>Outgoing email</strong> row on the setup checklist. Repeat on an installation that has no mail of its own.</td>
-<td>Email falls back from the organisation’s own HTTP email sender, to its SMTP connector, to the installation’s mail. Where the installation has mail configured, the message is sent through OneNGO’s email service and the checklist row reads “Sent through OneNGO’s email service”. Where neither exists, nothing is sent, the notification is skipped with “Email is not configured for this organisation.”, and the checklist row reads “No email is sent until an email connector is set up”.</td>
-<td>Partial: with no connector the reminder went through OneNGO’s email service and the checklist said so. An installation without mail of its own was not checked.</td>
+<td>With no email connector on the organisation, trigger a message the product would send (for example a donation reminder, once Donations is in use). Read the <strong>Outgoing email</strong> row on the setup checklist.</td>
+<td>There is no <code>SMTP_*</code> setting and no installation mail fallback. Nothing is sent. Sign-in codes, password resets and other email are refused with a message that asks the person to contact an administrator, and the setup checklist stays open until the organisation&#39;s email connector is on.</td>
+<td>Re-check against the organisation email connector.</td>
 </tr>
 <tr>
 <td>MT-CON-02</td>

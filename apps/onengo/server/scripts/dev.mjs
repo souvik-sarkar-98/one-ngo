@@ -56,8 +56,8 @@ if (argv.length) fail(`Unknown option ${argv[0]}. Use --port.`);
 
 loadEnv(join(root, '.env'));
 const adminUrl = fillAdministrativeUrls();
-if (!process.env.DATABASE_RUNTIME_URL?.trim()) {
-  process.env.DATABASE_RUNTIME_URL = await runtimeConnectionString(adminUrl, 'ngo_main_runtime_local', 'ngo_main_runtime');
+if (!process.env.RUNTIME_DATABASE_URL?.trim()) {
+  process.env.RUNTIME_DATABASE_URL = await runtimeConnectionString(adminUrl, 'ngo_main_runtime_local', 'ngo_main_runtime');
 }
 process.env.PORT = String(port ?? process.env.PORT ?? 8080);
 if (port || !process.env.PUBLIC_BASE_URL?.trim()) process.env.PUBLIC_BASE_URL = `http://localhost:${process.env.PORT}`;
