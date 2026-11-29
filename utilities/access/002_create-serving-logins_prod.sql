@@ -3,7 +3,7 @@
  *  CREATE THE SERVING LOGINS (production, once per database)
  * =============================================================================
  *
- *  File     : utilities/access/create-serving-logins.sql
+ *  File     : utilities/access/002_create-serving-logins_prod.sql
  *  Follows  : docs/documents.html#deployment, section 6 (One-time setup, Database)
  *             (the statements the bundle test in
  *              tests/integration/onengo-server/artifact.test.ts also uses)
@@ -46,7 +46,7 @@
  *    - A terminal, because \password prompts for input.
  *
  *  How to run (after `npm run deploy:prepare` has run once with the owner URL)
- *    psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f utilities/access/create-serving-logins.sql
+ *    psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f utilities/access/002_create-serving-logins_prod.sql
  *
  *    Use a long random password for each login (32 characters or more), for
  *    example from a password manager. Then put each login's connection string
