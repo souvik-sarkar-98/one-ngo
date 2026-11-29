@@ -36,18 +36,18 @@ function requiredDatabaseUrl(env: Environment, name: string): string {
 }
 
 /** The server's PostgreSQL pool. */
-export async function openServerDatabase(env: Environment): Promise<Database> {
+export function openServerDatabase(env: Environment): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'SYSTEM_DATABASE_URL');
   const runtimeConnectionString = requiredDatabaseUrl(env, 'RUNTIME_DATABASE_URL');
   const ca = getCaFromEnv();
-  const { db } = await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
+  return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
     PgDatabase.connect({
       connectionString: ca ? stripSslMode(url) : url,
       runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
       maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3),
       ...(ca ? { caCertificate: ca } : {})
-    }));
-  return db;
+    })
+  ).then(({ db }) => db);
 }
 
 /** `CONNECTOR_ALLOWED_HOSTS`: the connector transport, refusing non-public addresses except for the listed hosts. */
