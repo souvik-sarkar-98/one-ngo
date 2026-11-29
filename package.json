@@ -1,6 +1,6 @@
 {
   "name": "@onengo/workspace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -39,7 +39,7 @@
     "operator:web:build": "npm run build --workspace @onengo-console/web",
     "sandbox:web:build": "npm run build --workspace @onengo/service-sandbox-web",
     "operator:server:build": "npm run build --workspace @onengo-console/server",
-    "ci": "npm run typecheck && npm run build:server && npm run web:build && npm run operator:web:build && npm run operator:server:build && npm test",
+    "ci": "node utilities/ci.mjs",
     "ci:audit": "npm audit --omit=dev --audit-level=high",
     "demo:integrations": "npm run start --workspace @onengo/service-sandbox"
   },
