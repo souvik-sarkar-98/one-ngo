@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { OPERATOR_ACTIONS, type OperatorAccountContract, type OperatorActionContract } from '@onengo/platform/contracts';
+import { CONSOLE_ACTIONS, type OperatorAccountContract, type OperatorActionContract } from '@onengo/platform/contracts';
 import { Btn, FormProblems, PageHead } from '@onengo/web-kit';
 import { OperatorApi, OperatorRequestError } from '../services/operator-api';
 import { clearPending, readPending, readStored, returnPath, savePending } from '../services/pending-step';
@@ -12,7 +12,7 @@ const LABELS: Record<OperatorActionContract, string> = {
 };
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : 'The request failed.';
 const problemsOf = (error: unknown): string[] => error instanceof OperatorRequestError ? error.problems : [];
-const isAction = (value: string): value is OperatorActionContract => (OPERATOR_ACTIONS as readonly string[]).includes(value);
+const isAction = (value: string): value is OperatorActionContract => (CONSOLE_ACTIONS as readonly string[]).includes(value);
 
 @Component({
   standalone: true, imports: [Btn, PageHead, FormsModule, FormProblems, RouterLink],
@@ -63,7 +63,7 @@ const isAction = (value: string): value is OperatorActionContract => (OPERATOR_A
 })
 export class OperatorsScreen {
   readonly api = inject(OperatorApi);
-  readonly actions = OPERATOR_ACTIONS;
+  readonly actions = CONSOLE_ACTIONS;
   readonly rows = signal<OperatorAccountContract[]>([]);
   readonly error = signal('');
   readonly adding = signal(false);
@@ -172,7 +172,7 @@ export class OperatorsScreen {
 })
 export class OperatorScreen {
   readonly api = inject(OperatorApi);
-  readonly actions = OPERATOR_ACTIONS;
+  readonly actions = CONSOLE_ACTIONS;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly id = signal(this.route.snapshot.paramMap.get('id') ?? '');

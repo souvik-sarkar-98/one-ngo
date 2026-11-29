@@ -172,7 +172,7 @@
         <summary><span class="stitle">Operator sign-in</span><span class="badge area-tag">Sign-in</span><span class="badge env">.env</span></summary>
         <div class="body">
           <h4>Production system</h4>
-          <p>The operator console's identity provider. Production uses an external provider that can prove multi-factor sign-in, and Auth0 is the one named for that role. Google used on its own is not accepted for operators. <code>OPERATOR_OIDC_ISSUER</code> holds the provider's address. Leave it empty until you choose a provider, including this sandbox.</p>
+          <p>The operator console's identity provider. Production uses an external provider that can prove multi-factor sign-in, and Auth0 is the one named for that role. Google used on its own is not accepted for operators. <code>CONSOLE_OIDC_ISSUER</code> holds the provider's address. Leave it empty until you choose a provider, including this sandbox.</p>
           <h4>What it does</h4>
           <p>Uses the same OpenID Connect endpoints as Google sign-in, with a second client: id and audience <code>demo-operator</code>, secret <code>demo-operator-secret</code>. The ID token includes <code>amr</code> values of <code>pwd</code> and <code>mfa</code>, which the operator console requires. The page does not ask for a password or a second factor; it writes those claims itself. The console still decides what the person may do, so a token for an email that was never linked does not create a session.</p>
           <h4>How to integrate it</h4>
@@ -180,14 +180,14 @@
           <div class="panel panel-table"><table>
             <thead><tr><th>Variable</th><th>Value</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>OPERATOR_OIDC_ISSUER</code></td><td><code>https://127.0.0.1:8095</code></td><td>Sandbox issuer</td></tr>
-              <tr><td><code>OPERATOR_OIDC_CLIENT_ID</code></td><td><code>demo-operator</code></td><td></td></tr>
-              <tr><td><code>OPERATOR_OIDC_CLIENT_SECRET</code></td><td><code>demo-operator-secret</code></td><td></td></tr>
-              <tr><td><code>OPERATOR_OIDC_AUDIENCE</code></td><td><code>demo-operator</code></td><td>Same as the client id</td></tr>
+              <tr><td><code>CONSOLE_OIDC_ISSUER</code></td><td><code>https://127.0.0.1:8095</code></td><td>Sandbox issuer</td></tr>
+              <tr><td><code>CONSOLE_OIDC_CLIENT_ID</code></td><td><code>demo-operator</code></td><td></td></tr>
+              <tr><td><code>CONSOLE_OIDC_CLIENT_SECRET</code></td><td><code>demo-operator-secret</code></td><td></td></tr>
+              <tr><td><code>CONSOLE_OIDC_AUDIENCE</code></td><td><code>demo-operator</code></td><td>Same as the client id</td></tr>
               <tr><td><code>NODE_EXTRA_CA_CERTS</code></td><td>Absolute path to <code>.data/service-sandbox/tls/ca.crt</code></td><td>Lets the console trust the sandbox certificate.</td></tr>
             </tbody>
           </table></div>
-          <p><code>npm run dev:setup</code> links one account, display name "Local operator", to <code>operator.full@onengo.local</code> on the sandbox issuer at port <code>8095</code> and grants every console action. To use a real provider, set that provider in <code>.env</code> and link a real subject. The console keeps <code>OPERATOR_OIDC_MFA_ACR</code> and <code>OPERATOR_IAP_AUDIENCE</code> when you set them.</p>
+          <p><code>npm run dev:setup</code> links one account, display name "Local operator", to <code>operator.full@onengo.local</code> on the sandbox issuer at port <code>8095</code> and grants every console action. To use a real provider, set that provider in <code>.env</code> and link a real subject. The console keeps <code>CONSOLE_OIDC_MFA_ACR</code> and <code>CONSOLE_IAP_AUDIENCE</code> when you set them.</p>
           <p>Open <code>http://localhost:9090</code>, then enter <code>operator.full@onengo.local</code> on the sandbox page. A different email produces a different subject, and the console finds no account for it.</p>
         </div>
       </details>
@@ -240,7 +240,7 @@
         <summary><span class="stitle">Email</span><span class="badge area-tag">Messaging</span><span class="badge setup">Save in app</span></summary>
         <div class="body">
           <h4>Production system</h4>
-          <p>Gmail's send method, <code>POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send</code>. The body is <code>{"raw":"&lt;base64url RFC 822&gt;"}</code> and the header is <code>Authorization: Bearer</code> plus an access token. one-ngo sends that through the organisation's <code>email</code> connector chosen in Settings. This stand-in uses a bearer secret in place of a Google account, so you can save it without leaving the machine. There is no SMTP listener. Leave <code>SMTP_*</code> unset.</p>
+          <p>Gmail's send method, <code>POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send</code>. The body is <code>{"raw":"&lt;base64url RFC 822&gt;"}</code> and the header is <code>Authorization: Bearer</code> plus an access token. one-ngo sends that through the organisation's <code>email</code> connector chosen in Settings. This stand-in uses a bearer secret in place of a Google account, so you can save it without leaving the machine. There is no SMTP setting and no SMTP listener.</p>
           <h4>What it does</h4>
           <p><code>POST /gmail/v1/users/me/messages/send</code> accepts that Gmail body. The request must send <code>Authorization: Bearer demo-mail-token</code>, and a wrong token or a <code>raw</code> value that is not a message is refused. The answer is <code>{"id","threadId","labelIds":["SENT"]}</code>. Each message is kept in memory, up to 200. <code>GET /inbox</code> lists them as JSON and <code>GET /inbox/&lt;id&gt;</code> returns one message, including its HTML. <code>GET /mail/&lt;id&gt;</code> returns the raw source. Restarting the sandbox clears the mailbox.</p>
           <h4>How to integrate it</h4>
@@ -250,7 +250,6 @@
             <tbody>
               <tr><td><code>CONNECTOR_ALLOWED_HOSTS</code></td><td><code>127.0.0.1</code></td><td>Add to any existing hosts, comma separated. The API refuses this address without it.</td></tr>
               <tr><td><code>NODE_EXTRA_CA_CERTS</code></td><td>Absolute path to <code>.data/service-sandbox/tls/ca.crt</code></td><td>Lets the API trust the sandbox certificate.</td></tr>
-              <tr><td><code>SMTP_HOST</code></td><td>Leave unset</td><td>Mail goes only through the gmail connector.</td></tr>
             </tbody>
           </table></div>
           <p>In <strong>Administration → Connectors</strong>, create key <code>gmail</code> and save this definition. Then in <strong>Administration → Organisation → Settings</strong>, choose <code>gmail</code> as the mail connector and set the From address to <code>demo@localhost</code>. That writes the organisation settings <code>mail.connector</code> and <code>mail.from</code>.</p>
@@ -489,14 +488,14 @@
           <tr><td><code>OIDC_ISSUER</code></td><td><code>https://127.0.0.1:8095</code></td><td>Member sign-in provider. Empty means Google.</td></tr>
           <tr><td><code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code></td><td><code>demo-google</code>, <code>demo-google-secret</code></td><td>Member sign-in client</td></tr>
           <tr><td><code>OIDC_PROVIDER_ID</code>, <code>OIDC_PROVIDER_LABEL</code></td><td><code>google</code>, <code>Google</code></td><td>Shared provider shown in the app</td></tr>
-          <tr><td><code>OPERATOR_OIDC_ISSUER</code></td><td><code>https://127.0.0.1:8095</code></td><td>Operator sign-in. <code>npm run dev:setup</code> links the seeded operator to this issuer on port 8095.</td></tr>
-          <tr><td><code>OPERATOR_OIDC_CLIENT_ID</code>, <code>OPERATOR_OIDC_CLIENT_SECRET</code>, <code>OPERATOR_OIDC_AUDIENCE</code></td><td><code>demo-operator</code>, <code>demo-operator-secret</code>, <code>demo-operator</code></td><td>Operator sign-in client</td></tr>
+          <tr><td><code>CONSOLE_OIDC_ISSUER</code></td><td><code>https://127.0.0.1:8095</code></td><td>Operator sign-in. <code>npm run dev:setup</code> links the seeded operator to this issuer on port 8095.</td></tr>
+          <tr><td><code>CONSOLE_OIDC_CLIENT_ID</code>, <code>CONSOLE_OIDC_CLIENT_SECRET</code>, <code>CONSOLE_OIDC_AUDIENCE</code></td><td><code>demo-operator</code>, <code>demo-operator-secret</code>, <code>demo-operator</code></td><td>Operator sign-in client</td></tr>
           <tr><td><code>RAZORPAY_API_BASE</code>, <code>CASHFREE_API_BASE</code></td><td><code>https://127.0.0.1:8095</code></td><td>Payment APIs. Empty uses the real gateways.</td></tr>
           <tr><td><code>PWNED_PASSWORDS_API_BASE</code></td><td><code>https://127.0.0.1:8095</code></td><td>Breached-password check. Empty uses Have I Been Pwned.</td></tr>
           <tr><td><code>CONNECTOR_ALLOWED_HOSTS</code></td><td><code>127.0.0.1</code></td><td>Lets connectors call this machine</td></tr>
         </tbody>
       </table></div>
-      <p>Email is not in this table. Save the <code>gmail</code> connector described above, and leave <code>SMTP_*</code> unset.</p>
+      <p>Email is not in this table. Save the <code>gmail</code> connector described above. There is no <code>SMTP_*</code> setting.</p>
     </section>
 
     <section class="card" id="troubleshooting">
@@ -506,7 +505,7 @@
         <tbody>
           <tr><td>Certificate warning in the browser</td><td>Accept it once on the sign-in page. Set <code>NODE_EXTRA_CA_CERTS</code> to the absolute path of <code>.data/service-sandbox/tls/ca.crt</code> so the API trusts the same certificate.</td></tr>
           <tr><td>Port already in use</td><td>Stop the process using that port, or pass another one. The sandbox takes <code>--https-port</code>. The API, web app, and console take <code>--port</code>.</td></tr>
-          <tr><td>Mail never appears in the inbox</td><td>Save the <code>gmail</code> connector, switch it on, and choose it under Settings with From <code>demo@localhost</code> (<code>mail.connector</code> and <code>mail.from</code>). Leave <code>SMTP_*</code> unset.</td></tr>
+          <tr><td>Mail never appears in the inbox</td><td>Save the <code>gmail</code> connector, switch it on, and choose it under Settings with From <code>demo@localhost</code> (<code>mail.connector</code> and <code>mail.from</code>). There is no <code>SMTP_*</code> setting.</td></tr>
           <tr><td>Operator sign-in creates no session</td><td>Enter <code>operator.full@onengo.local</code>. A different email does not match the one account <code>npm run dev:setup</code> linked.</td></tr>
           <tr><td>Sign-in, payments, or the password check still call the real service</td><td>Set that service's URL in <code>.env</code> and restart. Empty <code>OIDC_ISSUER</code> means Google. Empty payment bases mean Razorpay and Cashfree. Empty <code>PWNED_PASSWORDS_API_BASE</code> means Have I Been Pwned. Organisation files wait until Settings names a storage connector.</td></tr>
           <tr><td>Start from clean data</td><td>Stop the sandbox and delete <code>.data/service-sandbox</code>. The next start creates new certificates and files. Mail and orders were only in memory.</td></tr>

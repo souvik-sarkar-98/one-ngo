@@ -173,8 +173,8 @@ async function main() {
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
-  if (!process.env.DATABASE_OWNER_URL) process.env.DATABASE_OWNER_URL = process.env.DATABASE_URL;
-  if (!process.env.DATABASE_SYSTEM_URL) process.env.DATABASE_SYSTEM_URL = process.env.DATABASE_URL;
+  if (!process.env.OWNER_DATABASE_URL) process.env.OWNER_DATABASE_URL = process.env.DATABASE_URL;
+  if (!process.env.SYSTEM_DATABASE_URL) process.env.SYSTEM_DATABASE_URL = process.env.DATABASE_URL;
   const target = databaseTarget(process.env.DATABASE_URL);
   console.log(`==> Checking PostgreSQL at ${target.host}:${target.port}, database ${target.name}`);
   await ensureDatabase(process.env.DATABASE_URL, target.name);

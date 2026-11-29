@@ -37,8 +37,8 @@ function requiredDatabaseUrl(env: Environment, name: string): string {
 
 /** The server's PostgreSQL pool. */
 export function openServerDatabase(env: Environment): Promise<Database> {
-  const connectionString = requiredDatabaseUrl(env, 'DATABASE_SYSTEM_URL');
-  const runtimeConnectionString = requiredDatabaseUrl(env, 'DATABASE_RUNTIME_URL');
+  const connectionString = requiredDatabaseUrl(env, 'SYSTEM_DATABASE_URL');
+  const runtimeConnectionString = requiredDatabaseUrl(env, 'RUNTIME_DATABASE_URL');
   return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
     PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3) }),
   ).then(({ db }) => db);
@@ -122,7 +122,7 @@ export function stripSslMode(connectionString: string): string {
 
 /** The deploy step's database, after the supported-version check. */
 export async function openDeployDatabase(env: Environment): Promise<Database> {
-  const connectionString = requiredDatabaseUrl(env, 'DATABASE_OWNER_URL');
+  const connectionString = requiredDatabaseUrl(env, 'OWNER_DATABASE_URL');
   const ca = getCaFromEnv();
   return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) => PgDatabase.connect({
     connectionString: ca ? stripSslMode(url) : url,
@@ -133,8 +133,8 @@ export async function openDeployDatabase(env: Environment): Promise<Database> {
 
 /** The operator control-plane database. */
 export function openOperatorDatabase(env: Environment = process.env): Promise<Database> {
-  const connectionString = requiredDatabaseUrl(env, 'OPERATOR_DATABASE_URL');
-  const runtimeConnectionString = requiredDatabaseUrl(env, 'OPERATOR_RUNTIME_URL');
+  const connectionString = requiredDatabaseUrl(env, 'CONSOLE_SYSTEM_DATABASE_URL');
+  const runtimeConnectionString = requiredDatabaseUrl(env, 'CONSOLE_RUNTIME_DATABASE_URL');
   return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
     PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: 2 }),
   ).then(({ db }) => db);

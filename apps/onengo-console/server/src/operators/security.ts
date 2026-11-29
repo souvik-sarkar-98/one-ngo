@@ -1,18 +1,18 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Database } from '@onengo/platform/operator';
-import { OPERATOR_ACTIONS, OPERATOR_STEP_UP_ACTIONS, type OperatorActionContract, type OperatorStepUpActionContract } from '@onengo/platform/contracts';
+import { CONSOLE_ACTIONS, CONSOLE_STEP_UP_ACTIONS, type OperatorActionContract, type OperatorStepUpActionContract } from '@onengo/platform/contracts';
 import type { SqlExecutor } from '@onengo/kernel/db';
 
 export const SESSION_COOKIE = '__Host-ngo_operator';
-export const ACTIONS: readonly OperatorActionContract[] = OPERATOR_ACTIONS;
-export const STEP_UP_ACTIONS: readonly OperatorStepUpActionContract[] = OPERATOR_STEP_UP_ACTIONS;
+export const ACTIONS: readonly OperatorActionContract[] = CONSOLE_ACTIONS;
+export const STEP_UP_ACTIONS: readonly OperatorStepUpActionContract[] = CONSOLE_STEP_UP_ACTIONS;
 export const digest = (value: string): string => createHash('sha256').update(value).digest('hex');
 export const opaque = (bytes = 32): string => randomBytes(bytes).toString('base64url');
 export const canonicalTarget = (value: string): string => value.trim().toLowerCase();
 
 export class SecretBox {
   constructor(private readonly key: Buffer) {
-    if (key.length !== 32) throw new Error('OPERATOR_ENCRYPTION_KEY must decode to 32 bytes.');
+    if (key.length !== 32) throw new Error('CONSOLE_ENCRYPTION_KEY must decode to 32 bytes.');
   }
   seal(value: unknown): string {
     const iv = randomBytes(12);

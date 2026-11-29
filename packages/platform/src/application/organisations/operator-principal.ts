@@ -5,8 +5,8 @@ const VERIFIED_OPERATOR = Symbol('verified-operator-principal');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TEXT_LIMIT = 500;
 
-const OPERATOR_ACTIONS = ['onboard', 'status', 'retry', 'suspend', 'reactivate', 'close', 'sign_in', 'operators', 'audit'] as const;
-export type OperatorAction = (typeof OPERATOR_ACTIONS)[number];
+const CONSOLE_ACTIONS = ['onboard', 'status', 'retry', 'suspend', 'reactivate', 'close', 'sign_in', 'operators', 'audit'] as const;
+export type OperatorAction = (typeof CONSOLE_ACTIONS)[number];
 
 /** Identity evidence produced only after the operator provider and local account have been verified. */
 export interface OperatorPrincipal {
@@ -60,7 +60,7 @@ export function verifiedOperatorPrincipal(input: OperatorPrincipalInput): Operat
   if (!Array.isArray(input.amr) || input.amr.some((method) => typeof method !== 'string' || !method.trim() || method.length > 100)) {
     throw validationFailed('The verified operator authentication methods are invalid.');
   }
-  if (!Array.isArray(input.actions) || input.actions.some((action) => !(OPERATOR_ACTIONS as readonly string[]).includes(action))) {
+  if (!Array.isArray(input.actions) || input.actions.some((action) => !(CONSOLE_ACTIONS as readonly string[]).includes(action))) {
     throw validationFailed('The verified operator actions are invalid.');
   }
   return Object.freeze({

@@ -24,9 +24,9 @@ export function databaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return url;
 }
 
-/** `DATABASE_RUNTIME_URL`, the optional non-owner login for tenant traffic; undefined when unset. */
+/** `RUNTIME_DATABASE_URL`, the optional non-owner login for tenant traffic; undefined when unset. */
 export function runtimeDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return env.DATABASE_RUNTIME_URL?.trim() || undefined;
+  return env.RUNTIME_DATABASE_URL?.trim() || undefined;
 }
 
 /** Host, port and database of a connection string, without credentials. */
@@ -147,7 +147,7 @@ export class PgDatabase implements Database {
       )
     ).rows;
     const problem = runtimeRoleProblem(role!, owner!.owner, owner!.acts);
-    if (problem) throw new Error(`Refusing DATABASE_RUNTIME_URL: ${problem}.`);
+    if (problem) throw new Error(`Refusing RUNTIME_DATABASE_URL: ${problem}.`);
   }
 
   migratorTarget() {

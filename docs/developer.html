@@ -377,8 +377,8 @@ openssl rand -base64 32     <span class="c"># paste as ENCRYPTION_KEY (32 random
             </table>
           </div>
           <div class="notice warn"><strong>Using the operator console too?</strong>
-            <p>Also set <code>OPERATOR_ENCRYPTION_KEY</code> and <code>OPERATOR_INTERNAL_TOKEN_SECRET</code> to values
-              that differ from the main ones, and point <code>OPERATOR_OIDC_*</code> at the sandbox. The values are in
+            <p>Also set <code>CONSOLE_ENCRYPTION_KEY</code> and <code>CONSOLE_INTERNAL_TOKEN_SECRET</code> to values
+              that differ from the main ones, and point <code>CONSOLE_OIDC_*</code> at the sandbox. The values are in
               the <a href="service-sandbox.html#connected">sandbox page</a>.</p>
           </div>
 
@@ -524,7 +524,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 </tr>
                 <tr>
                   <td>A runtime login is refused</td>
-                  <td>Leave <code>DATABASE_RUNTIME_URL</code> empty locally. Do not point it at <code>postgres</code>.
+                  <td>Leave <code>RUNTIME_DATABASE_URL</code> empty locally. Do not point it at <code>postgres</code>.
                   </td>
                 </tr>
                 <tr>
@@ -608,7 +608,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 <tr>
                   <td><code>npm run deploy:prepare</code></td>
                   <td>The deploy step: migrate, publish the platform package, publish shipped modules. Uses
-                    <code>DATABASE_URL</code> (owner login).</td>
+                    <code>OWNER_DATABASE_URL</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA.</td>
                 </tr>
                 <tr>
                   <td><code>npm run fields:reencrypt</code></td>
@@ -903,7 +903,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
               </desc>
               <rect class="n-warn" x="20" y="20" width="200" height="56" rx="10" /><text class="t t-b" x="120" y="44"
                 text-anchor="middle">Deploy job</text><text class="t-s" x="120" y="62"
-                text-anchor="middle">DATABASE_OWNER_URL</text>
+                text-anchor="middle">OWNER_DATABASE_URL</text>
               <rect class="n" x="250" y="20" width="200" height="56" rx="10" /><text class="t t-b" x="350" y="44"
                 text-anchor="middle">Main server</text><text class="t-s" x="350" y="62" text-anchor="middle">SYSTEM +
                 RUNTIME URLs</text>
@@ -1027,9 +1027,31 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
               <tbody>
                 <tr>
                   <td><code>DATABASE_URL</code></td>
+                  <td>local</td>
+                  <td>PostgreSQL 15+ connection string for setup, seeds and tests. Serving processes do not read it.
+                    <code>npm run dev</code> copies it into the owner and system URLs.</td>
+                </tr>
+                <tr>
+                  <td><code>OWNER_DATABASE_URL</code></td>
+                  <td>deploy</td>
+                  <td>Owner login for <code>npm run deploy:prepare</code> and <code>npm run fields:reencrypt</code>.
+                    Leave empty locally.</td>
+                </tr>
+                <tr>
+                  <td><code>SYSTEM_DATABASE_URL</code></td>
                   <td>yes</td>
-                  <td>PostgreSQL 15+ connection string. Another scheme or an older server stops start-up with exit 1.
-                  </td>
+                  <td>Main API work outside one organisation. Production login is a member of
+                    <code>ngo_main_system</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>RUNTIME_DATABASE_URL</code></td>
+                  <td>yes</td>
+                  <td>Main API tenant requests. A superuser URL is refused. Leave empty locally.</td>
+                </tr>
+                <tr>
+                  <td><code>DB_CA_CERT</code></td>
+                  <td>no</td>
+                  <td>Private CA for the deploy connection, as a PEM or base64 PEM.</td>
                 </tr>
                 <tr>
                   <td><code>TOKEN_SECRET</code></td>
@@ -1077,10 +1099,21 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                   <td>Default 300. Threshold for the <code>memory.high</code> alert.</td>
                 </tr>
                 <tr>
-                  <td><code>SMTP_*</code></td>
+                  <td><code>PASSKEY_ORIGINS</code></td>
                   <td>no</td>
-                  <td>Without them, sign-in codes and invitations are not emailed. Each organisation can also set its
-                    own mail connector.</td>
+                  <td>Extra web origins for passkey ceremonies, comma separated. <code>PUBLIC_BASE_URL</code> is always
+                    allowed.</td>
+                </tr>
+                <tr>
+                  <td><code>CORS_ORIGINS</code></td>
+                  <td>no</td>
+                  <td>Browser origins allowed to call this API directly, comma separated. Empty keeps the app
+                    same-origin only.</td>
+                </tr>
+                <tr>
+                  <td><code>FINANCIAL_RETENTION_YEARS</code></td>
+                  <td>no</td>
+                  <td>Years journals, receipts and payments are kept after their date. Unset is 8.</td>
                 </tr>
                 <tr>
                   <td><code>OIDC_*</code></td>
@@ -1113,11 +1146,14 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
             </table>
           </div>
           <div class="notice info"><strong>Console settings</strong>
-            <p>The console has its own: <code>OPERATOR_DATABASE_URL</code>, <code>OPERATOR_RUNTIME_URL</code>,
-              <code>OPERATOR_ENCRYPTION_KEY</code>, <code>OPERATOR_INTERNAL_TOKEN_SECRET</code>,
-              <code>OPERATOR_OIDC_*</code>, and <code>OPERATOR_IAP_AUDIENCE</code> (required outside local mode; a cloud
-              process refuses to start without it). It also reads the main <code>ENCRYPTION_KEY</code> because it stores
-              organisation sign-in secrets the main server reads. Keep every operator value different from the main one.
+            <p>The console has its own: <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>,
+              <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>,
+              <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_*</code> (including optional
+              <code>CONSOLE_OIDC_MFA_ACR</code>), and <code>CONSOLE_IAP_AUDIENCE</code> (required outside local mode;
+              leave it empty only with <code>CONSOLE_LOCAL_WITHOUT_IAP=1</code>). It also reads the main
+              <code>ENCRYPTION_KEY</code> because it stores organisation sign-in secrets the main server reads. There is
+              no <code>SMTP_*</code> setting: outgoing mail uses the organisation&#39;s email connector. Keep every
+              console secret different from the main one.
             </p>
           </div>
         </section>
@@ -1853,8 +1889,8 @@ ls ~/one-ngo/package.json</pre>
                     <pre class="cmd">cd ~/one-ngo
 npm ci
 npm run build:server
-read -rsp "Stage owner URL (hidden): " DATABASE_OWNER_URL; echo
-export DATABASE_OWNER_URL
+read -rsp "Stage owner URL (hidden): " OWNER_DATABASE_URL; echo
+export OWNER_DATABASE_URL
 npm run deploy:prepare
 cd ~</pre>
                     <p class="why">This creates the schema and the group roles that the serving logins need. It also proves the
@@ -1879,11 +1915,11 @@ psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f utilities/access/create-serving-logins.s
                           </tr>
                         </thead>
                         <tbody>
-                          <tr><td><code>DATABASE_OWNER_URL</code></td><td>the owner login</td></tr>
+                          <tr><td><code>OWNER_DATABASE_URL</code></td><td>the owner login</td></tr>
                           <tr><td><code>SYSTEM_DATABASE_URL</code></td><td><code>ngo_main_system_login</code></td></tr>
                           <tr><td><code>RUNTIME_DATABASE_URL</code></td><td><code>ngo_main_runtime_login</code></td></tr>
-                          <tr><td><code>CONSOLE_DATABASE_URL</code></td><td><code>ngo_operator_login</code></td></tr>
-                          <tr><td><code>CONSOLE_RUNTIME_URL</code></td><td><code>ngo_operator_runtime_login</code></td></tr>
+                          <tr><td><code>CONSOLE_SYSTEM_DATABASE_URL</code></td><td><code>ngo_operator_login</code></td></tr>
+                          <tr><td><code>CONSOLE_RUNTIME_DATABASE_URL</code></td><td><code>ngo_operator_runtime_login</code></td></tr>
                         </tbody>
                       </table>
                     </div>
@@ -2115,8 +2151,8 @@ echo "CONSOLE_INTERNAL_TOKEN_SECRET = $(openssl rand -hex 32)"
 echo "TICK_SECRET                   = $(openssl rand -hex 32)"</pre>
                   </li>
                   <li><b>Add the secrets you already hold:</b> the five connection strings from the database item
-                    (<code>DATABASE_OWNER_URL</code>, <code>SYSTEM_DATABASE_URL</code>, <code>RUNTIME_DATABASE_URL</code>,
-                    <code>CONSOLE_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_URL</code>) and
+                    (<code>OWNER_DATABASE_URL</code>, <code>SYSTEM_DATABASE_URL</code>, <code>RUNTIME_DATABASE_URL</code>,
+                    <code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code>) and
                     <code>CONSOLE_OIDC_CLIENT_SECRET</code> (the client secret from the console's sign-in provider;
                     required on stage).</li>
                 </ol>
@@ -2242,8 +2278,8 @@ echo "TICK_SECRET                   = $(openssl rand -hex 32)"</pre>
                     <pre class="cmd">cd ~/one-ngo
 npm ci
 npm run build:server
-read -rsp "Production owner URL (hidden): " DATABASE_OWNER_URL; echo
-export DATABASE_OWNER_URL
+read -rsp "Production owner URL (hidden): " OWNER_DATABASE_URL; echo
+export OWNER_DATABASE_URL
 npm run deploy:prepare
 cd ~</pre>
                   </li>
@@ -2256,10 +2292,10 @@ psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f utilities/access/create-serving-logins.s
                       <code>ngo_prod</code>, and follow the DBA notes in the stage instructions.</p>
                   </li>
                   <li><b>Save five connection strings in your password manager,</b> using the same secret names as stage:
-                    <code>DATABASE_OWNER_URL</code>, <code>SYSTEM_DATABASE_URL</code> (<code>ngo_main_system_login</code>),
+                    <code>OWNER_DATABASE_URL</code>, <code>SYSTEM_DATABASE_URL</code> (<code>ngo_main_system_login</code>),
                     <code>RUNTIME_DATABASE_URL</code> (<code>ngo_main_runtime_login</code>),
-                    <code>CONSOLE_DATABASE_URL</code> (<code>ngo_operator_login</code>) and
-                    <code>CONSOLE_RUNTIME_URL</code> (<code>ngo_operator_runtime_login</code>). Each is
+                    <code>CONSOLE_SYSTEM_DATABASE_URL</code> (<code>ngo_operator_login</code>) and
+                    <code>CONSOLE_RUNTIME_DATABASE_URL</code> (<code>ngo_operator_runtime_login</code>). Each is
                     <code>postgres://user:password@host:5432/ngo_prod?sslmode=require</code>.</li>
                 </ol>
                 <h5>Check it worked</h5>
@@ -2451,8 +2487,8 @@ echo "CONSOLE_INTERNAL_TOKEN_SECRET = $(openssl rand -hex 32)"</pre>
                       data cannot be decrypted. There is no <code>TICK_SECRET</code> on <code>prod</code>.</p>
                   </li>
                   <li><b>Add the production connection strings</b> from the database item:
-                    <code>DATABASE_OWNER_URL</code>, <code>SYSTEM_DATABASE_URL</code>, <code>RUNTIME_DATABASE_URL</code>,
-                    <code>CONSOLE_DATABASE_URL</code> and <code>CONSOLE_RUNTIME_URL</code>. Add
+                    <code>OWNER_DATABASE_URL</code>, <code>SYSTEM_DATABASE_URL</code>, <code>RUNTIME_DATABASE_URL</code>,
+                    <code>CONSOLE_SYSTEM_DATABASE_URL</code> and <code>CONSOLE_RUNTIME_DATABASE_URL</code>. Add
                     <code>CONSOLE_OIDC_CLIENT_SECRET</code> only if you use one (optional on production).</li>
                 </ol>
                 <h5>Check it worked</h5>
@@ -2757,8 +2793,9 @@ source ~/onengo.env</pre>
           <h2>Variables and secrets</h2>
           <p>Variables are not secret; in the public deploy repository anyone can read them, so never put a credential
             in one. Secrets are write-only after you set them. A value required for a deploy must be non-empty: the
-            store steps refuse to write an empty one and fail the run. SMTP, gateway, and connector credentials are not
-            here, because each organisation sets its own gateway and mail in the app.</p>
+            store steps refuse to write an empty one and fail the run. Gateway and connector credentials are not
+            here, because each organisation sets its own gateway and mail in the app. There is no <code>SMTP_*</code>
+            setting.</p>
           <h3>Deploy repository: variables (environment level)</h3>
           <div class="panel panel-table">
             <table>
@@ -2828,8 +2865,8 @@ source ~/onengo.env</pre>
                 <tr>
                   <td><code>CONSOLE_IAP_AUDIENCE</code></td>
                   <td>Stage, prod</td>
-                  <td>The Identity-Aware Proxy audience for the console (becomes <code>OPERATOR_IAP_AUDIENCE</code>).
-                    Required on prod.</td>
+                  <td>The Identity-Aware Proxy audience the console requires outside local mode
+                    (<code>/projects/&lt;number&gt;/apps/&lt;project id&gt;</code>). Required on prod.</td>
                 </tr>
               </tbody>
             </table>
@@ -2849,7 +2886,7 @@ source ~/onengo.env</pre>
                   <td>Fine-grained token (<code>onengo-release-read</code>: Contents read-only, <code>one-ngo</code> only), to download the Release. Expires; renew it.</td>
                 </tr>
                 <tr>
-                  <td><code>DATABASE_OWNER_URL</code></td>
+                  <td><code>OWNER_DATABASE_URL</code></td>
                   <td>Owner login for migrations (the release's <code>dist/deploy.js</code>). Not used at runtime.</td>
                 </tr>
                 <tr>
@@ -2857,7 +2894,7 @@ source ~/onengo.env</pre>
                   <td>The main server's two logins: system, and non-owner for tenant traffic.</td>
                 </tr>
                 <tr>
-                  <td><code>CONSOLE_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_URL</code></td>
+                  <td><code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code></td>
                   <td>The console's control-plane and runtime logins.</td>
                 </tr>
                 <tr>
@@ -3039,7 +3076,7 @@ source ~/onengo.env</pre>
             <pre class="cmd">npm ci
 npm run build:server        <span class="c"># dist/server.js and dist/deploy.js</span>
 npm run web:build           <span class="c"># apps/onengo/web/dist/web/browser</span>
-export DATABASE_URL='&lt;target database&gt;'
+export OWNER_DATABASE_URL='&lt;owner connection string&gt;'
 npm run deploy:prepare      <span class="c"># migrations, platform package, re-sync, profiles, shipped modules</span>
 gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</span></pre>
             <p>The deploy step runs once per release from one place. Running it again is harmless. If it fails, do not
@@ -3141,7 +3178,7 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
               normal private channel.</li>
             <li><b>Run the script</b> as the owner login. The owner URL is a secret: take it from where you keep it, and
               never paste it into a ticket, a chat, or a file.
-              <pre class="cmd">psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 \
+              <pre class="cmd">psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 \
   -v issuer='&lt;Provider shown on the sign-in page&gt;' \
   -v subject='&lt;Subject shown on the sign-in page&gt;' \
   -v name='&lt;Full name of the operator&gt;' \
@@ -3173,7 +3210,7 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
                   <td>The refusal only appears after the identity provider completes sign-in. A provider error shows a
                     different message.</td>
                   <td>Check the redirect address <code>/op/auth/callback</code> is registered with the provider and that
-                    the console's <code>OPERATOR_OIDC_*</code> settings are right.</td>
+                    the console's <code>CONSOLE_OIDC_*</code> settings are right.</td>
                 </tr>
                 <tr>
                   <td>Still refused after the script</td>

@@ -1,6 +1,6 @@
 import { notFound } from '@onengo/kernel/errors';
 import type { Database } from '@onengo/platform/operator';
-import { OPERATOR_ACTIONS, type OperatorAccountContract, type OperatorActionContract, type OperatorActivityContract, type OperatorActivityEntryContract, type OperatorListContract, type OperatorOrganisationListContract, type OperatorOrganisationSummary } from '@onengo/platform/contracts';
+import { CONSOLE_ACTIONS, type OperatorAccountContract, type OperatorActionContract, type OperatorActivityContract, type OperatorActivityEntryContract, type OperatorListContract, type OperatorOrganisationListContract, type OperatorOrganisationSummary } from '@onengo/platform/contracts';
 import type { SqlExecutor } from '@onengo/kernel/db';
 
 export interface OperatorActor {
@@ -43,7 +43,7 @@ export function operatorActions(value: unknown): OperatorActionContract[] {
   if (!Array.isArray(value)) throw new Error('The actions are required.');
   const seen = new Set<string>();
   for (const action of value) {
-    if (typeof action !== 'string' || !(OPERATOR_ACTIONS as readonly string[]).includes(action)) throw new Error('An operator action is not recognised.');
+    if (typeof action !== 'string' || !(CONSOLE_ACTIONS as readonly string[]).includes(action)) throw new Error('An operator action is not recognised.');
     seen.add(action);
   }
   return [...seen] as OperatorActionContract[];
@@ -309,7 +309,7 @@ export class OperatorDirectory {
     id: string; display_name: string; status: 'active' | 'disabled'; created_at: Date; disabled_at: Date | null;
     disabled_reason: string | null; temporary: boolean; first_signed_in_at: Date | null; identities: unknown; actions: string[] | null;
   }): OperatorAccountContract {
-    const actions = (row.actions ?? []).filter((action): action is OperatorActionContract => (OPERATOR_ACTIONS as readonly string[]).includes(action));
+    const actions = (row.actions ?? []).filter((action): action is OperatorActionContract => (CONSOLE_ACTIONS as readonly string[]).includes(action));
     return {
       id: row.id, displayName: row.display_name, status: row.status, createdAt: iso(row.created_at)!,
       disabledAt: iso(row.disabled_at), disabledReason: row.disabled_reason, temporary: row.temporary,

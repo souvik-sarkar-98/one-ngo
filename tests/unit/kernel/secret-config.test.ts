@@ -26,7 +26,7 @@ describe('parseSecretConfig', () => {
   });
 
   it('never repeats the content of invalid JSON, because the parser can quote part of it', () => {
-    const broken = `{"DATABASE_SYSTEM_URL": "${SECRET_VALUE}" `;
+    const broken = `{"SYSTEM_DATABASE_URL": "${SECRET_VALUE}" `;
     try {
       parseSecretConfig(broken, 'ngo-prod-config');
       throw new Error('expected a failure');
@@ -88,9 +88,9 @@ describe('bootstrapSecrets', () => {
 
   it('loads the settings named by the environment', async () => {
     const env: NodeJS.ProcessEnv = { GOOGLE_CLOUD_PROJECT: 'ngo-prod', SECRET_CONFIG_ID: 'ngo-prod-config', NODE_ENV: 'production' };
-    const fetchFn = (async () => accessResponse(`{"DATABASE_SYSTEM_URL":"${SECRET_VALUE}"}`)) as typeof fetch;
+    const fetchFn = (async () => accessResponse(`{"SYSTEM_DATABASE_URL":"${SECRET_VALUE}"}`)) as typeof fetch;
 
     await expect(bootstrapSecrets(env, { fetch: fetchFn, accessToken: token })).resolves.toBe(1);
-    expect(env.DATABASE_SYSTEM_URL).toBe(SECRET_VALUE);
+    expect(env.SYSTEM_DATABASE_URL).toBe(SECRET_VALUE);
   });
 });

@@ -556,7 +556,7 @@ async function measureOnce(run) {
   const inherited = Object.fromEntries(['PATH', 'SystemRoot', 'TEMP', 'TMP'].filter((key) => process.env[key]).map((key) => [key, process.env[key]]));
   const env = {
     ...inherited,
-    DATABASE_OWNER_URL: url,
+    OWNER_DATABASE_URL: url,
     SHIPPED_MODULES: 'donations',
     TOKEN_SECRET: keys.tokenSecret,
     ENCRYPTION_KEY: keys.encryptionKey.toString('base64'),
@@ -587,8 +587,8 @@ async function measureOnce(run) {
     value.password = rolePassword;
     return value.toString();
   };
-  env.DATABASE_SYSTEM_URL = roleUrl(systemRole);
-  env.DATABASE_RUNTIME_URL = roleUrl(runtimeRole);
+  env.SYSTEM_DATABASE_URL = roleUrl(systemRole);
+  env.RUNTIME_DATABASE_URL = roleUrl(runtimeRole);
   const password = randomBytes(18).toString('base64url');
   await seed(url, keys, password);
 

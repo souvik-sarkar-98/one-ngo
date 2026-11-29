@@ -33,13 +33,13 @@
  *       values the console will look for. Copy them. Do not type them.
  *
  *  How to run (a terminal on a machine that may reach the database)
- *    psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 \
+ *    psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 \
  *      -v issuer='<Provider shown on the sign-in page>' \
  *      -v subject='<Subject shown on the sign-in page>' \
  *      -v name='<Full name of the operator>' \
  *      -f utilities/access/create-first-operator.sql
  *
- *    Connect as the OWNER login (DATABASE_OWNER_URL), the one that ran the
+ *    Connect as the OWNER login (OWNER_DATABASE_URL), the one that ran the
  *    migrations. Never use a serving login. The owner URL is a secret: read it
  *    from where you keep it. Do not paste it into a ticket, a chat or a file.
  *    Requires psql 10 or newer (for \if and :{?variable}).
