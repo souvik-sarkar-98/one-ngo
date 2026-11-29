@@ -36,12 +36,18 @@ function requiredDatabaseUrl(env: Environment, name: string): string {
 }
 
 /** The server's PostgreSQL pool. */
-export function openServerDatabase(env: Environment): Promise<Database> {
+export async function openServerDatabase(env: Environment): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'SYSTEM_DATABASE_URL');
   const runtimeConnectionString = requiredDatabaseUrl(env, 'RUNTIME_DATABASE_URL');
-  return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
-    PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3) }),
-  ).then(({ db }) => db);
+  const ca = getCaFromEnv();
+  const { db } = await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
+      maxConnections: Number(env.DATABASE_POOL_SIZE ?? 3),
+      ...(ca ? { caCertificate: ca } : {})
+    }));
+  return db;
 }
 
 /** `CONNECTOR_ALLOWED_HOSTS`: the connector transport, refusing non-public addresses except for the listed hosts. */
@@ -124,19 +130,27 @@ export function stripSslMode(connectionString: string): string {
 export async function openDeployDatabase(env: Environment): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'OWNER_DATABASE_URL');
   const ca = getCaFromEnv();
-  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) => PgDatabase.connect({
-    connectionString: ca ? stripSslMode(url) : url,
-    maxConnections: 2,
-    ...(ca ? { caCertificate: ca } : {})
-  }))).db;
+  return (await connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      maxConnections: 2,
+      ...(ca ? { caCertificate: ca } : {})
+    }))).db;
 }
 
 /** The operator control-plane database. */
 export function openOperatorDatabase(env: Environment = process.env): Promise<Database> {
   const connectionString = requiredDatabaseUrl(env, 'CONSOLE_SYSTEM_DATABASE_URL');
   const runtimeConnectionString = requiredDatabaseUrl(env, 'CONSOLE_RUNTIME_DATABASE_URL');
+  const ca = getCaFromEnv();
+
   return connectSupportedDatabase(targetEnvironment(env, connectionString), (url) =>
-    PgDatabase.connect({ connectionString: url, runtimeConnectionString, maxConnections: 2 }),
+    PgDatabase.connect({
+      connectionString: ca ? stripSslMode(url) : url,
+      runtimeConnectionString: ca ? stripSslMode(runtimeConnectionString) : runtimeConnectionString,
+      maxConnections: 2,
+      ...(ca ? { caCertificate: ca } : {})
+    }),
   ).then(({ db }) => db);
 }
 
