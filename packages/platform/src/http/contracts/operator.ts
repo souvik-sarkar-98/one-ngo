@@ -1,7 +1,7 @@
-export const OPERATOR_ACTIONS = ['onboard', 'status', 'retry', 'suspend', 'reactivate', 'close', 'sign_in', 'operators', 'audit'] as const;
-export type OperatorActionContract = (typeof OPERATOR_ACTIONS)[number];
-export const OPERATOR_STEP_UP_ACTIONS = ['suspend', 'reactivate', 'close', 'sign_in', 'operators'] as const;
-export type OperatorStepUpActionContract = (typeof OPERATOR_STEP_UP_ACTIONS)[number];
+export const CONSOLE_ACTIONS = ['onboard', 'status', 'retry', 'suspend', 'reactivate', 'close', 'sign_in', 'operators', 'audit'] as const;
+export type OperatorActionContract = (typeof CONSOLE_ACTIONS)[number];
+export const CONSOLE_STEP_UP_ACTIONS = ['suspend', 'reactivate', 'close', 'sign_in', 'operators'] as const;
+export type OperatorStepUpActionContract = (typeof CONSOLE_STEP_UP_ACTIONS)[number];
 
 export interface OperatorSessionContract {
   authenticated: boolean;

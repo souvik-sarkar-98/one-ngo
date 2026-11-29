@@ -12,8 +12,8 @@ const roleName = /^[a-z_][a-z0-9_]{0,62}$/;
 export function fillAdministrativeUrls() {
   const admin = process.env.DATABASE_URL?.trim();
   if (!admin) throw new Error('Set DATABASE_URL in .env, e.g. DATABASE_URL=postgres://postgres@localhost:5432/ngo');
-  if (!process.env.DATABASE_OWNER_URL?.trim()) process.env.DATABASE_OWNER_URL = admin;
-  if (!process.env.DATABASE_SYSTEM_URL?.trim()) process.env.DATABASE_SYSTEM_URL = admin;
+  if (!process.env.OWNER_DATABASE_URL?.trim()) process.env.OWNER_DATABASE_URL = admin;
+  if (!process.env.SYSTEM_DATABASE_URL?.trim()) process.env.SYSTEM_DATABASE_URL = admin;
   return admin;
 }
 

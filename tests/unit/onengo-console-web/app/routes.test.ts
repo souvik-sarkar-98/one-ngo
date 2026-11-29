@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { Router, type ActivatedRouteSnapshot, type CanActivateFn, type RouterStateSnapshot } from '@angular/router';
-import { OPERATOR_ACTIONS, type OperatorActionContract } from '@onengo/platform/contracts';
+import { CONSOLE_ACTIONS, type OperatorActionContract } from '@onengo/platform/contracts';
 import { describe, expect, it } from 'vitest';
 import { OperatorApi } from '../../../../apps/onengo-console/web/src/app/services/operator-api';
 import { routes } from '../../../../apps/onengo-console/web/src/app/routes';
@@ -51,7 +51,7 @@ describe('operator web routes', () => {
     expect(guarded.sort()).toEqual(Object.keys(ACTION_BY_PATH).sort());
     for (const [path, action] of Object.entries(ACTION_BY_PATH)) {
       await expect(enter(path, [action])).resolves.toBe(true);
-      await expect(enter(path, OPERATOR_ACTIONS.filter((item) => item !== action))).resolves.toBe(false);
+      await expect(enter(path, CONSOLE_ACTIONS.filter((item) => item !== action))).resolves.toBe(false);
     }
   });
 

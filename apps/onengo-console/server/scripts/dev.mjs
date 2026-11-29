@@ -1,7 +1,7 @@
 /**
  * Starts the operator console on port 9090.
  * Pass --port to use another port. .env PORT stays the API port.
- * Operator sign-in comes from OPERATOR_OIDC_* in .env.
+ * Operator sign-in comes from CONSOLE_OIDC_* in .env.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -56,19 +56,19 @@ if (argv.length) fail(`Unknown option ${argv[0]}. Use --port.`);
 
 loadEnv(join(root, '.env'));
 const adminUrl = process.env.DATABASE_URL?.trim();
-if (!process.env.OPERATOR_DATABASE_URL?.trim()) {
-  if (!adminUrl) fail('Set DATABASE_URL or OPERATOR_DATABASE_URL in .env.');
-  process.env.OPERATOR_DATABASE_URL = adminUrl;
+if (!process.env.CONSOLE_SYSTEM_DATABASE_URL?.trim()) {
+  if (!adminUrl) fail('Set DATABASE_URL or CONSOLE_SYSTEM_DATABASE_URL in .env.');
+  process.env.CONSOLE_SYSTEM_DATABASE_URL = adminUrl;
 }
-if (!process.env.OPERATOR_RUNTIME_URL?.trim()) {
-  const database = decodeURIComponent(new URL(process.env.OPERATOR_DATABASE_URL).pathname.replace(/^\//, '')) || 'ngo';
+if (!process.env.CONSOLE_RUNTIME_DATABASE_URL?.trim()) {
+  const database = decodeURIComponent(new URL(process.env.CONSOLE_SYSTEM_DATABASE_URL).pathname.replace(/^\//, '')) || 'ngo';
   const login = `ngo_op_rt_${database}`.slice(0, 63);
-  process.env.OPERATOR_RUNTIME_URL = await runtimeConnectionString(process.env.OPERATOR_DATABASE_URL, login, 'ngo_operator_runtime');
+  process.env.CONSOLE_RUNTIME_DATABASE_URL = await runtimeConnectionString(process.env.CONSOLE_SYSTEM_DATABASE_URL, login, 'ngo_operator_runtime');
 }
 process.env.PORT = String(port);
-process.env.OPERATOR_PUBLIC_BASE_URL = `http://localhost:${port}`;
-process.env.OPERATOR_LOCAL_WITHOUT_IAP = '1';
-process.env.OPERATOR_WEB_ROOT = join(root, 'apps', 'onengo-console', 'web', 'dist', 'operator', 'browser');
+process.env.CONSOLE_PUBLIC_BASE_URL = `http://localhost:${port}`;
+process.env.CONSOLE_LOCAL_WITHOUT_IAP = '1';
+process.env.CONSOLE_WEB_ROOT = join(root, 'apps', 'onengo-console', 'web', 'dist', 'operator', 'browser');
 
 const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
   cwd: serverDir,

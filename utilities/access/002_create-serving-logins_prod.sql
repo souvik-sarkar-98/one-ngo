@@ -14,10 +14,10 @@
  *
  *      Login                          Group role           GitHub secret (prod)       Read by the server as
  *      -----------------------------  -------------------  -------------------------  ---------------------------
- *      ngo_main_system_login          ngo_main_system      SYSTEM_DATABASE_URL        DATABASE_SYSTEM_URL
- *      ngo_main_runtime_login         ngo_main_runtime     RUNTIME_DATABASE_URL       DATABASE_RUNTIME_URL
- *      ngo_operator_login             ngo_operator         CONSOLE_DATABASE_URL       OPERATOR_DATABASE_URL
- *      ngo_operator_runtime_login     ngo_operator_runtime CONSOLE_RUNTIME_URL        OPERATOR_RUNTIME_URL
+ *      ngo_main_system_login          ngo_main_system      SYSTEM_DATABASE_URL        SYSTEM_DATABASE_URL
+ *      ngo_main_runtime_login         ngo_main_runtime     RUNTIME_DATABASE_URL       RUNTIME_DATABASE_URL
+ *      ngo_operator_login             ngo_operator         CONSOLE_SYSTEM_DATABASE_URL       CONSOLE_SYSTEM_DATABASE_URL
+ *      ngo_operator_runtime_login     ngo_operator_runtime CONSOLE_RUNTIME_DATABASE_URL        CONSOLE_RUNTIME_DATABASE_URL
  *
  *    The GitHub secret names are mapped to the server names by
  *    .github/workflows/deploy-gcp.yml in the deploy repository. Use the GitHub
@@ -41,12 +41,12 @@
  *
  *  Requirements
  *    - psql 10 or newer (for \if and \password).
- *    - Connect as the OWNER login (DATABASE_OWNER_URL), the one that ran the
+ *    - Connect as the OWNER login (OWNER_DATABASE_URL), the one that ran the
  *      migrations. It needs CREATEROLE. Never run this as a serving login.
  *    - A terminal, because \password prompts for input.
  *
  *  How to run (after `npm run deploy:prepare` has run once with the owner URL)
- *    psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f utilities/access/002_create-serving-logins_prod.sql
+ *    psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 -f utilities/access/002_create-serving-logins_prod.sql
  *
  *    Use a long random password for each login (32 characters or more), for
  *    example from a password manager. Then put each login's connection string

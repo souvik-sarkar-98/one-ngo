@@ -32,7 +32,8 @@ const servers = [
 ];
 
 // Secret names may never appear in a manifest; their values live in Secret Manager.
-const SECRET_NAMES = /DATABASE_(SYSTEM|RUNTIME|OWNER)_URL|OPERATOR_(DATABASE|RUNTIME)_URL|TOKEN_SECRET|ENCRYPTION_KEY|CLIENT_SECRET/;
+// (OWNER|SYSTEM|RUNTIME)_DATABASE_URL also covers CONSOLE_SYSTEM_ and CONSOLE_RUNTIME_DATABASE_URL.
+const SECRET_NAMES = /(OWNER|SYSTEM|RUNTIME)_DATABASE_URL|TOKEN_SECRET|ENCRYPTION_KEY|CLIENT_SECRET/;
 
 const [version, outDir] = process.argv.slice(2);
 if (!version || !outDir) {

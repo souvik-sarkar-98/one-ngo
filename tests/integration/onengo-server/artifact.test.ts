@@ -90,7 +90,7 @@ describe('production server bundle', () => {
     const inherited = Object.fromEntries(['PATH', 'SystemRoot', 'TEMP', 'TMP'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
     env = {
       ...inherited,
-      DATABASE_OWNER_URL: databaseUrl.toString(),
+      OWNER_DATABASE_URL: databaseUrl.toString(),
       TOKEN_SECRET: randomBytes(32).toString('hex'),
       ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       PORT: String(port),
@@ -108,7 +108,7 @@ describe('production server bundle', () => {
       await client.query(`create role ${runtimeRole} login password '${rolePassword}'`);
       await client.query(`grant app_runtime to ${runtimeRole}`);
     });
-    unprepared = runToExit('server.js', { ...env, DATABASE_SYSTEM_URL: databaseUrl.toString(), DATABASE_RUNTIME_URL: roleUrl(runtimeRole) });
+    unprepared = runToExit('server.js', { ...env, SYSTEM_DATABASE_URL: databaseUrl.toString(), RUNTIME_DATABASE_URL: roleUrl(runtimeRole) });
     deploys = [runToExit('deploy.js', env), runToExit('deploy.js', env)];
     if (deploys.some((d) => d.status !== 0)) throw new Error(`The deploy step failed:\n${deploys.map((d) => d.output).join('\n')}`);
     await withClient(databaseUrl.toString(), async (client) => {
@@ -116,8 +116,8 @@ describe('production server bundle', () => {
       await client.query(`grant ngo_main_system to ${systemRole}`);
       await client.query(`grant ngo_main_runtime to ${runtimeRole}`);
     });
-    env.DATABASE_SYSTEM_URL = roleUrl(systemRole);
-    env.DATABASE_RUNTIME_URL = roleUrl(runtimeRole);
+    env.SYSTEM_DATABASE_URL = roleUrl(systemRole);
+    env.RUNTIME_DATABASE_URL = roleUrl(runtimeRole);
 
     child = spawn(process.execPath, ['--enable-source-maps', join('dist', 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
     const collect = (chunk: Buffer) => {
@@ -163,11 +163,11 @@ describe('production server bundle', () => {
   });
 
   it('refuses an unsupported database in the server and the deploy step, printing only the scheme', () => {
-    const mysql = runToExit('deploy.js', { ...env, DATABASE_OWNER_URL: 'mysql://root:hunter2@127.0.0.1/ngo', INSTALLATION_MODE: 'shared' });
+    const mysql = runToExit('deploy.js', { ...env, OWNER_DATABASE_URL: 'mysql://root:hunter2@127.0.0.1/ngo', INSTALLATION_MODE: 'shared' });
     expect(mysql.status).toBe(1);
     expect(mysql.output).toMatch(/"message":"Start-up failed","[^\n]*"scheme":"mysql"/);
     expect(mysql.output).toContain('Unsupported combination: MySQL supports one-NGO installations only. Use PostgreSQL 15 or later for INSTALLATION_MODE=shared.');
-    const other = runToExit('server.js', { ...env, DATABASE_SYSTEM_URL: 'mariadb://root:hunter2@127.0.0.1/ngo' });
+    const other = runToExit('server.js', { ...env, SYSTEM_DATABASE_URL: 'mariadb://root:hunter2@127.0.0.1/ngo' });
     expect(other.status).toBe(1);
     expect(other.output).toContain('Unsupported database: DATABASE_URL must be a PostgreSQL connection string (postgres:// or postgresql://).');
     for (const run of [mysql, other]) expect(run.output).not.toMatch(/hunter2|127\.0\.0\.1/);
