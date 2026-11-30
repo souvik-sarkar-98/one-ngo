@@ -37,8 +37,4 @@ describe('deployment credential boundaries', () => {
     expect(text('apps/onengo/server/cron.yaml')).toMatch(/target:\s*default/);
     expect(text('apps/onengo-console/server/app.yaml')).toMatch(/service:\s*console/);
   });
-
-  it('requires the console IAP audience as a deploy placeholder', () => {
-    expect(text('apps/onengo-console/server/app.yaml')).toContain('CONSOLE_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
-  });
 });

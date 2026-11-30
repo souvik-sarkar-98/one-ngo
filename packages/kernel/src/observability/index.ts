@@ -28,6 +28,8 @@ export const ALERT = {
   jobFailed: 'job.failed',
   httpUnhandledError: 'http.unhandled_error',
   memoryHigh: 'memory.high',
+  operatorSignInRefused: 'operator.sign_in_refused',
+  operatorRateLimited: 'operator.rate_limited',
 } as const;
 export type AlertName = (typeof ALERT)[keyof typeof ALERT];
 export const DEFAULT_MEMORY_ALERT_MB = 300;

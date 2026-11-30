@@ -2,12 +2,15 @@ import { sql } from 'kysely';
 import type { Database } from './db.js';
 import { typed } from './kysely.js';
 
-export const SCHEMA_LEVEL = 7;
+export const SCHEMA_LEVEL = 8;
 
-/** Oldest schema each independently deployed server may safely use. */
+/**
+ * Oldest schema each independently deployed server may safely use. Both need 008, which grants their system
+ * roles the table privileges the owner stores use.
+ */
 export const SERVER_SCHEMA_MINIMUMS = {
-  main: 7,
-  operator: 6,
+  main: 8,
+  operator: 8,
 } as const;
 
 export type ServerKind = keyof typeof SERVER_SCHEMA_MINIMUMS;

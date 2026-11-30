@@ -59,16 +59,70 @@ async function ownerQuery(url: string, sql: string): Promise<void> {
  * Each world migrates its own throwaway schema of the test database
  * (`<DATABASE_URL name>_test`, set up by tests/support/platform/global-setup.ts) and drops it on close.
  */
-export async function openTestDatabase(): Promise<{ db: Database; dispose: () => Promise<void> }> {
+export async function openTestDatabase(): Promise<{ db: Database; dispose: () => Promise<void>; url: string; schema: string }> {
   const url = inject('testDatabaseUrl' as never) as string;
   const schema = `${inject('testSchemaPrefix' as never) as string}${randomBytes(5).toString('hex')}`;
   await ownerQuery(url, `create schema ${schema}`);
   const db = new PgDatabase({ connectionString: url, schema, maxConnections: 3 });
   return {
     db,
+    url,
+    schema,
     dispose: async () => {
       await db.close();
       await ownerQuery(url, `drop schema ${schema} cascade`);
+    },
+  };
+}
+
+/**
+ * Whether worlds run the platform as the main server does in production: system work as a login that belongs to
+ * `ngo_main_system`, tenant work as one that belongs to `ngo_main_runtime`, and neither owns anything. Set
+ * `TEST_SERVING_LOGINS=1` to run a whole suite that way; the owner still migrates and seeds. A grant a store needs
+ * and the migrations lack then fails the test with "permission denied", as it does on a deployed server.
+ */
+export const SERVING_LOGINS = process.env.TEST_SERVING_LOGINS === '1';
+
+/**
+ * Prints every logged failure that a missing database privilege causes. Background work (jobs, the outbox, the
+ * scheduler) logs its errors and carries on, so a test can pass while a store is refused; the line starts with
+ * `[serving-login]` so a run can be searched for it.
+ */
+function reportingDenials(inner: Logger): Logger {
+  return {
+    log(severity, message, fields, error) {
+      const detail = `${(error as Error | undefined)?.message ?? error ?? ''} ${JSON.stringify(fields ?? {})}`;
+      if (/permission denied|must be owner/i.test(detail) || (process.env.TEST_SERVING_DEBUG && severity !== 'INFO')) console.error(`[serving-login] ${message}: ${detail.trim().slice(0, 300)}`);
+      inner.log(severity, message, fields, error);
+    },
+  };
+}
+
+/** The platform's database as two serving logins of an already migrated schema. `dispose` drops the logins. */
+export async function openServingDatabase(url: string, schema: string): Promise<{ db: PgDatabase; dispose: () => Promise<void> }> {
+  const suffix = randomBytes(5).toString('hex');
+  const password = randomBytes(18).toString('hex');
+  const system = `t_sys_${suffix}`;
+  const runtime = `t_rt_${suffix}`;
+  await ownerQuery(
+    url,
+    `create role ${system} login password '${password}' nosuperuser nocreatedb nocreaterole nobypassrls;
+     create role ${runtime} login password '${password}' nosuperuser nocreatedb nocreaterole nobypassrls;
+     grant ngo_main_system to ${system};
+     grant ngo_main_runtime to ${runtime};`,
+  );
+  const login = (role: string) => {
+    const value = new URL(url);
+    value.username = role;
+    value.password = password;
+    return value.toString();
+  };
+  const db = await PgDatabase.connect({ connectionString: login(system), runtimeConnectionString: login(runtime), schema, maxConnections: 3 });
+  return {
+    db,
+    dispose: async () => {
+      await db.close();
+      await ownerQuery(url, `drop role if exists ${system}; drop role if exists ${runtime};`);
     },
   };
 }
@@ -113,17 +167,25 @@ export async function createWorld(
     encryptionKey?: Buffer;
   } = {},
 ): Promise<TestWorld> {
-  const { db, dispose } = await openTestDatabase();
+  const { db, dispose: disposeOwner, url, schema } = await openTestDatabase();
   const filesDir = options.fileStore !== undefined ? null : mkdtempSync(join(tmpdir(), 'ngo-files-'));
   const mail = new MemoryTransport();
   await prepareDeployment(db, { shippedModules: [] });
-  const platform = await createPlatform(db, {
+  // The owner migrates and seeds; the platform itself runs as the serving logins when asked (see SERVING_LOGINS).
+  const serving = SERVING_LOGINS ? await openServingDatabase(url, schema) : undefined;
+  const dispose = async () => {
+    await serving?.dispose();
+    await disposeOwner();
+  };
+  const platformDb: Database = serving?.db ?? db;
+  const logger = options.logger ?? new MemoryLogger();
+  const platform = await createPlatform(platformDb, {
     definitionCacheCheckMs: 0,
     tokenSecret: options.tokenSecret ?? randomBytes(32).toString('hex'),
     encryptionKey: options.encryptionKey ?? randomBytes(32),
     defaultEmailTransport: options.mail === false ? undefined : mail,
     paymentProviders: options.paymentProviders,
-    logger: options.logger ?? new MemoryLogger(),
+    logger: serving ? reportingDenials(logger) : logger,
     publicBaseUrl: 'https://ngo.test',
     oidcProviders: options.oidcProviders,
     oidcFetch: options.oidcFetch,
@@ -147,13 +209,15 @@ export async function createWorld(
     for (const tenant of [ngoA, ngoB]) {
       await platform.definitions.enableModule(as(tenant), donations);
       const fy = options.fiscalYear === undefined ? currentFiscalYear() : options.fiscalYear;
-      if (fy !== null) await db.withTenant(tenant, (tx) => platform.ledger.openFiscalYear(asTx(tx), admin, fy));
+      if (fy !== null) await platformDb.withTenant(tenant, (tx) => platform.ledger.openFiscalYear(asTx(tx), admin, fy));
     }
   }
   const close = async () => {
     await dispose();
     if (filesDir) await rm(filesDir, { recursive: true, force: true });
   };
+  // Tests seed rows through `platform.db`, which only the owner may do; the services above keep the serving logins.
+  if (serving) platform.db = db;
   return { platform, ngoA, ngoB, mail, filesDir, as, close };
 }
 

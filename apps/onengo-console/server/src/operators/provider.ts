@@ -1,4 +1,4 @@
-import { decodeJwt, jwtVerify, createRemoteJWKSet } from 'jose';
+import { jwtVerify } from 'jose';
 import { pkceChallenge, remoteJwks, safeNextPath, verifyIdToken, type ExternalAuthResult, type OidcDiscovery } from '@onengo/kernel/oidc';
 import { opaque, type LoginState } from './security.js';
 
@@ -8,7 +8,6 @@ export interface ProviderConfig {
   clientSecret?: string;
   redirectUri: string;
   audience: string;
-  iapAudience?: string;
 }
 
 export class OperatorProvider {
@@ -99,39 +98,13 @@ export class OperatorProvider {
   }
 }
 
-const IAP_ISSUER = 'https://cloud.google.com/iap';
-const IAP_KEYS = createRemoteJWKSet(new URL('https://www.gstatic.com/iap/verify/public_key-jwk'));
-
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/**
- * `CONSOLE_LOCAL_WITHOUT_IAP=1` runs the console without Identity-Aware Proxy. The console dev script sets it.
- * Refused on any cloud host and unless the console's own address is on this machine.
- */
-export function localWithoutIap(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.CONSOLE_LOCAL_WITHOUT_IAP !== '1') return false;
-  if (env.GAE_SERVICE || env.K_SERVICE || env.GOOGLE_CLOUD_PROJECT || env.FUNCTION_TARGET) {
-    throw new Error('CONSOLE_LOCAL_WITHOUT_IAP cannot be used on a cloud host.');
-  }
-  let host = '';
+/** True when the console's own address is on this machine, so the dev server listens on the loopback interface only. */
+export function isLocalAddress(publicBaseUrl: string): boolean {
   try {
-    host = new URL(env.CONSOLE_PUBLIC_BASE_URL ?? '').hostname;
+    return LOCAL_HOSTS.has(new URL(publicBaseUrl).hostname);
   } catch {
-    host = '';
+    return false;
   }
-  if (!LOCAL_HOSTS.has(host)) throw new Error('CONSOLE_LOCAL_WITHOUT_IAP needs CONSOLE_PUBLIC_BASE_URL on localhost or 127.0.0.1.');
-  return true;
-}
-
-/**
- * Verifies IAP at the application boundary; member and arbitrary bearer tokens are never accepted.
- * A missing audience skips the check. Only local mode starts that way: cloud start-up calls
- * `iapAudience` and refuses to boot without `CONSOLE_IAP_AUDIENCE`.
- */
-export async function verifyIap(assertion: string | undefined, audience: string | undefined): Promise<void> {
-  if (!audience) return;
-  if (!assertion) throw new Error('Identity-Aware Proxy assertion is required.');
-  const hint = decodeJwt(assertion);
-  if (hint.iss !== IAP_ISSUER) throw new Error('Identity-Aware Proxy issuer is invalid.');
-  await jwtVerify(assertion, IAP_KEYS, { issuer: IAP_ISSUER, audience, algorithms: ['ES256'], requiredClaims: ['exp', 'iat', 'sub'] });
 }

@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { PlatformError } from '@onengo/kernel/errors';
+import { clientAddressKey, MemoryRateLimiter } from '@onengo/kernel/http';
+import { ALERT, silentLogger } from '@onengo/kernel/observability';
+import type { Logger } from '@onengo/kernel/ports';
 import type { OperatorControlPlane, OperatorPrincipal } from '@onengo/platform/operator';
 import { verifiedOperatorPrincipal } from '@onengo/platform/operator';
 import type {
@@ -18,11 +22,17 @@ import type {
   OperatorStepUpActionContract,
 } from '@onengo/platform/contracts';
 import { OperatorDirectory, operatorActions, type OperatorActor } from '../operators/directory.js';
-import { OperatorProvider, verifyIap } from '../operators/provider.js';
+import { OperatorProvider } from '../operators/provider.js';
 import { SESSION_COOKIE, STEP_UP_ACTIONS, OperatorStore, canonicalTarget, type Session } from '../operators/security.js';
 
 const LIFECYCLE_ACTIONS = ['suspend', 'reactivate', 'close'] as const;
 const PLATFORM_STATUS: Partial<Record<PlatformError['code'], number>> = { forbidden: 403, not_found: 404, conflict: 409, rate_limited: 429 };
+
+/** Requests per client address per minute, for each sign-in route. */
+export const SIGN_IN_LIMITS = { login: 20, callback: 30, stepUp: 20, refresh: 60 } as const;
+const SIGN_IN_ROUTES: Record<string, keyof typeof SIGN_IN_LIMITS> = {
+  '/op/auth/login': 'login', '/op/auth/callback': 'callback', '/op/auth/step-up': 'stepUp', '/op/auth/refresh': 'refresh',
+};
 
 export interface OperatorServerDeps {
   store: OperatorStore;
@@ -30,8 +40,14 @@ export interface OperatorServerDeps {
   control: OperatorControlPlane;
   directory?: OperatorDirectory;
   webRoot?: string;
-  iapAudience?: string;
+  logger?: Logger;
+  rateLimits?: Partial<Record<keyof typeof SIGN_IN_LIMITS, number>>;
 }
+
+const routeOf = (req: FastifyRequest): string => req.url.split('?')[0] ?? '';
+/** A stable, non-reversible handle for a subject, so logs can correlate attempts without storing the identifier. */
+const subjectHash = (identity: { issuer: string; subject: string }): string =>
+  createHash('sha256').update(`${identity.issuer}\n${identity.subject}`).digest('hex').slice(0, 16);
 const cookie = (req: FastifyRequest): string | undefined => req.headers.cookie?.split(';').map((v) => v.trim()).find((v) => v.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
 const setCookie = (reply: FastifyReply, token: string, maxAge = 28_800) =>
   reply.header('set-cookie', `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`);
@@ -46,19 +62,31 @@ function principal(session: Session): OperatorPrincipal {
 }
 
 export function buildOperatorServer(deps: OperatorServerDeps) {
-  const app = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
+  const logger = deps.logger ?? silentLogger;
+  const limits = { ...SIGN_IN_LIMITS, ...deps.rateLimits };
+  const limiters = {
+    login: new MemoryRateLimiter(limits.login, 60_000),
+    callback: new MemoryRateLimiter(limits.callback, 60_000),
+    stepUp: new MemoryRateLimiter(limits.stepUp, 60_000),
+    refresh: new MemoryRateLimiter(limits.refresh, 60_000),
+  };
+  // App Engine's front end appends the client address to X-Forwarded-For, so exactly one hop is trusted.
+  const app = Fastify({ logger: false, bodyLimit: 1024 * 1024, trustProxy: (_address, hop) => hop < 1 });
   app.addHook('onRequest', async (req, reply) => {
-    const path = req.url.split('?')[0];
-    // Health is open so a deploy can curl it. The provider logout call
-    // authenticates itself with its signed token, because the provider
-    // cannot pass an Identity-Aware Proxy assertion through.
-    if (path === '/health' || path === '/op/auth/backchannel-logout') return;
-    try {
-      await verifyIap(typeof req.headers['x-goog-iap-jwt-assertion'] === 'string' ? req.headers['x-goog-iap-jwt-assertion'] : undefined, deps.iapAudience);
-    } catch (error) {
-      return reply.status(401).send({ code: 'iap_required', message: (error as Error).message });
-    }
+    const route = SIGN_IN_ROUTES[routeOf(req)];
+    if (!route) return;
+    const client = clientAddressKey(req.ip);
+    if (limiters[route].hit(`${route}:${client}`)) return;
+    logger.log('WARNING', 'Operator sign-in rate limit reached', { alert: ALERT.operatorRateLimited, route, client });
+    return reply.status(429).header('retry-after', '60').send({ code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' });
   });
+  /** Records a refused sign-in with its reason and client address. The subject is hashed, never logged as-is. */
+  function logRefusal(req: FastifyRequest, reason: string, identity?: { issuer: string; subject: string }): void {
+    logger.log('WARNING', 'Operator sign-in refused', {
+      alert: ALERT.operatorSignInRefused, reason, route: routeOf(req), client: clientAddressKey(req.ip),
+      subject: identity ? subjectHash(identity) : undefined,
+    });
+  }
   app.addHook('onSend', async (req, reply, payload) => {
     reply.headers({
       'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
@@ -89,7 +117,10 @@ export function buildOperatorServer(deps: OperatorServerDeps) {
     const { code, state } = req.query as { code?: string; state?: string };
     if (!code || !state) throw new Error('Authorization code and state are required.');
     const login = await deps.store.consumeLogin(state);
-    if (!login) throw new Error('Authorization state is invalid or already used.');
+    if (!login) {
+      logRefusal(req, 'state_invalid');
+      throw new Error('Authorization state is invalid or already used.');
+    }
     let verified: Awaited<ReturnType<OperatorProvider['callback']>>;
     try {
       verified = await deps.provider.callback(code, login);
@@ -97,15 +128,19 @@ export function buildOperatorServer(deps: OperatorServerDeps) {
       const message = error instanceof Error ? error.message : '';
       if (/Fresh operator/i.test(message)) {
         // The step-up needs a login in the last five minutes; the browser only sees "refused=reauth".
-        console.warn(`Operator sign-in refused: ${message}`);
+        logRefusal(req, 'reauth');
         return reply.redirect('/sign-in?refused=reauth');
       }
-      if (/provider/i.test(message)) return reply.redirect('/sign-in?refused=provider');
+      if (/provider/i.test(message)) {
+        logRefusal(req, 'provider');
+        return reply.redirect('/sign-in?refused=provider');
+      }
       throw error;
     }
     if (login.stepUp) {
       const current = await deps.store.session(cookie(req) ?? '');
       if (!current || current.id !== login.stepUp.sessionId || current.issuer !== verified.identity.issuer || current.subject !== verified.identity.subject) {
+        logRefusal(req, 'step_up_mismatch', verified.identity);
         throw new Error('Step-up identity does not match the operator session.');
       }
       const id = await deps.store.createStepUp(current.id, login.stepUp.action, login.stepUp.target, verified.identity.authTime!, verified.identity.amr);
@@ -117,6 +152,7 @@ export function buildOperatorServer(deps: OperatorServerDeps) {
     });
     if (!created) {
       const used = await deps.store.temporaryUsed(verified.identity.issuer, verified.identity.subject);
+      logRefusal(req, used ? 'used' : 'unknown', verified.identity);
       const refused = new URLSearchParams({ refused: used ? 'used' : 'unknown', issuer: verified.identity.issuer, subject: verified.identity.subject });
       return reply.redirect(`/sign-in?${refused}`);
     }

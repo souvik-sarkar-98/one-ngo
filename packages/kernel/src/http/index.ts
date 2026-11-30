@@ -1,3 +1,5 @@
+export { clientAddressKey } from './client-address.js';
+
 const MAX_KEY_LENGTH = 200;
 const EVICTION_SCAN = 64;
 const OVERFLOW_KEY = '\u0000overflow';
