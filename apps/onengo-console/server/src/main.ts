@@ -4,10 +4,10 @@ import {
   installationOidcSummaryFromEnvironment, openOperatorDatabase,
 } from '@onengo/platform/operator';
 import { buildOperatorServer } from './http/server.js';
-import { localWithoutIap, OperatorProvider } from './operators/provider.js';
+import { isLocalAddress, OperatorProvider } from './operators/provider.js';
 import { OperatorDirectory } from './operators/directory.js';
 import { OperatorStore, SecretBox } from './operators/security.js';
-import { assertConsoleSettings, iapAudience } from './settings.js';
+import { assertConsoleSettings } from './settings.js';
 
 const required = (name: string): string => {
   const value = process.env[name]?.trim();
@@ -23,8 +23,6 @@ const key = (): Buffer => {
 
 assertConsoleSettings(process.env);
 const logger = createLogger();
-const local = localWithoutIap(process.env);
-const audience = iapAudience(process.env, local);
 const db = await openOperatorDatabase(process.env);
 const encryptionKey = key();
 const publicBaseUrl = required('CONSOLE_PUBLIC_BASE_URL').replace(/\/$/, '');
@@ -56,10 +54,10 @@ const app = buildOperatorServer({
   directory: new OperatorDirectory(db),
   provider, control: runtime.control,
   webRoot: process.env.CONSOLE_WEB_ROOT ?? join(process.cwd(), 'dist', 'web'),
-  iapAudience: audience,
+  logger,
 });
 const close = async () => { await app.close(); await runtime.close(); };
 process.once('SIGTERM', close);
 process.once('SIGINT', close);
-await app.listen({ host: local ? '127.0.0.1' : '0.0.0.0', port: Number(process.env.PORT ?? 8081) });
+await app.listen({ host: isLocalAddress(publicBaseUrl) ? '127.0.0.1' : '0.0.0.0', port: Number(process.env.PORT ?? 8081) });
 logger.log('INFO', 'console server listening', { port: Number(process.env.PORT ?? 8081) });

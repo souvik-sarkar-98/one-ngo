@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OperatorProvider } from '../../../apps/onengo-console/server/src/operators/provider.js';
-import { assertConsoleSettings, iapAudience, REQUIRED_SETTINGS } from '../../../apps/onengo-console/server/src/settings.js';
-import { repoPath } from '../../support/paths.js';
+import { assertConsoleSettings, REQUIRED_SETTINGS } from '../../../apps/onengo-console/server/src/settings.js';
 
 const complete = Object.fromEntries(REQUIRED_SETTINGS.map((name) => [name, 'set']));
 const ISSUER = 'https://idp.example';
@@ -22,19 +20,6 @@ describe('console start-up settings', () => {
     expect(() => assertConsoleSettings({ ...complete, CONSOLE_OIDC_ISSUER: ' ', CONSOLE_OIDC_CLIENT_ID: '', CONSOLE_OIDC_AUDIENCE: undefined }))
       .toThrow('Set CONSOLE_OIDC_ISSUER, CONSOLE_OIDC_CLIENT_ID, CONSOLE_OIDC_AUDIENCE.');
     expect(() => assertConsoleSettings({})).toThrow(new RegExp(REQUIRED_SETTINGS.join(', ')));
-  });
-
-  it('refuses to start outside local mode without an IAP audience, and still starts locally without one', () => {
-    expect(iapAudience({ CONSOLE_IAP_AUDIENCE: ' /projects/1/apps/p ' }, false)).toBe('/projects/1/apps/p');
-    expect(() => iapAudience({}, false)).toThrow('Set CONSOLE_IAP_AUDIENCE.');
-    expect(() => iapAudience({ CONSOLE_IAP_AUDIENCE: '  ' }, false)).toThrow('Set CONSOLE_IAP_AUDIENCE.');
-    expect(iapAudience({}, true)).toBeUndefined();
-    expect(() => iapAudience({ CONSOLE_IAP_AUDIENCE: '/projects/1/apps/p' }, true)).toThrow(/CONSOLE_LOCAL_WITHOUT_IAP/);
-  });
-
-  it('lists the IAP audience as a required console deploy setting', () => {
-    const manifest = readFileSync(repoPath('apps', 'onengo-console', 'server', 'app.yaml'), 'utf8');
-    expect(manifest).toContain('CONSOLE_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
   });
 });
 

@@ -187,7 +187,7 @@
               <tr><td><code>NODE_EXTRA_CA_CERTS</code></td><td>Absolute path to <code>.data/service-sandbox/tls/ca.crt</code></td><td>Lets the console trust the sandbox certificate.</td></tr>
             </tbody>
           </table></div>
-          <p><code>npm run dev:setup</code> links one account, display name "Local operator", to <code>operator.full@onengo.local</code> on the sandbox issuer at port <code>8095</code> and grants every console action. To use a real provider, set that provider in <code>.env</code> and link a real subject. The console keeps <code>CONSOLE_OIDC_MFA_ACR</code> and <code>CONSOLE_IAP_AUDIENCE</code> when you set them.</p>
+          <p><code>npm run dev:setup</code> links one account, display name "Local operator", to <code>operator.full@onengo.local</code> on the sandbox issuer at port <code>8095</code> and grants every console action. To use a real provider, set that provider in <code>.env</code> and link a real subject. The console keeps <code>CONSOLE_OIDC_MFA_ACR</code> when you set it.</p>
           <p>Open <code>http://localhost:9090</code>, then enter <code>operator.full@onengo.local</code> on the sandbox page. A different email produces a different subject, and the console finds no account for it.</p>
         </div>
       </details>

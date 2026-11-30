@@ -25,7 +25,7 @@
  *    provider signs them in, and it must show multi-factor authentication.
  *
  *  Get the two identity values from the console itself
- *    1. Deploy the console and let the person through Identity-Aware Proxy.
+ *    1. Deploy the console.
  *    2. They open the console and choose Continue, then sign in at the
  *       identity provider.
  *    3. The console refuses ("This login is not an operator on this console")

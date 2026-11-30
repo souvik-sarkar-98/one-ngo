@@ -159,7 +159,7 @@
                 text-anchor="middle">apps/onengo/server · :8080 · every NGO</text>
               <rect class="n" x="305" y="226" width="270" height="62" rx="10" /><text class="t t-b" x="440" y="252"
                 text-anchor="middle">Console server</text><text class="t-s" x="440" y="271"
-                text-anchor="middle">apps/onengo-console/server · :9090 · IAP + 2FA</text>
+                text-anchor="middle">apps/onengo-console/server · :9090 · 2FA</text>
               <path class="edge" d="M155 184 V224" />
               <path class="edge" d="M440 184 V224" />
               <path class="edge edge-d" d="M725 184 V206 H155" />
@@ -963,13 +963,18 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 <tr>
                   <td><code>ngo_main_system</code></td>
                   <td>Main server</td>
-                  <td>Listed security-definer functions only: sign-in lookup across tenants, outbox dispatch, jobs,
-                    tick, retention.</td>
+                  <td>The table privileges the owner stores in <code>stores/owner</code> use (migration <code>008</code>):
+                    sign-in lookup across tenants, sessions, outbox dispatch, jobs, tick, retention and export. No
+                    <code>operator_*</code> tables, no <code>INSERT</code> on <code>tenant</code>, no tenant-binding
+                    secrets. Tenant tables with row-level security carry a <code>system_access</code> policy for this
+                    role.</td>
                 </tr>
                 <tr>
                   <td><code>ngo_operator</code></td>
                   <td>Console server</td>
-                  <td>Onboarding, lifecycle, platform audit, operator tables.</td>
+                  <td>Onboarding, lifecycle, platform audit, operator tables, and the organisation, account and
+                    sign-in-policy rows onboarding writes (migration <code>008</code>, <code>operator_access</code>
+                    policies).</td>
                 </tr>
                 <tr>
                   <td><code>ngo_operator_runtime</code> (member of <code>app_runtime</code>)</td>
@@ -982,8 +987,11 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
 
           <h3>Migration rules</h3>
           <ul class="check">
-            <li>There are 7 files, <code>001_core.sql</code> to <code>007_bank_reconciliation.sql</code>, in
-              <code>packages/platform/migrations/</code>. A file's name is its history row.</li>
+            <li>There are 8 files, <code>001_core.sql</code> to <code>008_system_access.sql</code>, in
+              <code>packages/platform/migrations/</code>. A file's name is its history row. A store that runs a new
+              statement as <code>ngo_main_system</code> or <code>ngo_operator</code> needs a grant for it in a new file
+              (and a <code>system_access</code> or <code>operator_access</code> policy where the table has
+              row-level security); <code>secure-data-plane.test.ts</code> runs the owner stores as those roles.</li>
             <li><b>Before the first release</b>, keep the files in final-state form: change the file that owns the table
               instead of adding a patch file. A database made under older files must be dropped and recreated. <b>From
                 the first release on</b>, do not rename, renumber, or edit an applied file. New changes go in a new file
@@ -1149,8 +1157,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
             <p>The console has its own: <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>,
               <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>,
               <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_*</code> (including optional
-              <code>CONSOLE_OIDC_MFA_ACR</code>), and <code>CONSOLE_IAP_AUDIENCE</code> (required outside local mode;
-              leave it empty only with <code>CONSOLE_LOCAL_WITHOUT_IAP=1</code>). It also reads the main
+              <code>CONSOLE_OIDC_MFA_ACR</code>). It also reads the main
               <code>ENCRYPTION_KEY</code> because it stores organisation sign-in secrets the main server reads. There is
               no <code>SMTP_*</code> setting: outgoing mail uses the organisation&#39;s email connector. Keep every
               console secret different from the main one.
@@ -1698,8 +1705,7 @@ console/app.yaml</pre>
                 </tr>
                 <tr>
                   <td>Console access</td>
-                  <td>Behind Google Identity-Aware Proxy. Only <code>/health</code> answers without sign-in. Also needs
-                    an enabled console account and a fresh two-factor sign-in.</td>
+                  <td>Needs an enabled console account and a fresh two-factor sign-in.</td>
                   <td>Same model</td>
                 </tr>
                 <tr>
@@ -2128,11 +2134,10 @@ echo "SOURCE_REPO                    = $SOURCE"</pre>
                           <tr><td><code>CONSOLE_OIDC_ISSUER</code></td><td>web address of the console's sign-in provider</td></tr>
                           <tr><td><code>CONSOLE_OIDC_CLIENT_ID</code></td><td>the client ID you registered for the console</td></tr>
                           <tr><td><code>CONSOLE_OIDC_AUDIENCE</code></td><td>the audience the console expects in sign-in tokens</td></tr>
-                          <tr><td><code>CONSOLE_IAP_AUDIENCE</code></td><td>the Identity-Aware Proxy audience for the console</td></tr>
                         </tbody>
                       </table>
                     </div>
-                    <p>The four sign-in values are explained in the <a href="#variables">variables reference</a>. Do
+                    <p>The three sign-in values are explained in the <a href="#variables">variables reference</a>. Do
                       <b>not</b> add <code>PUBLIC_BASE_URL</code> or <code>CONSOLE_PUBLIC_BASE_URL</code> yet: Cloud Run only
                       prints its addresses after the first deploy.</p>
                     <p class="why">These are identifiers, not credentials, and anyone can read them in a public repository.
@@ -2467,9 +2472,9 @@ echo "CONSOLE_PUBLIC_BASE_URL        = https://console-dot-$PROD_PROJECT.$REGION
 echo "SOURCE_REPO                    = $SOURCE"</pre>
                   </li>
                   <li><b>Add the variables.</b> Add the eight printed lines as environment variables (the value is the part
-                    after the equals sign), plus the four sign-in values, using the <b>production</b> ones:
-                    <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code>,
-                    <code>CONSOLE_OIDC_AUDIENCE</code> and <code>CONSOLE_IAP_AUDIENCE</code>. There is no
+                    after the equals sign), plus the three sign-in values, using the <b>production</b> ones:
+                    <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code> and
+                    <code>CONSOLE_OIDC_AUDIENCE</code>. There is no
                     <code>GCP_REGION</code> on <code>prod</code>.
                     <p class="why">Production needs its public addresses now: the deploy writes them into each
                       <code>app.yaml</code>, and a missing one stops the run before anything changes.</p>
@@ -2862,12 +2867,6 @@ source ~/onengo.env</pre>
                   <td>The console's sign-in provider: issuer, client ID, and the audience the console expects in tokens.
                     Required on prod.</td>
                 </tr>
-                <tr>
-                  <td><code>CONSOLE_IAP_AUDIENCE</code></td>
-                  <td>Stage, prod</td>
-                  <td>The Identity-Aware Proxy audience the console requires outside local mode
-                    (<code>/projects/&lt;number&gt;/apps/&lt;project id&gt;</code>). Required on prod.</td>
-                </tr>
               </tbody>
             </table>
           </div>
@@ -3169,8 +3168,6 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
           </div>
           <h3>Steps</h3>
           <ol class="steps">
-            <li><b>Let the person in.</b> The console is behind Identity-Aware Proxy, so give the person the IAP access
-              role on the console service first. Without it they never reach the console.</li>
             <li><b>Get refused on purpose.</b> The person opens the console address, chooses <b>Continue</b>, and signs
               in at the identity provider with two-factor authentication. The console answers "This login is not an
               operator on this console" and shows <b>Provider</b> and <b>Subject</b>.</li>

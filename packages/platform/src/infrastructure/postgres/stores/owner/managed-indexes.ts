@@ -84,7 +84,14 @@ export function pgManagedIndexes(db: Database, isInvalid: (name: string) => Prom
     isInvalid,
     async runDdl(statement) {
       if (!INDEX_DDL.test(statement)) throw new Error('Only managed index statements run here.');
-      await db.exec(statement);
+      try {
+        await db.exec(statement);
+      } catch (error) {
+        // A serving login owns nothing, so it cannot create or drop an index itself; the owner's function does,
+        // for these statements only (008_system_access.sql).
+        if (!/must be owner|permission denied/i.test(error instanceof Error ? error.message : '')) throw error;
+        await db.asSystem((tx) => sql`select app_managed_index_ddl(${statement})`.execute(typed(tx)));
+      }
     },
   };
 }

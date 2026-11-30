@@ -67,7 +67,6 @@ if (!process.env.CONSOLE_RUNTIME_DATABASE_URL?.trim()) {
 }
 process.env.PORT = String(port);
 process.env.CONSOLE_PUBLIC_BASE_URL = `http://localhost:${port}`;
-process.env.CONSOLE_LOCAL_WITHOUT_IAP = '1';
 process.env.CONSOLE_WEB_ROOT = join(root, 'apps', 'onengo-console', 'web', 'dist', 'operator', 'browser');
 
 const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
