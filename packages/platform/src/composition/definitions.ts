@@ -21,6 +21,8 @@ const RUN_DEPLOY_STEP =
  */
 export async function assertDeploymentPrepared(db: Database, paths: Paths): Promise<void> {
   const { pending, unknown } = await migrationStatus(db, paths.migrations);
+  console.log('pending migrations', pending);
+  console.log('unknown migrations', unknown);
   const compatibility = await readSchemaCompatibility(db, unknown);
   assertSchemaCompatibility('main', compatibility);
   const requiredPending = pending.filter((name) => Number(/^(\d+)_/.exec(name)?.[1] ?? 0) <= compatibility.level || compatibility.level >= SCHEMA_LEVEL);
