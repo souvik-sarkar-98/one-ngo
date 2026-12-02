@@ -8,11 +8,13 @@ import {
   openServerDatabase,
   paymentProvidersFromEnvironment,
   pwnedPasswordsApiBaseFromEnvironment,
+  retentionPeriodsFromEnvironment,
   watchMemory,
   createPlatform,
   PATHS,
 } from '@onengo/platform/main';
 import { trustProxyFromEnv } from './http/client-address.js';
+import { rateLimitsFromEnv } from './http/rate-limits.js';
 import { buildServer } from './http/server.js';
 import { shutdownOnSignals } from './http/lifecycle.js';
 
@@ -52,6 +54,19 @@ process.on('unhandledRejection', (reason) => logger.log('CRITICAL', 'Unhandled p
 
 const memoryAlertMb = process.env.MEMORY_ALERT_MB ? Number(process.env.MEMORY_ALERT_MB) : undefined;
 
+// Performance-test deployments only. A bad value stops start-up rather than leaving a limit on by mistake.
+const rateLimits = (() => {
+  try {
+    return rateLimitsFromEnv(process.env);
+  } catch (error) {
+    logger.log('CRITICAL', 'Start-up failed', {}, error);
+    process.exit(1);
+  }
+})();
+if (rateLimits) {
+  logger.log('WARNING', 'Request rate limits are overridden for performance testing. Do not use this on a real deployment.', { ...rateLimits });
+}
+
 const db = await openServerDatabase(process.env).catch((error: unknown) => {
   logger.log('CRITICAL', 'Start-up failed', databaseFailureFields(error), error);
   process.exit(1);
@@ -72,6 +87,7 @@ const platform = await createPlatform(db, {
   oidcProviders: installationOidcFromEnvironment(process.env),
   retention: {
     ...auditArchiveFromEnvironment(process.env),
+    ...retentionPeriodsFromEnvironment(process.env),
     // Pending counsel confirmation; unset uses FINANCIAL_RETENTION_YEARS_DEFAULT (8).
     financialRetentionYears: process.env.FINANCIAL_RETENTION_YEARS ? Number(process.env.FINANCIAL_RETENTION_YEARS) : undefined,
   },
@@ -90,6 +106,7 @@ const app = buildServer(platform.http, {
   tickSecret: process.env.TICK_SECRET,
   trustAppEngineCron: !!process.env.GAE_SERVICE,
   trustProxy: trustProxyFromEnv(process.env),
+  rateLimits,
   corsOrigins: corsOrigins(process.env.CORS_ORIGINS),
   productName: process.env.ONENGO_PRODUCT_NAME,
   webRoot: process.env.WEB_ROOT ?? PATHS.web,

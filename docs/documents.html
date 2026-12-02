@@ -1104,7 +1104,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <td>The deploy step with <code>--reencrypt-sensitive-fields</code> (section 8.5)</td>
 </tr>
 </tbody></table></div>
-<p><strong>The deploy step runs once per release, before the new version starts</strong> (<code>packages/platform/src/prepare-deployment.ts</code>, wired by <code>packages/platform/src/composition/deployment.ts</code>). It applies pending migrations, publishes the platform package (<code>packages/platform/</code>), re-applies each organisation&#39;s changes onto a changed platform definition, creates missing member profiles, and publishes the shipped modules named in <code>SHIPPED_MODULES</code> (comma-separated folders under <code>packages/product/modules/</code>; default <code>donations</code>, empty for none). It reads <code>OWNER_DATABASE_URL</code> and <code>SHIPPED_MODULES</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA. It does not read <code>TOKEN_SECRET</code>. <code>npm run fields:reencrypt</code> also reads <code>ENCRYPTION_KEY</code>. Running it again changes nothing. Organisations whose changes no longer fit a new platform definition keep their version and are logged as a warning. Run one copy at a time.</p>
+<p><strong>The deploy step runs once per release, before the new version starts</strong> (<code>packages/platform/src/prepare-deployment.ts</code>, wired by <code>packages/platform/src/composition/deployment.ts</code>). It applies pending migrations, publishes the platform package (<code>packages/platform/</code>), re-applies each organisation&#39;s changes onto a changed platform definition, creates missing member profiles, and publishes the shipped modules named in <code>SHIPPED_MODULES</code> (comma-separated folders under <code>packages/product/modules/</code>; default <code>donations</code>, empty for none). It reads <code>OWNER_DATABASE_URL</code> and <code>SHIPPED_MODULES</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA. It does not read <code>TOKEN_SECRET</code>. <code>npm run fields:reencrypt</code> also reads <code>ENCRYPTION_KEY</code>. Running it again changes nothing. Last, it builds the managed record indexes, which only the owner can build (<code>CREATE INDEX CONCURRENTLY</code>); a build that fails is logged with the <code>index.build_failed</code> alert and does not fail the step. <code>npm run indexes:build</code> (<code>dist/deploy.js --managed-indexes-only</code>) runs only that part. Between deploys, the deploy repository's <code>.github/workflows/managed-indexes.yml</code> runs it by hand with the release named by the target's <code>current/&lt;target&gt;</code> tag; a run on <code>prod</code> waits for the prod reviewer. Nothing runs it on a schedule. That run exits 0 when every index built or there was nothing to do, 3 when at least one build (or the run itself) failed, and 1 when the database cannot be reached, so a failed build fails that run. Organisations whose changes no longer fit a new platform definition keep their version and are logged as a warning. Run one copy at a time.</p>
 <p><strong>Process start does no deploy work.</strong> It does not migrate, publish or walk organisations, so a second instance starts as fast as the first. It stops with exit code 1 and a <code>Start-up failed</code> log entry naming the deploy step if either check fails: every file in <code>packages/platform/migrations/</code> is recorded in <code>kysely_migration</code> and no recorded migration is unknown to this version; each platform definition is published at the checksum of the files in this version.</p>
 <p><strong>App Engine order.</strong> Build (<code>npm run build:server</code>, <code>npm run web:build</code>), run <code>npm run deploy:prepare</code> from the build machine or CI with the production <code>OWNER_DATABASE_URL</code>, then <code>gcloud app deploy</code>. Migrations must stay compatible with the version still serving: add before use, drop in a later release. If the deploy step fails, do not deploy; a failed migration file rolls back, so the serving version keeps its schema.</p>
 <ul>
@@ -1169,6 +1169,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 </tr>
 </tbody></table></div>
 <p><strong>Scheduler tick.</strong> <code>/internal/tick</code> runs one tick and answers its counts. <code>GET</code> is accepted only with <code>X-Appengine-Cron: true</code> when running on App Engine (<code>GAE_SERVICE</code> set), which strips that header from outside requests. <code>POST</code> accepts the same header or <code>Authorization: Bearer &lt;TICK_SECRET&gt;</code> (for Cloud Scheduler). The bearer secret is never accepted over GET. Anything else gets 403.</p>
+<p><strong>Console tick.</strong> The console scales to zero, so its own <code>/internal/tick</code> (same rules, secret <code>CONSOLE_TICK_SECRET</code>) runs the scheduled suspends and reactivations that came due and the console&#39;s retention (<code>apps/onengo-console/server/src/operators/tick.ts</code>). The one-minute check inside a running console stays; a change is claimed with <code>for update skip locked</code> and marked before it runs, so the two never run it twice. Prod: a second <code>cron.yaml</code> entry with <code>target: console</code>, every 30 minutes (each wake bills about 15 minutes of idle instance, so at most about 12 instance-hours a day; a change can run up to 30 minutes late). Stage: Cloud Scheduler job <code>ngo-console-tick</code>, <code>*/30 * * * *</code>. The console also answers <code>GET /ready</code> like the main server.</p>
 <h4 id="architecture--36-alerts-and-dashboard">3.6 Alerts and dashboard</h4>
 <p>The platform runs no monitoring service. It writes structured JSON logs that Cloud Logging reads; entries an alert watches carry a fixed <code>alert</code> field, counted by log-based metrics and alerted on by Cloud Monitoring. The <code>alert</code> values are a contract with those definitions: keep them stable.</p>
 <div class="tw"><table>
@@ -1191,6 +1192,12 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <td>ERROR</td>
 <td>A job (import, bulk, rebuild, clean-up) stopped with an error; its creator is notified</td>
 <td>Read <code>kind</code>, <code>jobId</code> and the error; the person can start it again</td>
+</tr>
+<tr>
+<td><code>index.build_failed</code></td>
+<td>ERROR</td>
+<td>A managed record index could not be built. Printed by the deploy step (<code>node dist/deploy.js</code>) on the deploy repository&#39;s GitHub runner, not in Cloud Logging. During a deploy it does not fail the deploy; the Managed indexes workflow in the deploy repository (run by hand, with reviewer approval on production) exits 3 and fails its run, which is the alert (GitHub notifies on failed runs)</td>
+<td>Read that run&#39;s log. Common causes: a lock wait over 60 s behind a long transaction, the per-type cap, or values that cannot be indexed. The legacy index stays until its replacement builds; the next run retries</td>
 </tr>
 <tr>
 <td><code>http.unhandled_error</code></td>
@@ -1713,7 +1720,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <li><code>POST /api/records/:type/query</code>: status lists, owner (<code>me</code>), typed field filters (choice, yes/no, ranges, text, references <code>{ in: [id] }</code>, <code>person</code> with <code>me</code>, <code>near</code>), search, sort, paging with a real total, and <code>sum: string[]</code> returning <code>sums</code> over the whole filtered set (readable number and money fields only).</li>
 <li><code>POST /api/records/:type/aggregate</code>: <code>{ statusIn?, owner?, filters?, measure, field?, groupBy? }</code> returning <code>{ value }</code> or <code>{ buckets }</code>. Date grouping follows the organisation&#39;s financial year. Same permission and filter rules as the query.</li>
 <li><strong>Row-level security and expression indexes:</strong> PostgreSQL does not use expression indexes over <code>data-&gt;&gt;…</code> under row-level security, because the JSON operators are not leakproof. Lists therefore find a page&#39;s ids and the count through owner functions (<code>app_record_ids</code>, <code>app_record_count</code>, <code>app_record_agg</code>) that add <code>tenant_id = app_tenant()</code> themselves, accept only the compiler&#39;s grammar (<code>app_record_clause_ok</code>, migration 016) and plan with <code>random_page_cost = 1.1</code>. Rows are then read by id as the runtime role, under row-level security. Field and type keys are written as checked literals; values travel in one jsonb argument. Aggregates, exports and related sections use the same route.</li>
-<li><strong>Managed indexes</strong> (<code>packages/platform/src/runtime/definitions/index-manager.ts</code>): after a <code>recordType</code> or <code>listView</code> publish, the platform computes the indexes needed for every reference field, every <code>unique</code> field, and every filterable field used as a filter or sort. One partial expression index per (record type, field): <code>create index concurrently if not exists rx_&lt;hash&gt; on record (tenant_id, ((data-&gt;&gt;&#39;&lt;field&gt;&#39;))) where type_key = &#39;&lt;type&gt;&#39; and deleted_at is null</code>, with casts for numbers and dates. Built as a background job under the owning role, never in a request. Shared by organisations with the same type key (the <code>tenant_id</code> column keeps lookups local). Capped at 25 per record type (the Builder warns; the filter still works unindexed). Indexes unused for 30 days are dropped. Bookkeeping in <code>managed_index</code>. No migration is ever needed for a new record type, reference, filter or sort.</li>
+<li><strong>Managed indexes</strong> (<code>packages/platform/src/runtime/definitions/index-manager.ts</code>): after a <code>recordType</code> or <code>listView</code> publish, the platform computes the indexes needed for every reference field, every <code>unique</code> field, and every filterable field used as a filter or sort. One partial expression index per (record type, field): <code>create index concurrently if not exists rx_&lt;hash&gt; on record (tenant_id, ((data-&gt;&gt;&#39;&lt;field&gt;&#39;))) where type_key = &#39;&lt;type&gt;&#39; and deleted_at is null</code>, with casts for numbers and dates. Built only by the owner login, never in a request: by the deploy step, or by a hand run of the deploy repository's Managed indexes workflow. The serving logins own nothing, so until then the index is pending and the filter or sort works unindexed. Shared by organisations with the same type key (the <code>tenant_id</code> column keeps lookups local). Capped at 25 per record type (the Builder warns; the filter still works unindexed). Indexes unused for 30 days are dropped. Bookkeeping in <code>managed_index</code>. No migration is ever needed for a new record type, reference, filter or sort.</li>
 <li><strong>Search:</strong> <code>record.search_text</code> with a <code>pg_trgm</code> GIN index (migration 007); <code>search</code> uses <code>ilike</code> on it. A job rebuilds it when searchable fields change. Without <code>pg_trgm</code>, search falls back to unindexed <code>ilike</code> with a log warning.</li>
 </ul>
 <h4 id="architecture--63-workflows-and-approvals">6.3 Workflows and approvals</h4>
@@ -2195,6 +2202,7 @@ consent_event, erasure_request
 </ul>
 </li>
 <li><strong>Retention:</strong> <code>packages/platform/src/infrastructure/postgres/retention.ts</code> lists <code>FINANCIAL_TABLES</code> and refuses retention rules on them. <code>FINANCIAL_RETENTION_YEARS</code> (default 8, <em>pending counsel</em>) sets <code>retainedUntil</code> on each erasure. Erasure never deletes a row; deleting financial records after the period is not built.</li>
+<li><strong>Short-lived data</strong> (migration <code>012_short_lived_data.sql</code>; periods <em>pending confirmation</em>, defaults in <code>RETENTION_DEFAULTS</code> and <code>OPERATOR_RETENTION_DEFAULTS</code>, one batch of 5,000 rows per rule and tick). The main tick removes expired passkey challenges (1 day), read in-app and sent notifications (180 days; unread in-app 365), connector deliveries (90), finished imports (90), and finished jobs with their items (90) once no import or data migration shows them. A finished import&#39;s file was already removed with other unlinked uploads. A server&#39;s tenant bind key is refreshed at most hourly while it serves and removed after 168 idle hours (at least 24); a key with no refresh (an older server&#39;s) is never removed, and a server whose key was removed registers it again. The console tick removes expired sign-in states and step-ups (1 day) and ended sessions (30), except each operator&#39;s latest and any the platform audit or a waiting scheduled change names; it clears provider tokens from ended sessions, clears an onboarding request&#39;s <code>input</code> 90 days after it ended, and deletes anonymous security events (<code>security.*</code> with no operator) after 90 days (at least 7) through <code>app_purge_security_events</code>. The <code>platform_audit</code> trigger still refuses every other change or delete.</li>
 </ul>
 <h3 id="architecture--9-security-architecture">9. Security architecture</h3>
 <div class="tw"><table>
@@ -6271,6 +6279,21 @@ interface PeopleMapping {
 <td>Only for a scheduler other than App Engine cron (<code>POST /internal/tick</code>, bearer)</td>
 </tr>
 <tr>
+<td><code>CONSOLE_TICK_SECRET</code></td>
+<td>no</td>
+<td>Console only. The same for the console&#39;s <code>POST /internal/tick</code>; use a different value from <code>TICK_SECRET</code></td>
+</tr>
+<tr>
+<td><code>PASSKEY_CHALLENGE_RETENTION_DAYS</code>, <code>NOTIFICATION_RETENTION_DAYS</code>, <code>NOTIFICATION_UNREAD_RETENTION_DAYS</code>, <code>JOB_RETENTION_DAYS</code>, <code>IMPORT_RETENTION_DAYS</code>, <code>CONNECTOR_DELIVERY_RETENTION_DAYS</code>, <code>TENANT_BIND_KEY_IDLE_HOURS</code></td>
+<td>no</td>
+<td>Short-lived data the main tick removes, pending confirmation. Unset: 1, 180, 365, 90, 90, 90 days and 168 hours (at least 24). A value that is not a whole number stops the start-up</td>
+</tr>
+<tr>
+<td><code>CONSOLE_LOGIN_STATE_RETENTION_DAYS</code>, <code>CONSOLE_STEP_UP_RETENTION_DAYS</code>, <code>CONSOLE_SESSION_RETENTION_DAYS</code>, <code>CONSOLE_SECURITY_EVENT_RETENTION_DAYS</code>, <code>CONSOLE_ONBOARDING_INPUT_RETENTION_DAYS</code></td>
+<td>no</td>
+<td>Console only. What the console tick removes or clears, pending confirmation. Unset: 1, 1, 30, 90 (at least 7) and 90 days</td>
+</tr>
+<tr>
 <td><code>MEMORY_ALERT_MB</code></td>
 <td>no</td>
 <td>Default 300. Threshold for the <code>memory.high</code> alert</td>
@@ -6322,7 +6345,7 @@ interface PeopleMapping {
 </tr>
 </tbody></table></div>
 <p><strong>Email.</strong> There is no <code>SMTP_*</code> setting. Outgoing mail is sent only through each organisation&#39;s email connector. Until that connector is on, the setup checklist stays open, and sign-in codes, password resets and other email are refused.</p>
-<p><strong>Console and sign-in.</strong> The console process also requires <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>, <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code> and <code>CONSOLE_OIDC_AUDIENCE</code>. <code>CONSOLE_OIDC_MFA_ACR</code> is optional. Operators with the <code>sign_in</code> grant set each organisation&#39;s sign-in policy, shared-provider opt-in and own OpenID providers, with a fresh step-up and a reason, audited without secrets. Provider secrets live in <code>connector.secret_enc</code> under <code>ENCRYPTION_KEY</code>, so the console gets the main <code>ENCRYPTION_KEY</code> (and <code>_PREVIOUS</code> during rotation) beside its own <code>CONSOLE_ENCRYPTION_KEY</code>. It reads the non-secret <code>OIDC_*</code> values and never <code>OIDC_CLIENT_SECRET</code>. The first operator is inserted in SQL (local development: <code>utilities/seed/console-operator.sql</code>). In production the database administrator creates the first operator once with <code>utilities/access/create-first-operator.sql</code>, using the issuer and subject the console shows when it refuses a sign-in (see <a href="developer.html#first-operator">Developer guide, first console account</a>).</p>
+<p><strong>Console and sign-in.</strong> The console process also requires <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>, <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>, <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code> and <code>CONSOLE_OIDC_AUDIENCE</code>. <code>CONSOLE_OIDC_MFA_AMR</code> and <code>CONSOLE_OIDC_MFA_ACR</code> are comma-separated values that count as a second factor; with either set, a sign-in or step-up without one is refused and audited. With neither set the console warns at start-up, and with <code>NODE_ENV=production</code> (the console&#39;s <code>app.yaml</code>) it refuses to start, naming both. Production sets <code>CONSOLE_OIDC_MFA_AMR=mfa</code>, so the Auth0 tenant must require MFA on every operator login (an MFA policy of Always, or an Auth0 Action that demands MFA), otherwise every operator is refused. Operators with the <code>sign_in</code> grant set each organisation&#39;s sign-in policy, shared-provider opt-in and own OpenID providers, with a fresh step-up and a reason, audited without secrets. Provider secrets live in <code>connector.secret_enc</code> under <code>ENCRYPTION_KEY</code>, so the console gets the main <code>ENCRYPTION_KEY</code> (and <code>_PREVIOUS</code> during rotation) beside its own <code>CONSOLE_ENCRYPTION_KEY</code>. It reads the non-secret <code>OIDC_*</code> values and never <code>OIDC_CLIENT_SECRET</code>. The first operator is inserted in SQL (local development: <code>utilities/seed/console-operator.sql</code>). In production the database administrator creates the first operator once with <code>utilities/access/create-first-operator.sql</code>, using the issuer and subject the console shows when it refuses a sign-in (see <a href="developer.html#first-operator">Developer guide, first console account</a>).</p>
 <p><strong>OAuth connectors.</strong> An organisation&#39;s administrator registers the redirect <code>&lt;PUBLIC_BASE_URL&gt;/api/connectors/oauth/callback</code> with the provider, so <code>PUBLIC_BASE_URL</code> must be exact. Losing the key means reconnecting every oauth connector.</p>
 <p><strong>GitHub environment variables</strong> (in the <strong>deploy repository</strong>, set in each of <code>prod</code> and <code>stage</code> at <strong>environment level</strong>, never at repository level, or stage and production would share one value, including the Google Cloud project). Not secret, but kept per environment, and visible in that public repository&#39;s logs. Each environment also needs <code>SOURCE_REPO</code> (this repository, <code>&lt;owner&gt;/one-ngo</code>) and <code>READER_APP_CLIENT_ID</code> (the <code>onengo-release-reader</code> GitHub App).</p>
 <div class="tw"><table>
@@ -6378,8 +6401,13 @@ interface PeopleMapping {
 <td>all</td>
 <td>The console&#39;s sign-in provider: issuer, client ID, and the audience the console expects in sign-in tokens</td>
 </tr>
+<tr>
+<td><code>CONSOLE_OIDC_MFA_AMR</code></td>
+<td>all</td>
+<td>The <code>amr</code> value that counts as a second factor, <code>mfa</code> for Auth0. Required: the production console does not start without it</td>
+</tr>
 </tbody></table></div>
-<p><strong>This repository&#39;s settings</strong> (repository level; private repositories on the free plan have no environments): <code>DEPLOY_REPO</code>, <code>DISPATCH_APP_CLIENT_ID</code> and secret <code>DISPATCH_APP_PRIVATE_KEY</code> (the <code>onengo-release-dispatch</code> GitHub App), optional <code>DEPLOY_DISPATCH=false</code> to publish without deploying. Browser tests (<code>e2e-test.yml</code>): <code>STAGE_APP_URL</code>, <code>STAGE_CONSOLE_URL</code>, <code>PROD_APP_URL</code>, <code>PROD_CONSOLE_URL</code>, optional <code>E2E_ORG</code>, <code>E2E_CONSOLE</code>, <code>CONSOLE_E2E_OPERATOR</code>, and secret <code>E2E_PASSWORD</code>.</p>
+<p><strong>This repository&#39;s settings</strong> (repository level; private repositories on the free plan have no environments): <code>DEPLOY_REPO</code>, <code>DISPATCH_APP_CLIENT_ID</code> and secret <code>DISPATCH_APP_PRIVATE_KEY</code> (the <code>onengo-release-dispatch</code> GitHub App), optional <code>DEPLOY_DISPATCH=false</code> to publish without deploying. The browser and performance tests run in the deploy repository, so their settings live in its environments (see below), not here.</p>
 <p><strong>GitHub environment secrets</strong> (in the deploy repository, each of <code>prod</code> and <code>stage</code>; it has no repository-level secrets). Never paste a value into a file, an issue or a chat. Do not reuse a value between main and console.</p>
 <div class="tw"><table>
 <thead>
@@ -6425,6 +6453,10 @@ interface PeopleMapping {
 <td>Stage only: bearer secret for the hourly <code>/internal/tick</code>. Production uses App Engine cron</td>
 </tr>
 <tr>
+<td><code>CONSOLE_TICK_SECRET</code></td>
+<td>Stage: bearer secret for the console&#39;s <code>/internal/tick</code> every 30 minutes (job <code>ngo-console-tick</code>; without it the deploy warns and skips the job). Optional on prod, where App Engine cron needs none</td>
+</tr>
+<tr>
 <td><code>READER_APP_PRIVATE_KEY</code></td>
 <td>Key of the <code>onengo-release-reader</code> GitHub App: a read-only token for this repository&#39;s Releases, minted per job</td>
 </tr>
@@ -6447,7 +6479,7 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <li>Migrations are the eight files <code>001_core.sql</code> to <code>008_system_access.sql</code> in <code>packages/platform/migrations/</code>. Before the first release they are kept in final-state form (change the file that owns the table). From the first release on, do not rename or renumber an applied file; its name is its history row. New changes go in new files after the last one.</li>
 <li><code>npm run fields:reencrypt</code> re-encrypts stored secrets and queues one <code>fields.reencrypt</code> job per record type. Run it once after the first deploy that includes field encryption and once after every key rotation. A secret no configured key opens fails the run and changes nothing.</li>
 </ul>
-<p><strong>Scheduler.</strong> App Engine cron calls <code>GET /internal/tick</code> (accepted only with the <code>X-Appengine-Cron</code> header on App Engine), from <code>cron.yaml</code>: every 60 minutes for a one-NGO installation, every 5 for a shared one. Deploy it with <code>gcloud app deploy cron.yaml</code>. Elsewhere, Cloud Scheduler calls <code>POST /internal/tick</code> with <code>Authorization: Bearer &lt;TICK_SECRET&gt;</code>; keep the secret in Secret Manager and restrict who can read the job.</p>
+<p><strong>Scheduler.</strong> App Engine cron calls <code>GET /internal/tick</code> (accepted only with the <code>X-Appengine-Cron</code> header on App Engine), from <code>cron.yaml</code>: every 60 minutes for a one-NGO installation, every 5 for a shared one, and the console service&#39;s tick every 30 minutes (a second entry with <code>target: console</code>). Deploy it with <code>gcloud app deploy cron.yaml</code>. Elsewhere, Cloud Scheduler calls <code>POST /internal/tick</code> with <code>Authorization: Bearer &lt;TICK_SECRET&gt;</code>; keep the secret in Secret Manager and restrict who can read the job.</p>
 <h3 id="deployment--4-pipeline">4. Pipeline</h3>
 <div class="tw"><table>
 <thead>
@@ -6475,7 +6507,7 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <tr>
 <td><code>deploy-cloudrun.yml</code> (deploy repository)</td>
 <td>Target <code>stage</code></td>
-<td>Fetches the bundle (nothing is built), migrates the stage database with the release&#39;s own <code>dist/deploy.js</code>, syncs the stage secrets to Secret Manager, deploys <code>ngo</code> and <code>ngo-console</code> (512 MiB, 1 CPU, min 0, max 1), tags the revision <code>candidate</code>, moves traffic once <code>/health</code> answers, checks the public addresses, returns traffic on failure. Cloud Scheduler posts <code>/internal/tick</code> hourly</td>
+<td>Fetches the bundle (nothing is built), migrates the stage database with the release&#39;s own <code>dist/deploy.js</code>, syncs the stage secrets to Secret Manager, deploys <code>ngo</code> and <code>ngo-console</code> (512 MiB, 1 CPU, min 0, max 1), tags the revision <code>candidate</code>, moves traffic once <code>/health</code> answers, checks the public addresses, returns traffic on failure. Cloud Scheduler posts <code>/internal/tick</code> hourly to the app and every 30 minutes to the console</td>
 </tr>
 <tr>
 <td><code>deploy-gcp.yml</code> (deploy repository)</td>
@@ -6490,12 +6522,17 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <tr>
 <td><code>lint.yml</code> (deploy repository)</td>
 <td>Pull requests and pushes to its <code>main</code></td>
-<td>actionlint, shellcheck, and its rules: no <code>pull_request_target</code>, secrets only in environment jobs, actions pinned to commit hashes, no bundle uploaded as a (public) artifact, no secret in an App Engine placeholder</td>
+<td>actionlint, shellcheck, and its rules: no <code>pull_request_target</code>, secrets only in environment jobs, actions pinned to commit hashes, no bundle uploaded as a (public) artifact, no artifact at all from the browser and performance tests, no secret in an App Engine placeholder</td>
 </tr>
 <tr>
-<td><code>e2e-test.yml</code></td>
+<td><code>e2e-test.yml</code> (deploy repository)</td>
 <td>Manual run only</td>
-<td>Browser (Playwright) tests against a deployed environment, run here so the report stays private. Choose the target (<code>stage</code> or <code>prod</code>) and the suite (<code>full</code> or <code>selected</code>), and optionally a title filter or an address. See below</td>
+<td>Browser (Playwright) tests from <code>tests/e2e</code> against a deployed environment. Choose the environment (<code>stage</code> or <code>prod</code>) and the suite (<code>full</code> or <code>selected</code>), and optionally a title filter, an address or a source ref. See below</td>
+</tr>
+<tr>
+<td><code>perf-test.yml</code> (deploy repository)</td>
+<td>Manual run only</td>
+<td>JMeter performance test from <code>tests/perf</code> of the main app or the console, on <code>stage</code> or <code>perf</code>, never prod. Profiles <code>load</code>, <code>stress</code>, <code>spike</code>, <code>soak</code>, and <code>shared-session</code> for the console</td>
 </tr>
 <tr>
 <td><code>cleanup.yml</code> (deploy repository)</td>
@@ -6506,7 +6543,7 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <p><strong>Tags.</strong> Every deploy is of a tag from <code>version</code> in the root <code>package.json</code>: <code>develop</code> gets <code>&lt;version&gt;-develop.&lt;n&gt;</code>, <code>main</code> gets <code>&lt;version&gt;</code>. Raise <code>version</code> before the next merge; a merge that repeats a tagged version stops at the tag job. A re-run on a tagged commit reuses its tag and Release. The tag here means &quot;built and published&quot;; what was deployed is the deploy repository&#39;s <code>stage/&lt;version&gt;</code> and <code>prod/&lt;version&gt;</code> tags, pushed only after a deploy succeeds. <strong>Production only ships what went through stage:</strong> <code>release.yml</code> refuses a production release unless a <code>&lt;version&gt;-develop.N</code> tag is in the commit&#39;s history, and the production deploy refuses one unless a <code>stage/&lt;version&gt;-develop.N</code> tag covers it, so merge <code>develop</code> into <code>main</code> with a merge commit or fast-forward, not a squash. App Engine versions are named <code>v&lt;tag with dots as hyphens&gt;-r&lt;run&gt;</code> and Cloud Run revisions end in the same.</p>
 <p><strong>Rollback (<code>rollback.yml</code>, deploy repository).</strong> Run it by hand, choose <code>stage</code> or <code>prod</code>, and give the previous App Engine version (prod) or Cloud Run revision (stage) names for the main service and the console; the deploy summary lists them. The target environment&#39;s reviewers approve first. It moves traffic only and does not undo migrations, which is why every migration must work with the release before it. The first-ever deploy has no earlier version, so there is nothing to roll back to.</p>
 <p><strong>Gates that block a merge or deploy:</strong> typecheck; all builds (both servers, both web apps, the guide); unit, PostgreSQL and row-level-security tests; the bundle test; the console manifest test (the console stays <code>service: console</code>); the dependency audit; the bundle check in <code>package-release.mjs</code>; the release checks in <code>fetch-release</code>; the stage proof; the <code>prod</code> approval; the placeholder check. On the free plan this private repository cannot require the CI gate before a merge, but a merge whose gate fails never becomes a Release.</p>
-<p><strong>Browser tests (<code>e2e-test.yml</code>).</strong> No deploy starts them; run the workflow from this repository&#39;s Actions tab when you want them. The tests come from the branch or tag chosen in &quot;Use workflow from&quot;. Addresses come from the repository variables <code>STAGE_APP_URL</code> / <code>STAGE_CONSOLE_URL</code> or <code>PROD_APP_URL</code> / <code>PROD_CONSOLE_URL</code> unless you type one in.</p>
+<p><strong>Browser tests (<code>e2e-test.yml</code>, deploy repository).</strong> No deploy starts them; run <code>Browser tests</code> from the deploy repository&#39;s Actions tab when you want them. The job runs in the chosen environment, so a <code>prod</code> run waits for the <code>prod</code> reviewer. It checks out this repository&#39;s <code>tests/e2e</code> with <code>RELEASE_READ_TOKEN</code> at the source commit serving that environment (the deploy repository&#39;s <code>current/&lt;environment&gt;</code> tag), or at the <code>source_ref</code> you give. Addresses come from the environment&#39;s <code>PUBLIC_BASE_URL</code> / <code>CONSOLE_PUBLIC_BASE_URL</code> unless you type one in.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -6526,7 +6563,8 @@ gcloud app deploy           # only if deploy:prepare succeeded
 <td><code>stage</code> only; the workflow refuses it on <code>prod</code>. The stage database needs the Riverbank seed (<code>utilities/data/dev-seed.sql</code>)</td>
 </tr>
 </tbody></table></div>
-<p>Specs that need something stage lacks (a mailbox, the payment fixture) skip themselves with a reason. Optional repository settings: variable <code>E2E_ORG</code> and secret <code>E2E_PASSWORD</code> (the seeded organisation and member password; defaults <code>riverbank</code> and <code>Password@01</code>), and variable <code>E2E_CONSOLE=true</code> with <code>CONSOLE_E2E_OPERATOR</code> to include the operator console journeys. A <code>prod</code> run needs no approval: it can only run the read-only <code>selected</code> suite. The report can hold screenshots and traces, so it stays here as a private artifact for seven days.</p>
+<p>Specs that need something stage lacks (a mailbox, the payment fixture) skip themselves with a reason. Environment settings in the deploy repository: variable <code>E2E_ORG</code> and secret <code>E2E_PASSWORD</code> (the seeded organisation and member password; defaults <code>riverbank</code> and <code>Password@01</code>), and variable <code>E2E_CONSOLE=true</code> with <code>CONSOLE_E2E_OPERATOR</code> to include the operator console journeys (a variable, so it shows in the public log). The deploy repository is public, so the run uploads no report, keeps traces and screenshots off (<code>E2E_NO_ARTIFACTS=1</code>), prints the line reporter only and deletes the tests afterwards: the result lives only in the run log and summary. For the HTML report, run the tests locally.</p>
+<p><strong>Performance test (<code>perf-test.yml</code>, deploy repository).</strong> One workflow for both apps: choose <code>main</code> or <code>console</code>, the environment (<code>stage</code> or an optional <code>perf</code> environment; prod is refused, as is any address equal to the repository variable <code>PROD_APP_URL</code> or <code>PROD_CONSOLE_URL</code>), and a profile. <code>load</code> uses the inputs as given; <code>stress</code> has no pauses and reports response times over target without failing; <code>spike</code> starts everyone at once; <code>soak</code> runs <code>soak_minutes</code> (30 to 240) and also fails on a p95 that drifts up by more than 50%; <code>shared-session</code> (console only) puts every operator on one session. Member and operator emails come from the environment secrets <code>PERF_APP_IDENTITIES</code> and <code>PERF_CONSOLE_OPERATORS</code>, never from inputs, with <code>PERF_APP_PASSWORD</code>, <code>PERF_SESSION_COOKIES</code> and the variable <code>PERF_TENANT</code>. The summary holds only the address, the profile, the counts and <code>check-results.mjs --public</code>&#39;s per-request timings and error counts; there is no JMeter dashboard or results file (run <code>tests/perf</code> locally for those). Database evidence (<code>tests/perf/db/capture.mjs</code>) prints SQL text, so run it from a trusted machine that can reach the database, not from the workflow.</p>
 <h3 id="deployment--5-cleanup">5. Cleanup</h3>
 <p><code>cleanup.yml</code> (deploy repository) is separate from releases. It runs only by hand, as a <strong>dry run</strong> unless you untick it, and every run needs a <code>prod</code> reviewer. Its report is public, like everything in that repository; it names versions and files, never secret values. It keeps every App Engine version that has traffic plus the newest five per service (a version whose traffic split cannot be read is kept), deletes staging-bucket files older than three days, and deletes untagged Artifact Registry images.</p>
 <h3 id="deployment--6-one-time-setup">6. One-time setup</h3>
@@ -6604,8 +6642,14 @@ gcloud iam service-accounts add-iam-policy-binding &quot;gha-deploy@$PROJECT.iam
 <td><code>deploy-cloudrun.yml</code></td>
 <td>Hourly call to <code>/internal/tick</code></td>
 </tr>
+<tr>
+<td>Stage Cloud Scheduler</td>
+<td><code>ngo-console-tick</code></td>
+<td><code>deploy-cloudrun.yml</code></td>
+<td>Call to the console&#39;s <code>/internal/tick</code> every 30 minutes, bearer <code>CONSOLE_TICK_SECRET</code></td>
+</tr>
 </tbody></table></div>
-<p><strong>First run.</strong> (1) Create the two projects, service accounts and workload identity. (2) Create the deploy repository, the two GitHub Apps, and <code>stage</code> and <code>prod</code> with the protection rules above. (3) Set every variable and secret in both. (4) Create the App Engine app in production. (5) Merge to <code>develop</code> with <code>DEPLOY_DISPATCH=false</code>; confirm the <code>&lt;version&gt;-develop.1</code> Release appears with its bundle, then run <code>Deploy</code> in the deploy repository with target <code>stage</code> and that version, and confirm <code>stage/&lt;version&gt;-develop.1</code> appears there. Remove <code>DEPLOY_DISPATCH</code> once that works. (6) Merge <code>develop</code> into <code>main</code> with a merge commit and approve the <code>prod</code> run in the deploy repository. (7) Confirm the new version holds no secret values: <code>gcloud app versions describe &lt;version&gt; --service=default --project &lt;project&gt;</code>; its <code>env_variables</code> must not contain database URLs, <code>TOKEN_SECRET</code> or <code>ENCRYPTION_KEY</code>. (8) Run <code>e2e-test.yml</code> against stage with suite <code>selected</code>.</p>
+<p><strong>First run.</strong> (1) Create the two projects, service accounts and workload identity. (2) Create the deploy repository, the two GitHub Apps, and <code>stage</code> and <code>prod</code> with the protection rules above. (3) Set every variable and secret in both. (4) Create the App Engine app in production. (5) Merge to <code>develop</code> with <code>DEPLOY_DISPATCH=false</code>; confirm the <code>&lt;version&gt;-develop.1</code> Release appears with its bundle, then run <code>Deploy</code> in the deploy repository with target <code>stage</code> and that version, and confirm <code>stage/&lt;version&gt;-develop.1</code> appears there. Remove <code>DEPLOY_DISPATCH</code> once that works. (6) Merge <code>develop</code> into <code>main</code> with a merge commit and approve the <code>prod</code> run in the deploy repository. (7) Confirm the new version holds no secret values: <code>gcloud app versions describe &lt;version&gt; --service=default --project &lt;project&gt;</code>; its <code>env_variables</code> must not contain database URLs, <code>TOKEN_SECRET</code> or <code>ENCRYPTION_KEY</code>. (8) Run <code>Browser tests</code> (<code>e2e-test.yml</code>) in the deploy repository against stage with suite <code>selected</code>.</p>
 <p><strong>Before the first production deploy.</strong> Delete any App Engine versions deployed before the Secret Manager change: they still hold the old plaintext values. Rotate the production database passwords and <code>TOKEN_SECRET</code> (rotating <code>TOKEN_SECRET</code> signs everyone out; rotating <code>ENCRYPTION_KEY</code> is separate, because stored values are encrypted with it). Limit who can read Secret Manager on the production project.</p>
 <p><strong>Troubleshooting.</strong></p>
 <div class="tw"><table>
@@ -6693,6 +6737,12 @@ gcloud iam service-accounts add-iam-policy-binding &quot;gha-deploy@$PROJECT.iam
 <td>ERROR</td>
 <td>A background job stopped with an error</td>
 <td>Read <code>kind</code>, <code>jobId</code> and the error. The person who started it can retry once fixed</td>
+</tr>
+<tr>
+<td><code>index.build_failed</code></td>
+<td>ERROR</td>
+<td>A managed record index could not be built. Printed by the deploy step (<code>node dist/deploy.js</code>) on the deploy repository&#39;s GitHub runner, not in Cloud Logging. A deploy is not failed by it; the Managed indexes workflow in the deploy repository (run by hand, with reviewer approval on production) exits 3 and fails its run, which is the alert (GitHub notifies on failed runs)</td>
+<td>Read that run&#39;s log. Usually a lock wait over 60 s behind a long transaction, the per-type cap, or values that cannot be indexed. The legacy index stays until its replacement builds</td>
 </tr>
 <tr>
 <td><code>http.unhandled_error</code></td>
@@ -12844,7 +12894,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <td>FT-RUN-009</td>
 <td>P1</td>
 <td>Sec</td>
-<td><code>POST /internal/tick</code> without a bearer; with a wrong bearer; <code>GET</code> without cron header; with <code>X-Appengine-Cron: true</code> from outside App Engine</td>
+<td><code>POST /internal/tick</code> without a bearer; with a wrong bearer; <code>GET</code> without cron header; with <code>X-Appengine-Cron: true</code> from outside App Engine. The same on the console&#39;s <code>/internal/tick</code> with <code>CONSOLE_TICK_SECRET</code></td>
 <td><code>403 {&quot;code&quot;:&quot;forbidden&quot;,&quot;message&quot;:&quot;Not allowed.&quot;}</code> except the trusted cron path</td>
 </tr>
 <tr>

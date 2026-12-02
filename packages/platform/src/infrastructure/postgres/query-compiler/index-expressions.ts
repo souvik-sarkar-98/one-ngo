@@ -16,19 +16,24 @@ export function sqlKey(key: string): string {
   return `'${key}'`;
 }
 
+/**
+ * A managed index is shared by every organisation with the record type key, and another organisation may keep
+ * text in a field this one keeps numbers in, so numbers are read with app_try_numeric (011), never a cast that
+ * fails the write. Changing an expression here means changing the index names too (EXPRESSION_VERSION).
+ */
 export function fieldExpr(key: string, cast: IndexCast): string {
   const k = sqlKey(key);
   switch (cast) {
     case 'text':
       return `(data->>${k})`;
     case 'numeric':
-      return `((data->>${k})::numeric)`;
+      return `app_try_numeric(data->>${k})`;
     case 'lower':
       return `lower(data->>${k})`;
     case 'lat':
-      return `((data->${k}->>'lat')::numeric)`;
+      return `app_try_numeric(data->${k}->>'lat')`;
     case 'lng':
-      return `((data->${k}->>'lng')::numeric)`;
+      return `app_try_numeric(data->${k}->>'lng')`;
     case 'state':
       return `(workflow_state->>${k})`;
     case 'hash':

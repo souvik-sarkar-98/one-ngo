@@ -1,6 +1,9 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { assertUuid, TENANT_PREAMBLE, type Database, type SqlExecutor, type SqlResult, type TransactionOptions } from './db.js';
+import { JsonLogger } from '@onengo/kernel/observability';
+import type { Logger } from '@onengo/kernel/ports';
+import { assertUuid, TENANT_PREAMBLE, type Database, type ExecOptions, type SqlExecutor, type SqlResult, type TransactionOptions } from './db.js';
 import fs from 'node:fs';
 
 export interface PgDatabaseOptions {
@@ -12,6 +15,10 @@ export interface PgDatabaseOptions {
   runtimeConnectionString?: string;
   /** Free hosted PostgreSQL tiers allow few connections; keep this small. Each pool gets this many. */
   maxConnections?: number;
+  /** How long a request waits for a connection, from a full pool or a slow server, before it fails. Defaults to 30000 ms; 0 waits for ever. */
+  connectionTimeoutMillis?: number;
+  /** Where a pooled connection that fails while idle is reported. Defaults to JSON lines on stdout. */
+  logger?: Logger;
   /** Schema to work in, for isolated test schemas. Defaults to the server's search path. */
   schema?: string;
   caCertificate?: string;
@@ -47,6 +54,9 @@ export function pgSessionOptions(schema?: string): string {
 
 const COUNTED_COMMANDS = new Set(['INSERT', 'UPDATE', 'DELETE', 'MERGE']);
 
+/** Retention removes a key only after at least a day without a refresh (app_purge_tenant_bind_keys). */
+const BIND_KEY_REFRESH_MS = 3_600_000;
+
 const ISOLATION_LEVELS = new Set(['read committed', 'repeatable read', 'serializable']);
 
 function beginStatement({ isolation, readOnly }: TransactionOptions = {}): string {
@@ -76,6 +86,34 @@ export function runtimeRoleProblem(role: RuntimeRole, owner: string, ownsOrActsA
 }
 
 /** node-postgres adapter for local and hosted PostgreSQL (Supabase, Neon, Cloud SQL). */
+/**
+ * The owner transaction a unit of work runs in, and the organisation bound to it. Owner statements and organisation
+ * statements made inside `unit` share this one transaction, so they all commit or none do.
+ */
+interface OpenUnit {
+  db: PgDatabase;
+  tx: SqlExecutor;
+  bound?: { tenantId: string; ready: Promise<void> };
+}
+const openUnit = new AsyncLocalStorage<OpenUnit>();
+
+/**
+ * One connection runs one statement at a time. Callers may start several reads in parallel inside a unit; this queues
+ * them on the unit's single transaction rather than handing the driver concurrent queries on one client.
+ */
+function oneAtATime(tx: SqlExecutor): SqlExecutor {
+  let last: Promise<unknown> = Promise.resolve();
+  const next = <R>(run: () => Promise<R>): Promise<R> => {
+    const result = last.then(run, run);
+    last = result.catch(() => undefined);
+    return result;
+  };
+  return {
+    query: (sql, params) => next(() => tx.query(sql, params)),
+    queryWithRowCount: (sql, params) => next(() => tx.queryWithRowCount(sql, params)),
+  };
+}
+
 export class PgDatabase implements Database {
   private readonly pool: pg.Pool;
   /** Tenant transactions; the owner pool unless a runtime login is configured. */
@@ -84,6 +122,7 @@ export class PgDatabase implements Database {
   /** Presented to app_bind_tenant; only its hash is stored, by the owner (001_core.sql). */
   private readonly bindKey = randomBytes(32).toString('hex');
   private bindKeyRegistered: Promise<void> | undefined;
+  private bindKeyRefreshedAt = 0;
 
   /** Opens the pool and checks the server answers, so a stopped server fails at start-up with a clear message. */
   static async connect(options: PgDatabaseOptions): Promise<PgDatabase> {
@@ -110,18 +149,24 @@ export class PgDatabase implements Database {
 
   constructor(options: PgDatabaseOptions) {
     this.target = { connectionString: options.connectionString, schema: options.schema };
-    const pool = (connectionString: string) =>
-      new pg.Pool({
+    const logger = options.logger ?? new JsonLogger();
+    const pool = (connectionString: string, name: string) => {
+      const created = new pg.Pool({
         connectionString,
         max: options.maxConnections ?? 3,
         idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: options.connectionTimeoutMillis ?? 30_000,
         // Day boundaries (date filters, fiscal periods) are UTC as on hosted PostgreSQL, whatever the server's own zone.
         options: pgSessionOptions(options.schema),
         // SSL is enabled only when a certificate is present in the env var
         ...(options.caCertificate ? { ssl: { ca: options.caCertificate, rejectUnauthorized: true } } : {}),
       });
-    this.pool = pool(options.connectionString);
-    this.runtimePool = options.runtimeConnectionString ? pool(options.runtimeConnectionString) : this.pool;
+      // node-postgres reports an idle connection that drops here; with no listener the error would end the process.
+      created.on('error', (error) => logger.log('WARNING', 'An idle database connection failed', { pool: name }, error));
+      return created;
+    };
+    this.pool = pool(options.connectionString, 'system');
+    this.runtimePool = options.runtimeConnectionString ? pool(options.runtimeConnectionString, 'runtime') : this.pool;
   }
 
   /** Whether tenant transactions use a separate runtime login. */
@@ -173,24 +218,84 @@ export class PgDatabase implements Database {
 
   async withTenant<T>(tenantId: string, fn: (tx: SqlExecutor) => Promise<T>, options?: TransactionOptions): Promise<T> {
     assertUuid(tenantId, 'tenantId');
+    const open = openUnit.getStore();
+    if (open) return this.withTenantInUnit(open, tenantId, fn, options);
     await this.registerBindKey();
-    return this.transaction(
-      this.runtimePool,
-      async (tx) => {
-        await tx.query(TENANT_PREAMBLE[0]);
-        await tx.query(TENANT_PREAMBLE[1], [tenantId, this.bindKey]);
-        return fn(tx);
-      },
-      options,
-    );
+    let keyRefused = false;
+    const run = () =>
+      this.transaction(
+        this.runtimePool,
+        async (tx) => {
+          await tx.query(TENANT_PREAMBLE[0]);
+          await tx.query(TENANT_PREAMBLE[1], [tenantId, this.bindKey]).catch((error: unknown) => {
+            keyRefused = (error as { code?: string }).code === '42501';
+            throw error;
+          });
+          return fn(tx);
+        },
+        options,
+      );
+    try {
+      return await run();
+    } catch (error) {
+      // Nothing ran before the bind, so a key retention removed is registered again and the transaction retried once.
+      if (!keyRefused) throw error;
+      keyRefused = false;
+      await this.registerBindKey(true);
+      return run();
+    }
   }
 
   asSystem<T>(fn: (tx: SqlExecutor) => Promise<T>, options?: TransactionOptions): Promise<T> {
     return this.transaction(this.pool, fn, options);
   }
 
-  async exec(sql: string): Promise<void> {
-    await this.one(this.pool, sql);
+  /**
+   * Runs `fn` as one owner transaction. Owner statements and organisation (`withTenant`) statements made inside it share
+   * that transaction, so they all commit or none do. Used where one request changes several things for one organisation.
+   * A failure anywhere rolls the whole unit back. A unit cannot be nested in another; it joins the one already open.
+   */
+  unit<T>(fn: () => Promise<T>): Promise<T> {
+    if (openUnit.getStore()) return fn();
+    return this.transaction(this.pool, (tx) => openUnit.run({ db: this, tx: oneAtATime(tx) }, fn));
+  }
+
+  /** An organisation's statements inside a unit: bound once to the unit's transaction, and run there as the owner. */
+  private async withTenantInUnit<T>(open: OpenUnit, tenantId: string, fn: (tx: SqlExecutor) => Promise<T>, options?: TransactionOptions): Promise<T> {
+    if (open.db !== this) throw new Error('A unit belongs to another database connection.');
+    if (options?.isolation || options?.readOnly) throw new Error('A unit keeps the isolation it was opened with.');
+    if (!open.bound) {
+      const ready = (async () => {
+        await this.registerBindKey();
+        // Binding seals the organisation for this transaction only. The owner runs the statements; each one is limited to this
+        // organisation by app_tenant(), as the runtime role's row-level security is.
+        await open.tx.query(TENANT_PREAMBLE[1], [tenantId, this.bindKey]);
+      })();
+      open.bound = { tenantId, ready };
+    }
+    if (open.bound.tenantId !== tenantId) throw new Error('A unit can work for one organisation only.');
+    await open.bound.ready;
+    return fn(open.tx);
+  }
+
+  async exec(sql: string, { lockTimeoutMs }: ExecOptions = {}): Promise<void> {
+    if (lockTimeoutMs === undefined) {
+      await this.one(this.pool, sql);
+      return;
+    }
+    if (!Number.isInteger(lockTimeoutMs) || lockTimeoutMs < 0) throw new Error('Invalid lock timeout.');
+    const client = await this.pool.connect();
+    let broken: Error | undefined;
+    try {
+      await client.query(`set lock_timeout = ${lockTimeoutMs}`);
+      await client.query(sql);
+    } finally {
+      // The setting stays with the connection; one that cannot drop it is closed rather than handed to the next caller.
+      await client.query('reset lock_timeout').catch((error: Error) => {
+        broken = error;
+      });
+      client.release(broken);
+    }
   }
 
   async close(): Promise<void> {
@@ -207,16 +312,22 @@ export class PgDatabase implements Database {
     return createHash('sha256').update(this.bindKey, 'utf8').digest('hex');
   }
 
-  /** The control role registers this process's key without direct table access. */
-  private registerBindKey(): Promise<void> {
-    this.bindKeyRegistered ??= this.one(this.pool, 'select app_register_tenant_bind_key($1)', [this.bindKeyHash()]).then(
+  /**
+   * The control role registers this process's key without direct table access, and refreshes it while the process
+   * serves, so retention can tell a live key from one a stopped process left (012_short_lived_data.sql).
+   */
+  private registerBindKey(force = false): Promise<void> {
+    if (this.bindKeyRegistered && !force && performance.now() - this.bindKeyRefreshedAt < BIND_KEY_REFRESH_MS) return this.bindKeyRegistered;
+    this.bindKeyRefreshedAt = performance.now();
+    const registered: Promise<void> = this.one(this.pool, 'select app_refresh_tenant_bind_key($1)', [this.bindKeyHash()]).then(
       () => undefined,
       (error: unknown) => {
-        this.bindKeyRegistered = undefined;
+        if (this.bindKeyRegistered === registered) this.bindKeyRegistered = undefined;
         throw error;
       },
     );
-    return this.bindKeyRegistered;
+    this.bindKeyRegistered = registered;
+    return registered;
   }
 
   private one<R extends pg.QueryResultRow = pg.QueryResultRow>(pool: pg.Pool, sql: string, params: unknown[] = []): Promise<pg.QueryResult<R>> {
@@ -224,6 +335,12 @@ export class PgDatabase implements Database {
   }
 
   private async transaction<T>(pool: pg.Pool, fn: (tx: SqlExecutor) => Promise<T>, options?: TransactionOptions): Promise<T> {
+    const open = openUnit.getStore();
+    if (open && open.db === this && pool === this.pool) {
+      // Inside a unit, owner statements join its transaction rather than opening another one.
+      if (options?.isolation || options?.readOnly) throw new Error('A unit keeps the isolation it was opened with.');
+      return fn(open.tx);
+    }
     const begin = beginStatement(options);
     const client = await pool.connect();
     const run = async <R>(sql: string, params: unknown[] = []): Promise<SqlResult<R>> => {
@@ -237,16 +354,20 @@ export class PgDatabase implements Database {
       },
       queryWithRowCount: run,
     };
+    let broken: Error | undefined;
     try {
       await client.query(begin);
       const value = await fn(tx);
       await client.query('commit');
       return value;
     } catch (error) {
-      await client.query('rollback');
+      // A connection that cannot roll back is destroyed, not reused; the caller still sees the first error.
+      await client.query('rollback').catch((rollbackError: Error) => {
+        broken = rollbackError;
+      });
       throw error;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
 }

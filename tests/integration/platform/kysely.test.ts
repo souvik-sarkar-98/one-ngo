@@ -58,7 +58,7 @@ describe('generated database types', () => {
     const text = readFileSync(TYPES_FILE, 'utf8');
     const db = /export interface DB \{\n([^}]*)\}/.exec(text)![1]!;
     const tables = [...db.matchAll(/^ {2}(\w+): \w+;$/gm)].map((m) => m[1]!);
-    expect(tables).toHaveLength(86);
+    expect(tables).toHaveLength(94);
     expect(tables).toEqual(
       expect.arrayContaining([
         'tenant', 'app_user', 'tenant_member', 'role', 'definition', 'record', 'record_link', 'job', 'journal_entry', 'receipt',

@@ -14,8 +14,14 @@ export interface TenantDirectory {
 }
 
 export type TenantStatus = 'provisioning' | 'active' | 'provisioning_failed' | 'suspended' | 'closed';
-export type OnboardingState = 'provisioning' | 'provisioning_failed' | 'active';
+/**
+ * `awaiting_approval` waits for a second operator and creates nothing. Approving moves it to `provisioning`.
+ * `rejected`, `cancelled` and `expired` end a request that never created an organisation.
+ */
+export type OnboardingState = 'awaiting_approval' | 'provisioning' | 'provisioning_failed' | 'active' | 'rejected' | 'cancelled' | 'expired';
 export type InvitationState = 'pending' | 'sent' | 'failed';
+/** What a second operator, or the person who asked, does with a request that is waiting. */
+export type ApprovalDecision = 'approved' | 'rejected' | 'cancelled';
 
 /** Structured evidence attached to every verified control-plane write. */
 export interface OperatorAuditActor {
@@ -45,10 +51,28 @@ export interface OnboardingRow {
   failure_code: string | null;
   failure_message: string | null;
   requested_by: string;
+  /** The operator account that asked; null for a request made without one, such as a deployment script. */
+  requested_by_operator_id: string | null;
   created_at: Date;
   updated_at: Date;
   completed_at: Date | null;
+  /** When a request waiting for approval lapses; null for a request that never needed approval. */
+  approval_expires_at: Date | null;
+  approval_decision: 'approved' | 'rejected' | 'cancelled' | 'expired' | null;
+  decided_by: string | null;
+  decided_by_operator_id: string | null;
+  decided_at: Date | null;
+  decision_reason: string | null;
 }
+
+/** What deciding a waiting request came to. The service turns each refusal into the error the operator reads. */
+export type ApprovalResult =
+  | { result: 'decided'; row: OnboardingRow }
+  | { result: 'not_found' }
+  | { result: 'not_waiting'; state: OnboardingState }
+  | { result: 'expired' }
+  | { result: 'same_person' }
+  | { result: 'not_requester' };
 
 export interface OrganisationRow {
   id: string;
@@ -99,8 +123,21 @@ export interface OrganisationLifecycle {
   onboarding(requestId: string): Promise<OnboardingRow | undefined>;
   /** Whether an organisation other than the one `requestId` created, or another request, already holds the code. */
   codeTaken(code: string, requestId: string): Promise<boolean>;
-  /** Records the request; when one with this id exists it is returned unchanged. */
-  startOnboarding(input: { requestId: string; code: string; input: unknown; inputSha256: string; operator: OperatorAuditActor }): Promise<OnboardingRow>;
+  /**
+   * Records the request; when one with this id exists it is returned unchanged. With `approval` the request is
+   * recorded as awaiting approval until `expiresAt`, and nothing is created. `reason` goes in the audit.
+   */
+  startOnboarding(input: {
+    requestId: string; code: string; input: unknown; inputSha256: string; operator: OperatorAuditActor;
+    approval?: { expiresAt: Date }; reason?: string;
+  }): Promise<OnboardingRow>;
+  /** How many active operators hold `action`. */
+  operatorsWith(action: string): Promise<number>;
+  /**
+   * Decides a request that is waiting, in one transaction: approving or rejecting needs a different person than
+   * the one who asked, and withdrawing needs the same one. Approving moves the request to `provisioning`.
+   */
+  decideApproval(requestId: string, operator: OperatorAuditActor, decision: ApprovalDecision, reason: string | null): Promise<ApprovalResult>;
   /** Creates the organisation in `provisioning` for the request, unless it already has one; returns its id. */
   createTenant(requestId: string, operator: OperatorAuditActor, organisation: NewOrganisation): Promise<string>;
   /** Records a finished step; `input` replaces the stored request when given. */
@@ -125,6 +162,8 @@ export interface OrganisationLifecycle {
    * audit, and bumps its access version so every server reloads cached sign-in state. `detail` never holds secrets.
    */
   recordChange(tenantId: string, operator: OperatorAuditActor, action: string, detail: unknown): Promise<void>;
+  /** Changes the display name and legal name; an undefined value keeps the current one. The caller records the change. */
+  rename(tenantId: string, names: { name?: string; legalName?: string }): Promise<void>;
   /** Newest first. */
   audit(filter: { tenantId?: string; requestId?: string }, limit: number): Promise<PlatformAuditRow[]>;
 }

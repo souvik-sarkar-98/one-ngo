@@ -13,7 +13,9 @@
     "deploy:prepare": "node --enable-source-maps dist/deploy.js",
     "deploy:prepare:dev": "tsx src/deploy.ts",
     "fields:reencrypt": "node --enable-source-maps dist/deploy.js --reencrypt-sensitive-fields",
-    "fields:reencrypt:dev": "tsx src/deploy.ts --reencrypt-sensitive-fields"
+    "fields:reencrypt:dev": "tsx src/deploy.ts --reencrypt-sensitive-fields",
+    "indexes:build": "node --enable-source-maps dist/deploy.js --managed-indexes-only",
+    "indexes:build:dev": "tsx src/deploy.ts --managed-indexes-only"
   },
   "dependencies": {
     "@fastify/static": "^10.1.6",

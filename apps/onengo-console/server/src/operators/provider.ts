@@ -2,12 +2,34 @@ import { jwtVerify } from 'jose';
 import { pkceChallenge, remoteJwks, safeNextPath, verifyIdToken, type ExternalAuthResult, type OidcDiscovery } from '@onengo/kernel/oidc';
 import { opaque, type LoginState } from './security.js';
 
+/** The `amr` and `acr` values that count as a second factor at the operator identity provider. */
+export interface MfaPolicy {
+  amr: string[];
+  acr: string[];
+}
+
 export interface ProviderConfig {
   issuer: string;
   clientId: string;
   clientSecret?: string;
   redirectUri: string;
   audience: string;
+  /** Unset, no second factor is required, and only `amr` "mfa" is recorded as multi-factor. */
+  mfa?: MfaPolicy;
+}
+
+/** A sign-in or step-up without the second factor the policy asks for. */
+export class OperatorAssuranceError extends Error {
+  constructor(readonly identity: ExternalAuthResult) {
+    super('The required operator assurance level was not met.');
+    this.name = 'OperatorAssuranceError';
+  }
+}
+
+/** A sign-in passes when its `amr` holds an accepted value or its `acr` is an accepted one. */
+export function isMultiFactor(identity: { amr: string[]; acr?: string }, policy: MfaPolicy | undefined): boolean {
+  if (!policy) return identity.amr.includes('mfa');
+  return identity.amr.some((value) => policy.amr.includes(value)) || (identity.acr !== undefined && policy.acr.includes(identity.acr));
 }
 
 export class OperatorProvider {
@@ -75,6 +97,7 @@ export class OperatorProvider {
       issuer: this.config.issuer, audience: this.config.clientId, nonce: login.nonce, keys: remoteJwks(metadata.jwks_uri),
     });
     if (!identity.authTime) throw new Error('Operator identity provider did not return the sign-in time.');
+    if (this.config.mfa && !isMultiFactor(identity, this.config.mfa)) throw new OperatorAssuranceError(identity);
     if (login.stepUp) this.requireRecentSignIn(identity);
     return { identity, tokens };
   }
@@ -92,7 +115,10 @@ export class OperatorProvider {
     return { issuer: String(payload.iss), sid: payload.sid };
   }
 
-  /** A step-up must come from a login in the last five minutes. MFA is not required. */
+  /**
+   * A step-up must come from a login in the last five minutes. This checks freshness only: the second factor is
+   * checked in callback, and only when CONSOLE_OIDC_MFA_AMR or CONSOLE_OIDC_MFA_ACR is set.
+   */
   requireRecentSignIn(identity: ExternalAuthResult, now = Math.floor(Date.now() / 1000)): void {
     if (!identity.authTime || now - identity.authTime > 300 || identity.authTime > now + 60) throw new Error('Fresh operator authentication is required.');
   }

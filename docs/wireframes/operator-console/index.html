@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Operator console enhancements - wireframes</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<header class="page">
+  <h1>Operator console enhancements: wireframes</h1>
+  <p>Static wireframes for the enhancements proposed in the business analysis of the operator console (<code>apps/onengo-console</code>). They show layout, states and behaviour, not final styling. Figures are made up. Each page marks what is <b>new</b>, <b>changed</b> or <b>existing</b>, and names the backlog item (M1 to M5 must have, S1 to S6 should have) it belongs to.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+  <h2 class="sec">Screens</h2>
+  <div class="grid3">
+    <a class="tile" href="dashboard.html">
+      <h3>Home and onboarding requests <span class="ws">M1</span><span class="ws">M2</span><span class="ws">C4</span></h3>
+      <p>A landing page that lists what needs action: failed onboardings, close requests to approve, long suspensions, missing secrets. A tab listing every onboarding request. Session countdown.</p>
+      <span class="mini">New screen, one changed screen</span>
+    </a>
+    <a class="tile" href="organisation.html">
+      <h3>Organisation list and 360 view <span class="ws">S1</span><span class="ws">S5</span></h3>
+      <p>Server-side search with paging, members and last activity in the list, and a status page with admin contact, usage, impact text and a history timeline.</p>
+      <span class="mini">Two changed screens</span>
+    </a>
+    <a class="tile" href="lifecycle.html">
+      <h3>Suspend, reactivate and four-eyes close <span class="ws">M3</span></h3>
+      <p>Impact summary and an optional notice to the organisation administrator. Close is requested by one operator and approved by a second.</p>
+      <span class="mini">Changed dialogs, new Approvals screen</span>
+    </a>
+    <a class="tile" href="operators.html">
+      <h3>Operators <span class="ws">M4</span><span class="ws">S2</span><span class="ws">S3</span></h3>
+      <p>Role templates, invite by email, last sign-in, sessions, change history, re-enable, and a guard that keeps two administrators active.</p>
+      <span class="mini">Changed list and detail, one new dialog</span>
+    </a>
+    <a class="tile" href="activity.html">
+      <h3>Activity <span class="ws">M5</span></h3>
+      <p>Action, organisation and operator filters, paging with a true total, readable action names and detail, a Security events tab and an honest CSV export.</p>
+      <span class="mini">Changed screen, one new tab</span>
+    </a>
+    <a class="tile" href="sign-in.html">
+      <h3>Organisation sign-in <span class="ws">S4</span></h3>
+      <p>One MFA verification and one reason cover a reviewed batch of changes, applied together or not at all.</p>
+      <span class="mini">Changed screen</span>
+    </a>
+    <a class="tile" href="onboarding.html">
+      <h3>Onboard an organisation <span class="ws">S6</span></h3>
+      <p>Generated request ID, live code check, pick-lists, module checklist, saved draft, and an invitation state with Resend.</p>
+      <span class="mini">Changed screen</span>
+    </a>
+  </div>
+
+  <h2 class="sec">How an operator moves through them</h2>
+  <div class="notes">
+    <ol>
+      <li>The operator signs in with MFA and lands on <b>Home</b>. A failed onboarding is at the top, and a Retry button is one click away.</li>
+      <li>To act on an organisation, they open its <b>360 view</b>, read the contact, usage and history, then use <b>Lifecycle</b>. A suspend is one person. A close goes to a second operator through <b>Approvals</b>.</li>
+      <li>A new customer is set up through <b>Onboarding</b>. If the invitation fails, the problem shows on Home and the operator resends it.</li>
+      <li>When the customer asks for a Microsoft or Okta sign-in, the operator opens <b>Sign-in</b>, verifies once, edits several settings, and applies them with one reason.</li>
+      <li>A manager keeps the team in order on <b>Operators</b> (invite, role, re-enable, end sessions). A security reviewer reads <b>Activity</b> and Security events.</li>
+    </ol>
+  </div>
+
+  <h2 class="sec">Backlog items shown</h2>
+  <table class="t">
+    <thead><tr><th>Item</th><th>Enhancement</th><th>Page</th><th>New server work</th></tr></thead>
+    <tbody>
+      <tr><td>M1</td><td>Attention dashboard</td><td><a href="dashboard.html">Home</a></td><td>Counts and attention query</td></tr>
+      <tr><td>M2</td><td>Onboarding requests list</td><td><a href="dashboard.html">Home and requests</a></td><td>List route for onboarding requests</td></tr>
+      <tr><td>M3</td><td>Four-eyes close, impact summary</td><td><a href="lifecycle.html">Lifecycle</a></td><td>Close-request table and routes, expiry</td></tr>
+      <tr><td>M4</td><td>Re-enable, last-administrator guard, richer detail</td><td><a href="operators.html">Operators</a></td><td>Enable route, guard rule, session list</td></tr>
+      <tr><td>M5</td><td>Audit filters, paging, security events, CSV notice</td><td><a href="activity.html">Activity</a></td><td>Paging and total, event storage for refusals</td></tr>
+      <tr><td>S1</td><td>Organisation 360 view</td><td><a href="organisation.html">Organisation</a></td><td>Counts and admin contact on the status response</td></tr>
+      <tr><td>S2</td><td>Role templates</td><td><a href="operators.html">Operators</a></td><td>None, maps to the nine existing actions</td></tr>
+      <tr><td>S3</td><td>Invite by email</td><td><a href="operators.html">Operators</a></td><td>Invitation token, link on first sign-in</td></tr>
+      <tr><td>S4</td><td>Batch sign-in changes</td><td><a href="sign-in.html">Sign-in</a></td><td>One request that applies a list of changes</td></tr>
+      <tr><td>S5</td><td>Server-side search and paging</td><td><a href="organisation.html">Organisation</a></td><td>Offset and total on the list routes</td></tr>
+      <tr><td>S6</td><td>Onboarding hardening</td><td><a href="onboarding.html">Onboarding</a></td><td>Code check, resend invitation</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="sec">Open points the wireframes depend on</h2>
+  <div class="notes">
+    <ul>
+      <li><b>Who may approve a close.</b> The flow assumes at least two people hold the <code>close</code> grant. With one, close is blocked, so the Operators page warns about it.</li>
+      <li><b>Notice wording.</b> The text sent to an organisation's administrator on suspend, reactivate and close needs an owner and translations.</li>
+      <li><b>Length of the sign-in change window.</b> Five minutes today. The batch flow proposes ten. This is a security decision.</li>
+      <li><b>Role split.</b> The Support, Operations, Security and Admin matrix is a proposal and needs stakeholder review.</li>
+      <li><b>Invitation identity.</b> Invite by email assumes the console's identity provider returns a verified email that can be matched on first sign-in. If it does not, the subject ID stays.</li>
+      <li><b>Security events.</b> They store a hash of the subject and the client address. Retention for these rows needs agreeing.</li>
+      <li><b>Localisation.</b> Console text is English only today. New text follows, and moving the console onto the locale pipeline is a separate item.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

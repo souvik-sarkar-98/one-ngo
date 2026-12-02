@@ -24,7 +24,7 @@ import { guard } from './save/rules.js';
 import { evalTest, scope } from './save/scope.js';
 import { failedScripts, guardScripts, logScripts } from './save/script.js';
 import { afterSaveScripts, applyEffects, auditScriptEffects, hold, runScript } from './save/script-run.js';
-import { uniqueAndPatternIssues, uniqueHolder } from './save/unique.js';
+import { heldUniqueIssues, lockUniqueValues, uniqueAndPatternIssues, uniqueHolder } from './save/unique.js';
 import { linkRecordFiles, write } from './save/write.js';
 import { ScriptFailure } from '../../domain/script-failure.js';
 import type { RecordLookups } from './ports/record-lookups.js';
@@ -533,6 +533,8 @@ export class RecordService {
       const current = this.opened(type, stored);
       if (current.version !== expectedVersion) throw conflict(CHANGED);
       const issues: FieldIssue[] = [];
+      const held = (f: FieldDef) => current.data[f.key] !== undefined && current.data[f.key] !== null && current.data[f.key] !== '';
+      await lockUniqueValues(this.uniqueLookup(), tx, type, type.fields.filter((f) => f.unique && held(f)), current.data);
       for (const f of type.fields) {
         const v = current.data[f.key];
         if (v === undefined || v === null || v === '') continue;
@@ -842,6 +844,7 @@ export class RecordService {
       receipts: this.receipts,
       sensitive: this.sensitive,
       checkUniqueAndPatterns: (...args) => this.checkUniqueAndPatterns(...args),
+      recheckUnique: (tx, type, data, previous, recordId) => heldUniqueIssues(this.uniqueLookup(), tx, type, data, previous, recordId),
       linkFiles: (...args) => this.linkFiles(...args),
       scriptInputs: (...args) => this.scriptInputs(...args),
       nested: {

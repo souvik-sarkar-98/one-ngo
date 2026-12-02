@@ -181,6 +181,7 @@ export class PrivacyService {
     const reason = input.reason ?? 'subject_request';
     const types = new Map((await this.defs.list(ctx.tenantId, 'recordType')).map((d) => [d.key, d.body]));
     return this.tx.withTenant(ctx.tenantId, async (tx) => {
+      await this.store.allowLongErasure(tx);
       await this.store.lockSubject(tx, kind, id);
       const done = await this.store.erasure(tx, kind, id);
       if (done) return view(done, true);

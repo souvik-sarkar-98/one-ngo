@@ -4,6 +4,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fillAdministrativeUrls, runtimeConnectionString } from '../../../../utilities/sandbox/local-database.mjs';
@@ -62,7 +63,13 @@ if (!process.env.RUNTIME_DATABASE_URL?.trim()) {
 process.env.PORT = String(port ?? process.env.PORT ?? 8080);
 if (port || !process.env.PUBLIC_BASE_URL?.trim()) process.env.PUBLIC_BASE_URL = `http://localhost:${process.env.PORT}`;
 
-const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+let tsx;
+try {
+  tsx = createRequire(import.meta.url).resolve('tsx/cli');
+} catch {
+  fail('Install dependencies at the repository root (npm install).');
+}
+const child = spawn(process.execPath, [tsx, 'watch', '--clear-screen=false', 'src/main.ts'], {
   cwd: serverDir,
   env: process.env,
   stdio: 'inherit',

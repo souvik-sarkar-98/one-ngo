@@ -17,6 +17,7 @@ export {
   openServerDatabase,
   paymentProvidersFromEnvironment,
   pwnedPasswordsApiBaseFromEnvironment,
+  retentionPeriodsFromEnvironment,
   watchMemory,
   type Database,
 } from '../composition/entry.js';

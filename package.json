@@ -27,6 +27,8 @@
     "deploy:prepare:dev": "npm run deploy:prepare:dev --workspace @onengo/server",
     "fields:reencrypt": "npm run fields:reencrypt --workspace @onengo/server",
     "fields:reencrypt:dev": "npm run fields:reencrypt:dev --workspace @onengo/server",
+    "indexes:build": "npm run indexes:build --workspace @onengo/server",
+    "indexes:build:dev": "npm run indexes:build:dev --workspace @onengo/server",
     "measure": "node utilities/measure.mjs",
     "measure:web": "node utilities/measure.mjs web",
     "measure:db": "node utilities/measure.mjs db",

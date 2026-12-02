@@ -46,6 +46,10 @@ export function organisationOperations(services: OrganisationOperationsDeps, pat
     const pkg = await loadModulePackage(join(paths.modules, key), services.schemas);
     return (await services.definitions.unpublishedBase(pkg.manifest.key, pkg.definitions)).length ? undefined : pkg.manifest;
   };
+  const catalogue = async () => {
+    const found = await Promise.all((await readdir(paths.modules)).filter((key) => /^[a-z][a-z0-9-]{0,39}$/.test(key)).map((key) => shipped(key).catch(() => undefined)));
+    return found.filter((m): m is NonNullable<typeof m> => !!m);
+  };
   return {
     onboarding: new OrganisationOnboardingService(
       transactions(services.db),
@@ -56,6 +60,7 @@ export function organisationOperations(services: OrganisationOperationsDeps, pat
       services.ledger,
       shipped,
       services.logger,
+      catalogue,
     ),
     lifecycle: new OrganisationLifecycleService(owner.organisations, services.logger),
     signIn: new OrganisationSignInService(
@@ -65,6 +70,7 @@ export function organisationOperations(services: OrganisationOperationsDeps, pat
       signIn.sharedProviders ?? services.oidc.installationProviderSummaries(),
       signIn.http,
       services.logger,
+      (work) => services.db.unit(work),
     ),
   };
 }

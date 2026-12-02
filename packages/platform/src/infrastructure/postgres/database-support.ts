@@ -28,6 +28,15 @@ export class UnsupportedDatabaseError extends Error {
   }
 }
 
+const UNREACHABLE_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH']);
+
+/** Whether an error means the database could not be reached or dropped the connection, rather than refusing a statement. */
+export function databaseUnreachable(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  if (typeof code === 'string' && (UNREACHABLE_CODES.has(code) || /^(08|57P0[1-3])/.test(code))) return true;
+  return error instanceof Error && /Connection terminated|timeout exceeded when trying to connect/i.test(error.message);
+}
+
 /** Log fields for a start-up failure: the refused scheme, if any. */
 export function unsupportedFields(error: unknown): { scheme?: string } {
   return error instanceof UnsupportedDatabaseError && error.scheme ? { scheme: error.scheme } : {};

@@ -23,6 +23,25 @@ p { line-height: 1.45; }
 .seg button.on { background: var(--brand-tint-strong); color: var(--brand); font-weight: 700; }
 .list { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--card-radius); overflow: hidden; }
 .list .line, .list button.line, a.line { display: flex; justify-content: space-between; gap: 8px; width: 100%; margin: 0; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--row-line); border-radius: 0; background: var(--card); color: inherit; text-align: left; text-decoration: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.tile { display: block; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: var(--notice-radius); color: inherit; text-decoration: none; }
+.tile span { display: block; font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tile b { display: block; margin-top: 2px; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.tile.ok { border-left-color: var(--ok); }
+.tile.warn { border-left-color: var(--warn); }
+.tile.bad { border-left-color: var(--error-color); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 0 0 12px; }
+.tabs a { padding: 8px 14px; font-size: .8rem; font-weight: 600; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a.on { color: var(--brand); border-bottom-color: var(--brand); }
+.list .line.attn { align-items: center; }
+.list .line .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.open { font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; font-size: .75rem; color: var(--muted); flex-wrap: wrap; }
+.pager .pages { display: flex; gap: 6px; }
+.history { margin: 0; padding: 0 0 0 14px; list-style: none; border-left: 2px solid var(--line); }
+.history li { position: relative; padding: 0 0 10px 12px; font-size: .8rem; }
+.history li::before { content: ''; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--card); border: 2px solid var(--brand); }
+.history li span { display: block; color: var(--muted); font-size: .72rem; }
 tr.click { cursor: pointer; }
 .bar { position: sticky; bottom: 12px; display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--notice-radius); box-shadow: var(--panel-shadow); }
 .intro { margin: 0 0 10px; color: var(--muted); font-size: .75rem; line-height: 1.4; }
@@ -42,3 +61,14 @@ tr.click { cursor: pointer; }
 @media (min-width: 760px) {
   .rows { display: none; }
 }
+
+/* Sign-in countdown: stays above the page so a long form is not lost without notice. */
+.session-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; background: var(--warn-bg, #fff4e5); border: 1px solid var(--warn, #b26a00); border-radius: var(--notice-radius); font-size: .8rem; }
+fieldset { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--notice-radius); }
+/* A problem under one field. The control itself is marked with aria-invalid, so the colour is not the only cue. */
+.field-error { display: block; margin-top: 4px; color: var(--error-color); font-size: var(--help-size); font-weight: 400; }
+:where(input, select, textarea)[aria-invalid='true'] { border-color: var(--error-color); }
+fieldset legend { padding: 0 6px; font-size: .75rem; font-weight: 700; color: var(--muted); }
+.view { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

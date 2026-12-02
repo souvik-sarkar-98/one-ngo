@@ -26,6 +26,7 @@ export const silentLogger: Logger = { log: () => undefined };
 export const ALERT = {
   outboxFailedPermanently: 'outbox.failed_permanently',
   jobFailed: 'job.failed',
+  managedIndexFailed: 'index.build_failed',
   httpUnhandledError: 'http.unhandled_error',
   memoryHigh: 'memory.high',
   operatorSignInRefused: 'operator.sign_in_refused',

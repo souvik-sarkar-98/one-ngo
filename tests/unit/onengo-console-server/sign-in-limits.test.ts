@@ -71,7 +71,6 @@ describe('operator sign-in refusals', () => {
   it('logs an invalid or reused login state as a refusal', async () => {
     const { app, logger } = server({ store: { consumeLogin: vi.fn(async () => undefined) } });
     const response = await app.inject({ method: 'GET', url: '/op/auth/callback?code=c&state=s' });
-    // The shared error handler answers any message containing "invalid" with 403.
     expect(response.statusCode).toBe(403);
     expect(logger.entries).toContainEqual(expect.objectContaining({
       severity: 'WARNING',

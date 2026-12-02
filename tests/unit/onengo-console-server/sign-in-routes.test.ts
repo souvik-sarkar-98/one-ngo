@@ -104,4 +104,24 @@ describe('console sign-in routes', () => {
     expect(s.app.hasRoute({ method: 'POST', url: '/op/organisations/:code/sign_in' })).toBe(false);
     expect(s.app.hasRoute({ method: 'POST', url: '/op/organisations/:code/suspend' })).toBe(true);
   });
+
+  it('skips step-up verification and reports stepUpRequired=false when requireStepUp is false', async () => {
+    const store = { session: vi.fn().mockResolvedValue(session(['sign_in'])), consumeStepUp: vi.fn() };
+    const signIn = { savePolicy: vi.fn().mockResolvedValue(view) };
+    open = buildOperatorServer({
+      store: store as never,
+      provider: { config: { issuer: 'https://id.example/' } } as never,
+      control: { signIn } as never,
+      requireStepUp: false,
+    });
+    const sessionRes = await open.inject({ method: 'GET', url: '/op/auth/session', headers: cookie });
+    expect(sessionRes.statusCode).toBe(200);
+    expect(sessionRes.json().stepUpRequired).toBe(false);
+
+    const policy = { passwordEnabled: true, emailCodeEnabled: false, minimumAssurance: 'aal1' };
+    const res = await open.inject({ method: 'PUT', url: '/op/organisations/asha/sign-in/policy', headers: write, payload: { reason: 'No MFA', policy } });
+    expect(res.statusCode).toBe(200);
+    expect(store.consumeStepUp).not.toHaveBeenCalled();
+    expect(signIn.savePolicy).toHaveBeenCalledWith(expect.anything(), 'asha', policy, 'No MFA', undefined);
+  });
 });

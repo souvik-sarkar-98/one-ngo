@@ -1,7 +1,10 @@
+import { sql } from 'kysely';
 import { SYSTEM_ACTOR_PREFIX, type Database, type SqlExecutor } from '../../db.js';
 import { typed } from '../../kysely.js';
 import { NOW } from '../../sql-fragments.js';
-import type { OrganisationLifecycle, OperatorAuditActor, TenantStatus, OnboardingState, InvitationState, OnboardingRow } from '../../../../domain/organisations/ports/organisation-directory.js';
+import type {
+  ApprovalResult, OrganisationLifecycle, OperatorAuditActor, TenantStatus, OnboardingState, InvitationState, OnboardingRow,
+} from '../../../../domain/organisations/ports/organisation-directory.js';
 
 const selectOnboarding = (tx: SqlExecutor) =>
   typed(tx)
@@ -19,11 +22,18 @@ const selectOnboarding = (tx: SqlExecutor) =>
       'failure_code',
       'failure_message',
       'requested_by',
+      'requested_by_operator_id',
       'created_at',
       'updated_at',
       'completed_at',
+      'approval_expires_at',
+      'approval_decision',
+      'decided_by',
+      'decided_by_operator_id',
+      'decided_at',
+      'decision_reason',
     ])
-    .$narrowType<{ state: OnboardingState; invitation: InvitationState }>();
+    .$narrowType<{ state: OnboardingState; invitation: InvitationState; approval_decision: OnboardingRow['approval_decision'] }>();
 
 const selectOrganisation = (tx: SqlExecutor) =>
   typed(tx)
@@ -108,7 +118,7 @@ export function pgOrganisationLifecycle(db: Database): OrganisationLifecycle {
       });
       return Boolean(row.tenant || row.request);
     },
-    startOnboarding({ requestId, code, input, inputSha256, operator }) {
+    startOnboarding({ requestId, code, input, inputSha256, operator, approval, reason }) {
       return db.asSystem(async (tx) => {
         const inserted = await typed(tx)
           .insertInto('organisation_onboarding')
@@ -121,12 +131,83 @@ export function pgOrganisationLifecycle(db: Database): OrganisationLifecycle {
             updated_by: operator.display,
             requested_by_operator_id: operator.operatorId,
             updated_by_operator_id: operator.operatorId,
+            ...(approval ? { state: 'awaiting_approval', approval_expires_at: approval.expiresAt } : {}),
           })
           .onConflict((oc) => oc.column('request_id').doNothing())
           .returning('request_id')
           .executeTakeFirst();
-        if (inserted) await platformAudit(tx, { operator, action: 'onboarding.requested', requestId, detail: { code } });
+        if (inserted) {
+          await platformAudit(tx, {
+            operator,
+            action: approval ? 'onboarding.approval_requested' : 'onboarding.requested',
+            requestId,
+            detail: { code, ...(approval ? { expiresAt: approval.expiresAt.toISOString() } : {}), ...(reason ? { reason } : {}) },
+          });
+        }
         return (await selectOnboarding(tx).where('request_id', '=', requestId).executeTakeFirstOrThrow()) as OnboardingRow;
+      });
+    },
+    async operatorsWith(action) {
+      const row = await db.asSystem((tx) =>
+        typed(tx)
+          .selectFrom('operator_account as a')
+          .innerJoin('operator_grant as g', 'g.operator_id', 'a.id')
+          .where('a.status', '=', 'active')
+          .where('g.action', '=', action)
+          .where('g.revoked_at', 'is', null)
+          .select(sql<number>`count(distinct a.id)::int`.as('n'))
+          .executeTakeFirst(),
+      );
+      return Number(row?.n ?? 0);
+    },
+    decideApproval(requestId, operator, decision, reason) {
+      return db.asSystem(async (tx): Promise<ApprovalResult> => {
+        const k = typed(tx);
+        // The lock keeps two decisions on one request apart: the second reads what the first left.
+        const row = await selectOnboarding(tx)
+          .select(sql<boolean>`approval_expires_at <= now()`.as('lapsed'))
+          .where('request_id', '=', requestId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!row) return { result: 'not_found' };
+        if (row.state !== 'awaiting_approval') return { result: 'not_waiting', state: row.state };
+        if (row.lapsed) {
+          await k
+            .updateTable('organisation_onboarding')
+            .set({ state: 'expired', approval_decision: 'expired', decided_at: NOW, updated_by: operator.display, updated_by_operator_id: operator.operatorId, updated_at: NOW })
+            .where('request_id', '=', requestId)
+            .execute();
+          await platformAudit(tx, { operator, action: 'onboarding.expired', requestId, detail: { code: row.organisation_code } });
+          return { result: 'expired' };
+        }
+        // A request made without an operator account (a deployment script) is compared by name.
+        const requester = row.requested_by_operator_id ?? row.requested_by;
+        const decider = operator.operatorId ?? operator.display;
+        if (decision === 'cancelled' ? requester !== decider : requester === decider) {
+          return { result: decision === 'cancelled' ? 'not_requester' : 'same_person' };
+        }
+        await k
+          .updateTable('organisation_onboarding')
+          .set({
+            state: decision === 'approved' ? 'provisioning' : decision,
+            approval_decision: decision,
+            decided_by: operator.display,
+            decided_by_operator_id: operator.operatorId,
+            decided_at: NOW,
+            decision_reason: reason,
+            updated_by: operator.display,
+            updated_by_operator_id: operator.operatorId,
+            updated_at: NOW,
+          })
+          .where('request_id', '=', requestId)
+          .execute();
+        await platformAudit(tx, {
+          operator,
+          action: `onboarding.${decision}`,
+          requestId,
+          detail: { code: row.organisation_code, requestedBy: row.requested_by, ...(reason ? { reason } : {}) },
+        });
+        return { result: 'decided', row: (await selectOnboarding(tx).where('request_id', '=', requestId).executeTakeFirstOrThrow()) as OnboardingRow };
       });
     },
     createTenant(requestId, operator, o) {
@@ -266,6 +347,18 @@ export function pgOrganisationLifecycle(db: Database): OrganisationLifecycle {
         await platformAudit(tx, { operator, action, tenantId, detail });
         await tenantAudit(tx, tenantId, operator, action, detail);
       });
+    },
+    async rename(tenantId, names) {
+      await db.asSystem((tx) =>
+        typed(tx)
+          .updateTable('tenant')
+          .set((eb) => ({
+            name: eb.fn.coalesce(eb.val(names.name ?? null), 'name'),
+            legal_name: eb.fn.coalesce(eb.val(names.legalName ?? null), 'legal_name'),
+          }))
+          .where('id', '=', tenantId)
+          .executeTakeFirstOrThrow(),
+      );
     },
     async audit(filter, limit) {
       const rows = await db.asSystem((tx) =>

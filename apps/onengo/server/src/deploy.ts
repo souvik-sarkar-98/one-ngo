@@ -1,10 +1,12 @@
 import {
   DEFAULT_SHIPPED_MODULES,
   PATHS,
+  buildManagedIndexes,
   createLogger,
   databaseFailureFields,
   deployStepOptions,
   encryptionKeysFromEnvironment,
+  managedIndexExitCode,
   openDeployDatabase,
   prepareDeployment,
   queueSensitiveFieldReencryption,
@@ -35,15 +37,20 @@ try {
   process.exit(1);
 }
 try {
-  const result = await prepareDeployment(db, { shippedModules: shippedModules(process.env.SHIPPED_MODULES), paths: PATHS });
-  logger.log('INFO', 'deployment prepared', {
-    migrations: result.migrations.join(', ') || 'none',
-    modules: result.modules.map((m) => `${m.manifest.key}@${m.manifest.version}`).join(', ') || 'none',
-  });
-  if (options.reencryptSensitiveFields) {
-    const queued = await queueSensitiveFieldReencryption(db, encryptionKeysFromEnvironment(process.env, required), logger, PATHS);
-    logger.log('INFO', 'sensitive field re-encryption queued', { ...queued });
+  if (!options.managedIndexesOnly) {
+    const result = await prepareDeployment(db, { shippedModules: shippedModules(process.env.SHIPPED_MODULES), paths: PATHS });
+    logger.log('INFO', 'deployment prepared', {
+      migrations: result.migrations.join(', ') || 'none',
+      modules: result.modules.map((m) => `${m.manifest.key}@${m.manifest.version}`).join(', ') || 'none',
+    });
+    if (options.reencryptSensitiveFields) {
+      const queued = await queueSensitiveFieldReencryption(db, encryptionKeysFromEnvironment(process.env, required), logger, PATHS);
+      logger.log('INFO', 'sensitive field re-encryption queued', { ...queued });
+    }
   }
+  // Only the owner can build the managed indexes, so this step builds them, right after the migrations.
+  const run = await buildManagedIndexes(db, logger, PATHS);
+  if (options.managedIndexesOnly) process.exitCode = managedIndexExitCode(run);
 } catch (error) {
   logger.log('CRITICAL', 'Preparing the deployment failed', {}, error);
   process.exitCode = 1;

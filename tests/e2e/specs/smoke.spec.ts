@@ -136,7 +136,8 @@ test('MT-KEY-01 an API key secret works once, then revoke refuses it', async ({ 
   await created.getByRole('button', { name: label('ui.admin.keys.done') }).click();
   await page.reload();
   await expect(page.getByText(label('ui.admin.keys.copyNow'))).toHaveCount(0);
-  await expect(page.getByText(token!)).toHaveCount(0);
+  // Polled as a count, so a failure never prints the secret in the locator.
+  await expect.poll(() => page.getByText(token!).count(), { message: 'the secret is not shown again' }).toBe(0);
 
   await page.getByRole('row', { name: keyName }).getByRole('button', { name: label('ui.common.moreActions') }).click();
   await page.getByRole('menuitem', { name: label('ui.admin.keys.revoke') }).click();

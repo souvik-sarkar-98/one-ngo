@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import type { ConsentEvent, ErasureRow, PrivacyStore, StoredRecord } from '../../../application/privacy/ports/privacy-store.js';
+import { allowLongRunning, LONG_RUNNING } from '../long-running.js';
 import { pg } from '../tx.js';
 
 const TENANT = sql<string>`app_tenant()`;
@@ -49,6 +50,7 @@ export function postgresPrivacyStore(): PrivacyStore {
     async lockSubject(tx, kind, subjectId) {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`privacy:${kind}:${subjectId}`} || app_tenant()::text, 0))`.execute(pg(tx));
     },
+    allowLongErasure: (tx) => allowLongRunning(pg(tx), LONG_RUNNING.erasure),
 
     async addConsent(tx, e) {
       const row = await pg(tx)
