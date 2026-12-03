@@ -12,12 +12,18 @@
  *    Creates the four login roles that the deployed servers connect with, and
  *    makes each one a member of its group role:
  *
- *      Login                          Group role           GitHub secret (stage)      Read by the server as
- *      -----------------------------  -------------------  -------------------------  ---------------------------
- *      ngo_main_system_stage_login          ngo_main_system      SYSTEM_DATABASE_URL        SYSTEM_DATABASE_URL
- *      ngo_main_runtime_stage_login         ngo_main_runtime     RUNTIME_DATABASE_URL       RUNTIME_DATABASE_URL
- *      ngo_operator_stage_login             ngo_operator         CONSOLE_SYSTEM_DATABASE_URL       CONSOLE_SYSTEM_DATABASE_URL
- *      ngo_operator_runtime_stage_login     ngo_operator_runtime CONSOLE_RUNTIME_DATABASE_URL        CONSOLE_RUNTIME_DATABASE_URL
+ *      Login                             Group role            GitHub secret (stage)         Read by the server as
+ *      --------------------------------  --------------------  ----------------------------  ----------------------------
+ *      ngo_main_system_stage_login       ngo_main_system       SYSTEM_DATABASE_URL           SYSTEM_DATABASE_URL
+ *      ngo_main_runtime_stage_login      ngo_main_runtime      RUNTIME_DATABASE_URL          RUNTIME_DATABASE_URL
+ *      ngo_operator_stage_login          ngo_operator          CONSOLE_SYSTEM_DATABASE_URL   CONSOLE_SYSTEM_DATABASE_URL
+ *      ngo_operator_runtime_stage_login  ngo_operator_runtime  CONSOLE_RUNTIME_DATABASE_URL  CONSOLE_RUNTIME_DATABASE_URL
+ *
+ *    The login names carry _stage because roles belong to the whole PostgreSQL
+ *    server, not to one database. Production uses the same names without the
+ *    suffix (utilities/access/002_create-serving-logins_prod.sql), which is what
+ *    .env.example and docs/ show. 003_stage_prod_access_refine.sql grants each
+ *    set of logins access to its own database only.
  *
  *    The GitHub secret names are mapped to the server names by
  *    .github/workflows/deploy-gcp.yml in the deploy repository. Use the GitHub
