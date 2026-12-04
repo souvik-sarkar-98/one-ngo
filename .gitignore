@@ -20,3 +20,6 @@ utilities/migration-samples/
 # Word lock and temp files
 ~$*
 ~WRL*.tmp
+*.env
+.env
+.env.cloud

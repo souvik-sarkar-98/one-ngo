@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard and onboarding requests - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Dashboard and onboarding requests</b></nav>
+<header class="page">
+  <h1>Attention dashboard and onboarding requests <span class="ws">M1</span><span class="ws">M2</span><span class="ws">C4</span></h1>
+  <p>Today the console opens on a flat list of organisations, and a failed onboarding can only be reached by typing its request ID. The new Home page shows what needs action, and a new Onboarding requests tab lists every request so failed ones can be found and retried. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. Home: what needs attention</h2>
+<p class="sub">The landing page after sign-in. Every tile and list item only appears when the operator holds the matching grant, so a look-up-only operator sees counts but no Retry button.</p>
+
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/home</span></div>
+  <div class="scr console" style="min-height:700px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="pill" title="Session">Session 7h 12m left</span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv on is-new"><span class="g">&#8962;</span>Home <span class="pin n">1</span></div>
+        <div class="nv is-chg"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv is-new"><span class="g">&#10003;</span>Approvals <span class="cnt">1</span></div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+        <div class="sep"></div>
+        <div class="nv"><span class="g">&#8618;</span>Sign out</div>
+      </div>
+      <div class="main">
+        <div class="crumbs">Home</div>
+        <div class="pagehead"><h1>Home</h1><span class="mini">Updated 10:42 &middot; <a href="#">Refresh</a></span></div>
+
+        <div class="kpis is-new" style="margin-bottom:14px">
+          <div class="kpi link ok"><span>Active organisations</span><b>42</b><small>+2 this month</small></div>
+          <div class="kpi link warn"><span>Suspended</span><b>3</b><small>1 for over 30 days</small></div>
+          <div class="kpi link bad"><span>Failed onboardings</span><b>2</b><small>Need a retry or a close</small></div>
+          <div class="kpi link"><span>Closed</span><b>5</b><small>Kept for retention</small></div>
+        </div>
+
+        <div class="split">
+          <div class="attn is-new">
+            <h3>Needs attention <span class="pin n">2</span><span class="badge bad">6</span></h3>
+            <div class="it"><span class="ic bad">!</span><div class="tx"><b>riverbank &middot; onboarding failed at "invitation"</b><span>Request onboard-2026-11-30 &middot; 2 days ago &middot; "Email could not be delivered"</span></div><span class="btn sm primary">Retry</span><span class="btn sm">Open</span></div>
+            <div class="it"><span class="ic bad">!</span><div class="tx"><b>sunrise-trust &middot; onboarding failed at "modules"</b><span>Request onboard-2026-11-28 &middot; 4 days ago</span></div><span class="btn sm primary">Retry</span><span class="btn sm">Open</span></div>
+            <div class="it"><span class="ic info">&#10003;</span><div class="tx"><b>Close request awaiting your approval</b><span>greenfield &middot; requested by A. Rao &middot; 3 hours ago</span></div><span class="btn sm primary">Review</span></div>
+            <div class="it"><span class="ic warn">&#9203;</span><div class="tx"><b>hopeful-hands suspended for 41 days</b><span>Reason: "Unpaid subscription" &middot; by M. Iyer</span></div><span class="btn sm">Open</span></div>
+            <div class="it"><span class="ic warn">&#128273;</span><div class="tx"><b>lakeview &middot; own sign-in provider has no secret stored</b><span>Members using it cannot sign in</span></div><span class="btn sm">Fix</span></div>
+            <div class="it"><span class="ic warn">&#9786;</span><div class="tx"><b>Temporary operator "J. Das" not used yet</b><span>Created 9 days ago</span></div><span class="btn sm">Open</span></div>
+          </div>
+          <div class="stack">
+            <div class="attn is-new">
+              <h3>Recent activity <a href="activity.html" style="font-weight:600;font-size:12px">All activity</a></h3>
+              <div class="it"><div class="tx"><b>Organisation reactivated</b><span>cedar-school &middot; M. Iyer &middot; 09:58</span></div></div>
+              <div class="it"><div class="tx"><b>Organisation onboarded</b><span>lakeview &middot; A. Rao &middot; yesterday</span></div></div>
+              <div class="it"><div class="tx"><b>Operator granted "Sign-in changes"</b><span>P. Nair &middot; S. Sarkar &middot; yesterday</span></div></div>
+            </div>
+            <div class="attn is-new">
+              <h3>Security <span class="badge warn">3 this week</span></h3>
+              <div class="it"><div class="tx"><b>3 refused console sign-ins</b><span>Unknown account &middot; last 2 days ago</span></div><a href="activity.html" class="btn sm">View</a></div>
+            </div>
+          </div>
+        </div>
+        <div class="toast is-new"><span><b>Your session ends in 10 minutes.</b> <span class="pin n">3</span></span><span class="btn sm">Stay signed in</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <h3>What changes</h3>
+  <ol>
+    <li><span class="pin n">1</span> <b>Home is the new landing page.</b> It replaces the organisation list as the first screen. The list stays one click away under Organisations.</li>
+    <li><span class="pin n">2</span> <b>Needs attention</b> combines failed onboardings (with a Retry button for operators holding <code>retry</code>), close requests waiting for the viewer's approval, long suspensions, providers with a missing secret and temporary operators not yet used. Each item is a link to the thing to fix.</li>
+    <li><span class="pin n">3</span> <b>Session countdown.</b> Today the 8-hour session ends without warning. A pill in the top bar shows time left, and a toast appears at 10 minutes with Stay signed in, which re-authenticates without losing the open form.</li>
+  </ol>
+</div>
+
+<h2 class="sec">2. Organisations: new Onboarding requests tab <span class="ws">M2</span></h2>
+<p class="sub">The Organisations page gains tabs. The existing list stays as the first tab, with search and status filter done on the server. The new tab lists every onboarding request, newest first.</p>
+
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/organisations/requests</span></div>
+  <div class="scr console" style="min-height:560px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv on"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals <span class="cnt">1</span></div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs">Organisations</div>
+        <div class="pagehead"><h1>Organisations</h1><span class="btn primary sm">Onboard an organisation</span></div>
+        <div class="tabs"><span class="tab">Organisations <em>50</em></span><span class="tab on is-new">Onboarding requests <em>9</em> <span class="pin n">1</span></span></div>
+        <div class="bar is-new"><div class="inp"><span class="ph">Search by request ID, code or requester</span><span>&#9906;</span></div></div>
+        <div class="chips is-new"><span class="chip">All 9</span><span class="chip">In progress 1</span><span class="chip on">Failed 2</span><span class="chip">Completed 6</span></div>
+        <table class="t">
+          <thead><tr><th>Request</th><th>Organisation</th><th>State</th><th>Step</th><th>Invitation</th><th>Requested by</th><th>Age</th><th></th></tr></thead>
+          <tbody>
+            <tr class="hl"><td><code>onboard-2026-11-30</code></td><td>riverbank</td><td><span class="badge bad">Failed</span></td><td>Invitation</td><td><span class="badge warn">Not delivered</span></td><td>A. Rao</td><td>2 days</td><td class="acts"><span class="btn sm primary">Retry</span><span class="btn sm link">Open</span></td></tr>
+            <tr class="hl"><td><code>onboard-2026-11-28</code></td><td>sunrise-trust</td><td><span class="badge bad">Failed</span></td><td>Modules</td><td><span class="badge off">Pending</span></td><td>M. Iyer</td><td>4 days</td><td class="acts"><span class="btn sm primary">Retry</span><span class="btn sm link">Open</span></td></tr>
+          </tbody>
+        </table>
+        <p class="hint">The filter above is set to Failed. In progress, Completed and All show the other rows. Raw values such as <code>provisioning_failed</code> are replaced by plain words.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Onboarding requests tab.</b> Each row links to the existing organisation status page, so Retry, failure message and history behave as today. Retry is shown only to operators with <code>retry</code>.</li>
+  </ol>
+</div>
+
+<h2 class="sec">3. Home on a phone</h2>
+<div class="phone">
+  <div class="scr console">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="main">
+      <div class="pagehead"><h1>Home</h1></div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr">
+        <div class="kpi link ok"><span>Active</span><b>42</b></div>
+        <div class="kpi link warn"><span>Suspended</span><b>3</b></div>
+        <div class="kpi link bad"><span>Failed</span><b>2</b></div>
+        <div class="kpi link"><span>Closed</span><b>5</b></div>
+      </div>
+      <div class="attn" style="margin-top:12px">
+        <h3>Needs attention <span class="badge bad">6</span></h3>
+        <div class="it"><span class="ic bad">!</span><div class="tx"><b>riverbank: onboarding failed</b><span>2 days ago</span></div><span class="btn sm primary">Retry</span></div>
+        <div class="it"><span class="ic info">&#10003;</span><div class="tx"><b>Close request to approve</b><span>greenfield</span></div><span class="btn sm primary">Review</span></div>
+      </div>
+    </div>
+    <div class="navbar"><div class="nv on"><span class="g">&#8962;</span>Home</div><div class="nv"><span class="g">&#9906;</span>Orgs</div><div class="nv"><span class="g">&#9786;</span>Operators</div><div class="nv"><span class="g">&#9776;</span>Activity</div></div>
+  </div>
+</div>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,165 @@
+name: Managed indexes
+
+# Builds the record indexes organisations need, with the release that serves
+# prod. The deploy repository (vars.DEPLOY_REPO, public) writes the tag
+# current/prod on every successful prod deploy. This run reads that tag, then
+# builds the pending indexes with that release's bundle from this repository's
+# Releases. Only the database owner can build them (CREATE INDEX CONCURRENTLY),
+# so the job uses OWNER_DATABASE_URL.
+#
+# Runs daily and by hand. This repository is on the free plan, which has no
+# environments: the owner secrets are repository secrets, and this run has no
+# reviewer gate.
+#
+# `dist/deploy.js --managed-indexes-only` exits 0 when everything is built or
+# nothing is pending, and 3 when at least one index failed to build (it prints
+# index.build_failed). A 3 fails this run, and the failed run is the alert.
+# Anything else means the database could not be reached or the step refused to run.
+#
+# Settings: vars.DEPLOY_REPO (<owner>/<name> of the deploy repository),
+# secrets.OWNER_DATABASE_URL, secrets.DB_CA_CERT (optional, for a private CA).
+
+on:
+  schedule:
+    # Daily at 03:00 UTC (08:30 IST). Scheduled runs use the default branch.
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: managed-indexes-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build managed indexes (prod)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEPLOY_REPO: ${{ vars.DEPLOY_REPO }}
+      OWNER_DATABASE_URL: ${{ secrets.OWNER_DATABASE_URL }}
+      DB_CA_CERT: ${{ secrets.DB_CA_CERT }}
+    steps:
+      - name: Check the request
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::Run from main. The environments accept no other branch."
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: serving
+        name: Find the release serving prod
+        run: |
+          set -euo pipefail
+          if ! [[ "$DEPLOY_REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Set the DEPLOY_REPO variable to <owner>/<name> of the deploy repository."
+            exit 1
+          fi
+          # The deploy repository is public, so its tags are read without a token.
+          url="https://github.com/$DEPLOY_REPO.git"
+          if [ -z "$(git ls-remote --tags "$url" refs/tags/current/prod)" ]; then
+            echo "::notice::No current/prod tag in $DEPLOY_REPO yet. The next prod deploy writes it; nothing to build with until then."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --quiet "$url" "+refs/tags/current/prod:refs/tags/current/prod"
+          version="$(git tag --list --format='%(contents:subject)' current/prod)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::current/prod names '$version', which is not a prod version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      # Replaces the deploy repository's fetch step. The bundle comes from this
+      # repository's own Release, made by its release workflow (github-actions[bot]).
+      - if: steps.serving.outputs.skip == 'false'
+        name: Fetch and check the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.serving.outputs.version }}
+        run: |
+          set -euo pipefail
+          asset="onengo-$VERSION.tgz"
+          if ! release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$VERSION" 2>/dev/null)"; then
+            echo "::error::$GITHUB_REPOSITORY has no published Release $VERSION."
+            exit 1
+          fi
+          if ! jq -e --arg bot 'github-actions[bot]' --arg a "$asset" '
+              .draft == false
+              and .author.login == $bot
+              and ([.assets[] | select((.name == $a or .name == ($a + ".sha256")) and .uploader.login == $bot)] | length) == 2
+            ' <<<"$release" >/dev/null; then
+            echo "::error::Release $VERSION is a draft, lacks $asset or $asset.sha256, or was not made by the release workflow."
+            exit 1
+          fi
+          rm -rf .release bundle
+          mkdir -p .release bundle
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir .release --pattern "$asset" --pattern "$asset.sha256"
+          (cd .release && sha256sum --check --strict "$asset.sha256")
+          tar -xzf ".release/$asset" -C bundle --no-same-owner --no-same-permissions
+          rm -rf .release
+          VERSION="$VERSION" node -e '
+            const { readFileSync, existsSync } = require("node:fs");
+            const m = JSON.parse(readFileSync("bundle/manifest.json", "utf8"));
+            if (m.version !== process.env.VERSION) {
+              console.error(`::error::bundle/manifest.json says ${m.version}; current/prod says ${process.env.VERSION}.`);
+              process.exit(1);
+            }
+            if (!existsSync("bundle/main/dist/deploy.js")) {
+              console.error("::error::The bundle has no main/dist/deploy.js.");
+              process.exit(1);
+            }
+          '
+          echo "### Release \`$VERSION\` (checked: author, sha256, manifest)" >> "$GITHUB_STEP_SUMMARY"
+
+      # A release from before the option refuses it, so this run would only fail.
+      - id: supported
+        if: steps.serving.outputs.skip == 'false'
+        name: Check the release can build indexes on its own
+        env:
+          VERSION: ${{ steps.serving.outputs.version }}
+        run: |
+          set -euo pipefail
+          if grep -rqF -- '--managed-indexes-only' bundle/main/dist; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Release $VERSION predates --managed-indexes-only. Its deploy built its indexes; nothing to do."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.supported.outputs.ok == 'true'
+        name: Build the pending indexes
+        working-directory: bundle/main
+        env:
+          VERSION: ${{ steps.serving.outputs.version }}
+        run: |
+          set -uo pipefail
+          npm install --omit=dev --no-audit --no-fund || exit 1
+          node --enable-source-maps dist/deploy.js --managed-indexes-only
+          code=$?
+          case "$code" in
+            0) echo "### Managed indexes on prod: built with \`$VERSION\`" >> "$GITHUB_STEP_SUMMARY" ;;
+            3)
+              echo "::error::At least one managed index failed to build on prod. The index.build_failed lines above name each one."
+              echo "### Managed indexes on prod: a build failed (\`$VERSION\`)" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+            *)
+              echo "::error::The index step stopped with exit $code: the database could not be reached, or the step refused to run."
+              exit "$code"
+              ;;
+          esac
+
+      - name: Remove the bundle
+        if: always()
+        run: rm -rf bundle .release

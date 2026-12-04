@@ -120,6 +120,8 @@ export interface MigrationStore {
   saveBooksResult(tx: Tx, profileId: string, result: BooksResult, applied: boolean): Promise<void>;
   /** Locks the profile row for the rest of the transaction, so the books apply once. */
   lockProfile(tx: Tx, profileId: string): Promise<ProfileRow | undefined>;
+  /** Lets this transaction run as long as a purge or the books take, past the serving login's statement limit. */
+  allowLongWork(tx: Tx): Promise<void>;
   /** The live records the given old ids of a record type became. */
   keys(tx: Tx, typeKey: string, oldIds: string[]): Promise<Map<string, KeyedRecord>>;
   /** Remembers which record an old id became, replacing an earlier one. */

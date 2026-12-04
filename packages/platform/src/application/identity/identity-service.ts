@@ -5,7 +5,7 @@ import { emailDomains } from '../../domain/identity/email-domains.js';
 import type { CredentialCrypto } from '@onengo/kernel/ports';
 import type { TenantDirectory } from '../../domain/organisations/ports/organisation-directory.js';
 import type { Actor, TenantContext } from '../../domain/ports/tenant-context.js';
-import { forbidden, notFound, PlatformError, validationFailed } from '@onengo/kernel/errors';
+import { conflict, forbidden, notFound, PlatformError, validationFailed } from '@onengo/kernel/errors';
 import { demand, demandGrant, mayGrant } from '../../domain/permissions.js';
 import type { TransactionManager, Tx } from '../../domain/ports/transaction.js';
 import { PasswordPolicy } from '../../domain/identity/password-policy.js';
@@ -700,6 +700,27 @@ export class IdentityService {
     await this.sendLink(ctx.tenantId, userId, email, 'invite', token, 7 * 24 * 60);
   }
 
+  /**
+   * Makes a one-use set-password link and returns it instead of sending it, for an organisation that cannot send
+   * email yet. Only a person who has not set a password can be given one, so this can start an account but never
+   * take over one that is in use. Earlier unused invitations stop working. The token is not kept, only its hash.
+   */
+  async issueInviteLink(ctx: TenantContext, userId: string): Promise<{ path: string; expiresInMinutes: number; email: string; displayName: string }> {
+    demand(ctx.actor, 'members:manage');
+    if (!(await this.isActiveMember(ctx.tenantId, userId))) throw notFound('This person is not a member of the organisation.');
+    const account = await this.accounts.byId(userId);
+    if (!account || account.status !== 'active') throw notFound('This person is not a member of the organisation.');
+    if (account.password_hash) throw conflict('This person has already set a password. They can use Forgot password to choose a new one.');
+    const tenant = await this.tenants.keyAndName(ctx.tenantId);
+    if (!tenant) throw notFound('There is no such organisation.');
+    const expiresInMinutes = 7 * 24 * 60;
+    const token = await this.createToken(userId, ctx.tenantId, 'invite', expiresInMinutes, ctx.actor.id);
+    await this.audit(ctx.tenantId, { actorId: ctx.actor.id, action: 'member.invite_link_created', entity: 'member', entityId: userId });
+    const language = (await this.config.localeOf?.(ctx.tenantId, userId)) ?? 'en';
+    const query = new URLSearchParams({ token, org: tenant.key, kind: 'invite' });
+    if (language !== 'en') query.set('lang', language);
+    return { path: `/reset-password?${query}`, expiresInMinutes, email: account.email, displayName: account.display_name };
+  }
   /** Whether a reset or invitation link still works, so the page can say so before asking for a password. Reads only: the link is not spent. */
   async passwordTokenUsable(token: string): Promise<boolean> {
     return !!(await this.signIn.openPasswordToken(this.crypto.sha256(token)));

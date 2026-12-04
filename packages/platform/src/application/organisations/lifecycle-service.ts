@@ -1,4 +1,7 @@
-import type { OnboardingRow, OperatorAuditActor, OrganisationLifecycle, OrganisationRow, PlatformAuditRow, TenantStatus } from '../../domain/organisations/ports/organisation-directory.js';
+import { effectiveOnboardingState } from '../../domain/organisations/onboarding-state.js';
+import {
+  type OnboardingRow, type OperatorAuditActor, type OrganisationLifecycle, type OrganisationRow, type PlatformAuditRow, type TenantStatus,
+} from '../../domain/organisations/ports/organisation-directory.js';
 import { conflict, notFound, validationFailed } from '@onengo/kernel/errors';
 import type { Logger } from '@onengo/kernel/ports';
 import { legacyOperatorActor } from './onboarding-service.js';
@@ -16,13 +19,25 @@ export interface OrganisationStatus {
   } | null;
   onboarding: {
     requestId: string;
+    /** The organisation code the request is for, known before any organisation exists. */
+    code: string;
     state: string;
     step: string;
     invitation: string;
     failure: { code: string; message: string } | null;
     requestedBy: string;
+    /** The operator account that asked, so the console can keep that person from deciding their own request. */
+    requestedById: string | null;
     createdAt: string;
     completedAt: string | null;
+    /** Present for a request that went through approval: when it lapses and what was decided. */
+    approval: {
+      expiresAt: string | null;
+      decision: string | null;
+      decidedBy: string | null;
+      decidedAt: string | null;
+      decisionReason: string | null;
+    } | null;
   } | null;
   /** Newest first: operator actions and provisioning steps. */
   history: { at: string; operator: string; action: string; detail: unknown }[];
@@ -47,13 +62,24 @@ function statusOf(org: OrganisationRow | undefined, onboarding: OnboardingRow | 
     onboarding: onboarding
       ? {
           requestId: onboarding.request_id,
-          state: onboarding.state,
+          code: onboarding.organisation_code,
+          state: effectiveOnboardingState(onboarding),
           step: onboarding.step,
           invitation: onboarding.invitation,
           failure: onboarding.failure_code ? { code: onboarding.failure_code, message: onboarding.failure_message ?? '' } : null,
           requestedBy: onboarding.requested_by,
+          requestedById: onboarding.requested_by_operator_id,
           createdAt: iso(onboarding.created_at)!,
           completedAt: iso(onboarding.completed_at),
+          approval: onboarding.approval_expires_at
+            ? {
+                expiresAt: iso(onboarding.approval_expires_at),
+                decision: onboarding.approval_decision,
+                decidedBy: onboarding.decided_by,
+                decidedAt: iso(onboarding.decided_at),
+                decisionReason: onboarding.decision_reason,
+              }
+            : null,
         }
       : null,
     history: history.map((h) => ({ at: iso(h.at)!, operator: h.display_snapshot ?? h.operator, action: h.action, detail: h.detail })),

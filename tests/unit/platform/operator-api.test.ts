@@ -76,6 +76,10 @@ describe('operator public API', () => {
     expect(suspend).not.toHaveBeenCalled();
     await control.signIn.savePolicy(principal(), 'ngo-one', policy, 'why', STEP_UP);
     expect(savePolicy).toHaveBeenCalledWith(expect.objectContaining({ permission: 'sign_in', stepUpId: STEP_UP }), 'ngo-one', policy, 'why');
+
+    const relaxed = operatorControlPlane({ onboarding: {}, lifecycle: { suspend }, signIn: { savePolicy } } as unknown as OrganisationOperations, { requireStepUp: false });
+    await relaxed.suspend(principal(), 'ngo-one', 'overdue');
+    expect(suspend).toHaveBeenCalledWith(expect.objectContaining({ permission: 'suspend', stepUpId: null }), 'ngo-one', 'overdue');
   });
 
   it('accepts the operators and audit grants, and refuses an unknown one', () => {

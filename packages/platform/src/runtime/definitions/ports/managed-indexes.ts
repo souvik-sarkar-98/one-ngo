@@ -1,13 +1,12 @@
 ﻿/** hash is the keyed hash a unique sensitive field keeps beside its encrypted value. */
 export type IndexCast = 'text' | 'numeric' | 'lower' | 'lat' | 'lng' | 'state' | 'hash';
 
-/** What a managed index covers: one expression over one field of one record type. */
+/** What a managed index covers: one expression over one field of one record type. It is never unique. */
 export interface IndexSpec {
   name: string;
   typeKey: string;
   field: string;
   cast: IndexCast;
-  unique: boolean;
 }
 
 export interface ManagedIndexRow {
@@ -28,6 +27,10 @@ export interface ManagedIndexes {
   markNeeded(rows: ManagedIndexRow[]): Promise<void>;
   /** Registry status, and whether the index exists in the schema. */
   states(names: string[]): Promise<{ name: string; status: string; present: boolean }[]>;
+  /** Every registered index, with its status and whether it exists in the schema. */
+  registered(): Promise<(ManagedIndexRow & { status: string; present: boolean })[]>;
+  /** Whether this login may build an index: only the owner of record can, and only concurrently. */
+  canBuild(): Promise<boolean>;
   markReady(name: string): Promise<void>;
   markFailed(name: string, error: string): Promise<void>;
   /** Indexes no organisation has needed for this many days. */
@@ -37,7 +40,7 @@ export interface ManagedIndexes {
   uniqueField(name: string): Promise<string | undefined>;
   /** Whether a concurrent build left this index behind invalid. */
   isInvalid(name: string): Promise<boolean>;
-  /** Runs one `create … index` or `drop index` statement. */
+  /** Runs one `create … index` or `drop index` statement, giving up on a lock it cannot get within seconds. */
   runDdl(statement: string): Promise<void>;
 }
 

@@ -74,6 +74,8 @@ export interface SaveServices {
     previous: Record<string, unknown> | null,
     recordId: string | null,
   ) => Promise<FieldIssue[]>;
+  /** The unique values the written record took that another record also holds, checked under a lock held until the transaction ends. */
+  recheckUnique: (tx: Tx, type: RecordTypeDef, data: Record<string, unknown>, previous: Record<string, unknown> | null, recordId: string) => Promise<FieldIssue[]>;
   linkFiles: (tx: Tx, ctx: TenantContext, type: RecordTypeDef, recordId: string, data: Record<string, unknown>) => Promise<void>;
   /** Loads a script's declared inputs in the open transaction, read as `ctx`'s actor through the screens' read path. */
   scriptInputs: (tx: Tx, ctx: TenantContext, loaded: Loaded, def: ScriptDef, data: Record<string, unknown>, asOf: string) => Promise<Record<string, unknown>>;

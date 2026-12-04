@@ -3,12 +3,12 @@ import { parseKey, parseKeys } from '@onengo/kernel/crypto';
 import { gcsJsonClient, metadataServerToken } from '@onengo/kernel/files';
 import { checkMemory, JsonLogger } from '@onengo/kernel/observability';
 import type { EmailTransport, Logger } from '@onengo/kernel/ports';
-import { connectSupportedDatabase, unsupportedFields } from '../infrastructure/postgres/database-support.js';
+import { connectSupportedDatabase, databaseUnreachable, unsupportedFields } from '../infrastructure/postgres/database-support.js';
 import type { Database } from '../infrastructure/postgres/db.js';
 import { connectorAllowedHosts, fetchConnectorHttp, type ConnectorHttp } from '../infrastructure/connectors/http.js';
 import { CASHFREE_HOSTS, CashfreeProvider, RAZORPAY_API_BASE, RazorpayProvider, type PaymentProvider } from '../infrastructure/payments/providers.js';
 import { PgDatabase } from '../infrastructure/postgres/pg-database.js';
-import type { RetentionPolicy } from '../infrastructure/postgres/retention.js';
+import type { OperatorRetentionPolicy, RetentionPolicy } from '../infrastructure/postgres/retention.js';
 import type { OidcProviderConfig } from '../application/identity/oidc.js';
 import type { Environment } from '@onengo/kernel/env';
 export type { Environment } from '@onengo/kernel/env';
@@ -24,6 +24,9 @@ export const createLogger = (): Logger => new JsonLogger();
 
 /** The fields of a start-up database failure that are safe to log. */
 export const databaseFailureFields = (error: unknown) => unsupportedFields(error);
+
+/** Whether an error means the database could not be reached, rather than that a statement failed. */
+export const isDatabaseUnreachable = (error: unknown) => databaseUnreachable(error);
 
 function targetEnvironment(env: Environment, connectionString: string): NodeJS.ProcessEnv {
   return { ...env, DATABASE_URL: connectionString };
@@ -217,6 +220,48 @@ export function auditArchiveFromEnvironment(
     ? gcsAuditArchiver(gcsJsonClient({ bucket, accessToken }), env.AUDIT_ARCHIVE_PREFIX ?? 'audit-archive/')
     : fileAuditArchiver(dir!);
   return { auditDays, archiveAudit };
+}
+
+function wholeNumber(env: Environment, name: string, minimum = 1): number | undefined {
+  const raw = env[name]?.trim();
+  if (!raw) return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < minimum) throw new Error(`${name} must be a whole number, at least ${minimum} (got '${raw}').`);
+  return n;
+}
+
+/**
+ * How long the main server's tick keeps short-lived data, PENDING CONFIRMATION (review open question 6). Each
+ * unset name keeps its RETENTION_DEFAULTS value: PASSKEY_CHALLENGE_RETENTION_DAYS (1), NOTIFICATION_RETENTION_DAYS
+ * (180, read or not in-app), NOTIFICATION_UNREAD_RETENTION_DAYS (365), JOB_RETENTION_DAYS (90),
+ * IMPORT_RETENTION_DAYS (90), CONNECTOR_DELIVERY_RETENTION_DAYS (90) and TENANT_BIND_KEY_IDLE_HOURS (168, at least 24).
+ */
+export function retentionPeriodsFromEnvironment(env: Environment): Omit<RetentionPolicy, 'auditDays' | 'archiveAudit' | 'financialRetentionYears' | 'batchSize'> {
+  return {
+    passkeyChallengeDays: wholeNumber(env, 'PASSKEY_CHALLENGE_RETENTION_DAYS'),
+    notificationDays: wholeNumber(env, 'NOTIFICATION_RETENTION_DAYS'),
+    unreadNotificationDays: wholeNumber(env, 'NOTIFICATION_UNREAD_RETENTION_DAYS'),
+    jobDays: wholeNumber(env, 'JOB_RETENTION_DAYS'),
+    importDays: wholeNumber(env, 'IMPORT_RETENTION_DAYS'),
+    connectorDeliveryDays: wholeNumber(env, 'CONNECTOR_DELIVERY_RETENTION_DAYS'),
+    bindKeyIdleHours: wholeNumber(env, 'TENANT_BIND_KEY_IDLE_HOURS', 24),
+  };
+}
+
+/**
+ * How long the console's tick keeps its short-lived data, PENDING CONFIRMATION (review open question 6). Each unset
+ * name keeps its OPERATOR_RETENTION_DEFAULTS value: CONSOLE_LOGIN_STATE_RETENTION_DAYS (1),
+ * CONSOLE_STEP_UP_RETENTION_DAYS (1), CONSOLE_SESSION_RETENTION_DAYS (30), CONSOLE_SECURITY_EVENT_RETENTION_DAYS
+ * (90, at least 7) and CONSOLE_ONBOARDING_INPUT_RETENTION_DAYS (90).
+ */
+export function operatorRetentionFromEnvironment(env: Environment): OperatorRetentionPolicy {
+  return {
+    loginStateDays: wholeNumber(env, 'CONSOLE_LOGIN_STATE_RETENTION_DAYS'),
+    stepUpDays: wholeNumber(env, 'CONSOLE_STEP_UP_RETENTION_DAYS'),
+    sessionDays: wholeNumber(env, 'CONSOLE_SESSION_RETENTION_DAYS'),
+    securityEventDays: wholeNumber(env, 'CONSOLE_SECURITY_EVENT_RETENTION_DAYS', 7),
+    onboardingInputDays: wholeNumber(env, 'CONSOLE_ONBOARDING_INPUT_RETENTION_DAYS'),
+  };
 }
 
 /** Each serving instance checks its own memory; cron ticks reach one instance and can be an hour apart. */

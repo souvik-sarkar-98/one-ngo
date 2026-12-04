@@ -8,7 +8,9 @@ import { migrate, migrationStatus } from '../infrastructure/postgres/migrate.js'
 import { assertNoIncompatibleNewerSchema, readSchemaCompatibility } from '../infrastructure/postgres/schema-compatibility.js';
 import { PgDefinitionStore } from '../infrastructure/postgres/stores/definition-store.js';
 import { ownerCapabilities } from '../infrastructure/postgres/tenant-directory.js';
+import type { Logger } from '@onengo/kernel/ports';
 import { DefinitionService } from '../runtime/definitions/definition-service.js';
+import { IndexManager } from '../runtime/definitions/index-manager.js';
 import { loadModulePackage, publishModulePackage, type ModulePackage } from '../runtime/definitions/package-loader.js';
 import { SchemaRegistry } from '../runtime/definitions/schema-registry.js';
 import type { Paths } from './infrastructure.js';
@@ -56,6 +58,28 @@ export async function runDeploymentSteps(db: Database, options: DeploymentOption
     }
   }
   return { migrations, modules, optionsKept };
+}
+
+export interface ManagedIndexRun {
+  built: string[];
+  failed: string[];
+  /** Indexes no longer needed, and those from before 011 whose replacements are ready. */
+  dropped: string[];
+}
+
+/**
+ * The owner run of the managed indexes, which only the owner can build: builds every pending or failed index
+ * concurrently, then drops the unneeded ones. A second run finds nothing to build. A failed build is logged and
+ * marked failed, and the next run tries it again.
+ */
+export async function runManagedIndexes(db: Database, paths: Paths, logger: Logger): Promise<ManagedIndexRun> {
+  const owner = ownerCapabilities(db);
+  const definitions = new DefinitionService(transactions(db), new PgDefinitionStore(), new SchemaRegistry(paths.schemas), owner.definitionBase, pgAuditTrail);
+  const indexes = new IndexManager(owner.indexes, owner.tenants, definitions, logger);
+  if (!(await indexes.canBuild())) throw new Error('The managed indexes are built by the owner of record; this login does not own it.');
+  const { built, failed } = await indexes.buildEverywhere();
+  const { dropped } = await indexes.maintain();
+  return { built, failed, dropped };
 }
 
 /** Rewrites stored two-step, connector and gateway secrets under the current key. */

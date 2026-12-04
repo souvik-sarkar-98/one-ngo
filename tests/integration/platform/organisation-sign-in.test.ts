@@ -218,4 +218,35 @@ describe('an operator configures an organisation sign-in from the console', () =
     await expectCode(control.signIn.get(principal, 'nobody'), 'not_found');
   });
 
+  it('applies a batch as one: a refused change leaves the organisation as it was', async () => {
+    const before = await control.signIn.get(principal, 'asha');
+    expect(before.policy.minimumAssurance).toBe('aal1');
+    const refused = control.signIn.applyBatch(
+      principal, 'asha',
+      [
+        { kind: 'policy', policy: { passwordEnabled: true, emailCodeEnabled: true, minimumAssurance: 'aal2' } },
+        { kind: 'remove_provider', providerId: 'missing' },
+      ],
+      'Raise the assurance and remove a provider that is not there',
+      await stepUp(),
+    );
+    await expect(refused).rejects.toThrow(/Change 2 of 2 was refused.*No change was applied/);
+    await expectCode(refused, 'not_found');
+    const after = await control.signIn.get(principal, 'asha');
+    expect(after.policy).toEqual(before.policy);
+    expect(after.shared[0]!.optIn).toEqual(before.shared[0]!.optIn);
+
+    const applied = await control.signIn.applyBatch(
+      principal, 'asha',
+      [
+        { kind: 'policy', policy: { passwordEnabled: true, emailCodeEnabled: true, minimumAssurance: 'aal2' } },
+        { kind: 'provider_policy', providerId: 'google', policy: { enabled: true, assurance: 'aal2', allowedDomains: ['asha.org'] } },
+      ],
+      'Raise the assurance and offer the shared provider at it',
+      await stepUp(),
+    );
+    expect(applied.policy).toEqual({ passwordEnabled: true, emailCodeEnabled: true, passkeyEnabled: false, minimumAssurance: 'aal2' });
+    expect(applied.shared[0]!.optIn).toMatchObject({ enabled: true, assurance: 'aal2' });
+  });
+
 });

@@ -55,6 +55,9 @@ async function ownerQuery(url: string, sql: string): Promise<void> {
   }
 }
 
+/** Many test workers at once can keep a local server slower to accept a connection than the deployed limit. */
+export const TEST_CONNECT_TIMEOUT_MS = 60_000;
+
 /**
  * Each world migrates its own throwaway schema of the test database
  * (`<DATABASE_URL name>_test`, set up by tests/support/platform/global-setup.ts) and drops it on close.
@@ -63,7 +66,7 @@ export async function openTestDatabase(): Promise<{ db: Database; dispose: () =>
   const url = inject('testDatabaseUrl' as never) as string;
   const schema = `${inject('testSchemaPrefix' as never) as string}${randomBytes(5).toString('hex')}`;
   await ownerQuery(url, `create schema ${schema}`);
-  const db = new PgDatabase({ connectionString: url, schema, maxConnections: 3 });
+  const db = new PgDatabase({ connectionString: url, schema, maxConnections: 3, connectionTimeoutMillis: TEST_CONNECT_TIMEOUT_MS });
   return {
     db,
     url,

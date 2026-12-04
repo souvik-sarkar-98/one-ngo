@@ -1,0 +1,13 @@
+{
+  "name": "@onengo/perf",
+  "private": true,
+  "type": "module",
+  "description": "Performance-test tooling: JMeter plan generator and checker, seed script, database capture. JMeter itself is downloaded by the workflows.",
+  "scripts": {
+    "generate": "node jmeter/generator/generate.mjs",
+    "generate:check": "node jmeter/generator/generate.mjs --check"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

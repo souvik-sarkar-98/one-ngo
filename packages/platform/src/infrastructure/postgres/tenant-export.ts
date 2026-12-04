@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { Database } from './db.js';
 import { typed, type DB } from './kysely.js';
+import { allowLongRunning, LONG_RUNNING } from './long-running.js';
 
 /** Tables holding one NGO's data, in an order that respects foreign keys on re-import. */
 export const TENANT_TABLES = [
@@ -77,6 +78,7 @@ export async function exportTenant(
 ): Promise<ExportSummary> {
   return db.asSystem(async (tx) => {
     const k = typed(tx);
+    await allowLongRunning(k, LONG_RUNNING.export);
     const tenant = await k.selectFrom('tenant').select(['id', 'key', 'name', 'legal_name', 'region']).where('id', '=', tenantId).executeTakeFirst();
     if (!tenant) throw new Error('Unknown organisation.');
     await writeLine(JSON.stringify({ table: 'tenant', row: tenant, format: 'ngo-platform-export/1', exportedAt: new Date().toISOString() }));

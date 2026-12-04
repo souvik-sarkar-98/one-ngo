@@ -46,6 +46,8 @@ export type SideData = Record<string, number>;
 export interface PrivacyStore {
   /** Holds until the transaction ends, so two erasures of one subject run one after the other. */
   lockSubject(tx: Tx, kind: SubjectKind, subjectId: string): Promise<void>;
+  /** Lets this transaction run as long as an erasure takes, past the serving login's statement limit. */
+  allowLongErasure(tx: Tx): Promise<void>;
   addConsent(tx: Tx, e: { kind: SubjectKind; subjectId: string; purpose: string; state: ConsentState; source: ConsentSource; actorId: string }): Promise<ConsentEvent>;
   /** Oldest first. */
   consentHistory(tx: Tx, kind: SubjectKind, subjectId: string): Promise<ConsentEvent[]>;

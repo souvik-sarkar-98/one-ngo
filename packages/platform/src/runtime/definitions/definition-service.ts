@@ -70,6 +70,18 @@ export function stableStringify(value: unknown): string {
 
 export const checksum = (body: unknown) => createHash('sha256').update(stableStringify(body)).digest('hex');
 
+const MISSING_CONNECTOR = /connector(?: in (?:send|lookup) mode)? '([^']+)' does not exist$/;
+
+/** The keys of the connectors that cross-reference issues say do not exist, each once, in the order first reported. */
+export function missingConnectors(issues: readonly FieldIssue[]): string[] {
+  const keys = new Set<string>();
+  for (const issue of issues) {
+    const key = MISSING_CONNECTOR.exec(issue.message)?.[1];
+    if (key) keys.add(key);
+  }
+  return [...keys];
+}
+
 function toPublished(row: DefinitionRow): PublishedDefinition {
   return {
     kind: row.kind,

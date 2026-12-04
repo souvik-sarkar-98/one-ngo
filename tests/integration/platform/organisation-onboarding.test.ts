@@ -69,10 +69,15 @@ async function tenantsWithKey(key: string): Promise<number> {
   return row!.n;
 }
 
+/** Nothing is emailed when an organisation is onboarded, so this finds any invitation mail that was sent anyway. */
 const inviteTokenFor = (email: string) => {
   const mail = [...w.mail.sent].reverse().find((m) => m.to === email && /invited/.test(m.subject));
   return mail ? new URL(/https:\S+/.exec(mail.text ?? '')![0]).searchParams.get('token')! : undefined;
 };
+
+/** The one-use token inside the set-password link an operator makes for a request's first administrator. */
+const linkToken = async (requestId: string): Promise<string> =>
+  new URL(`https://app.example${(await ops.onboarding.issueAdministratorLink(OPERATOR, requestId)).path}`).searchParams.get('token')!;
 
 /** A service whose steps can be interrupted right after one is recorded. */
 function interruptedAfter(step: string, crash: 'fail' | 'stop') {
@@ -173,7 +178,7 @@ describe('provisioning', () => {
 
   it('creates one active organisation with its profile, modules, financial year and administrator', async () => {
     const outcome = await ops.onboarding.onboard(OPERATOR, input);
-    expect(outcome).toMatchObject({ requestId: 'ONB-helpinghands', code: 'helpinghands', status: 'active', step: 'active', invitation: 'sent', failure: null });
+    expect(outcome).toMatchObject({ requestId: 'ONB-helpinghands', code: 'helpinghands', status: 'active', step: 'active', invitation: 'pending', failure: null });
     tenantId = outcome.organisationId!;
     const ctx = w.as(tenantId);
     const view = await w.platform.organisation.view(ctx);
@@ -211,12 +216,25 @@ describe('provisioning', () => {
     expect(members.items.map((m) => [m.email, m.displayName, m.roles, m.status])).toEqual([['meera@helpinghands.org', 'Meera Rao', ['admin'], 'invited']]);
   });
 
-  it('invites the administrator once, and the invitation leads to a sign-in to the new organisation', async () => {
-    const token = inviteTokenFor('meera@helpinghands.org');
-    expect(token).toBeTruthy();
-    expect(w.mail.sent.filter((m) => m.to === 'meera@helpinghands.org')).toHaveLength(1);
-    expect(w.mail.sent.find((m) => m.to === 'meera@helpinghands.org')!.subject).toBe('You have been invited to Helping Hands');
-    await expect(w.platform.identity.completePasswordToken({ token: token!, password: 'A long new passphrase 42' })).resolves.toEqual({ tenantKey: 'helpinghands' });
+  it('sends no email, and the operator’s link lets the administrator choose a password and sign in to the new organisation', async () => {
+    expect(w.mail.sent.filter((m) => m.to === 'meera@helpinghands.org')).toHaveLength(0);
+    const made = await ops.onboarding.issueAdministratorLink(OPERATOR, 'ONB-helpinghands');
+    expect(made).toMatchObject({ administrator: { name: 'Meera Rao', email: 'meera@helpinghands.org' }, expiresInMinutes: 7 * 24 * 60 });
+    const link = new URL(`https://app.example${made.path}`);
+    expect(link.pathname).toBe('/reset-password');
+    expect(link.searchParams.get('org')).toBe('helpinghands');
+    expect(link.searchParams.get('kind')).toBe('invite');
+    // A newer link stops the earlier one working.
+    const older = link.searchParams.get('token')!;
+    const token = await linkToken('ONB-helpinghands');
+    await expect(w.platform.identity.passwordTokenUsable(older)).resolves.toBe(false);
+    await expect(w.platform.identity.passwordTokenUsable(token)).resolves.toBe(true);
+    expect((await ops.lifecycle.status({ code: 'helpinghands' })).onboarding).toMatchObject({ invitation: 'sent' });
+    await expect(w.platform.identity.completePasswordToken({ token, password: 'A long new passphrase 42' })).resolves.toEqual({ tenantKey: 'helpinghands' });
+    // Once the administrator has a password, a link would be a way to take the account over.
+    await expectCode(ops.onboarding.issueAdministratorLink(OPERATOR, 'ONB-helpinghands'), 'conflict');
+    await expectCode(ops.onboarding.issueAdministratorLink(OPERATOR, 'ONB-no-such-request'), 'not_found');
+    expect(w.mail.sent.filter((m) => m.to === 'meera@helpinghands.org')).toHaveLength(0);
     const pair = await w.platform.identity.loginWithPassword({ tenantKey: 'helpinghands', email: 'meera@helpinghands.org', password: 'A long new passphrase 42' });
     expect(pair.tenantId).toBe(tenantId);
   });
@@ -224,7 +242,7 @@ describe('provisioning', () => {
   it('returns the same organisation when the same request runs again, and refuses changed contents', async () => {
     const sent = w.mail.sent.length;
     const again = await ops.onboarding.onboard(OPERATOR, input);
-    expect(again).toMatchObject({ organisationId: tenantId, status: 'active', invitation: 'sent' });
+    expect(again).toMatchObject({ organisationId: tenantId, status: 'active', invitation: 'sent' }); // the link was made above
     expect(await tenantsWithKey('helpinghands')).toBe(1);
     expect(w.mail.sent.length).toBe(sent);
     await expectCode(ops.onboarding.onboard(OPERATOR, withOrganisation(input, { displayName: 'Other Hands' })), 'conflict');
@@ -265,7 +283,7 @@ describe('resuming interrupted provisioning', () => {
       expect(await w.platform.identity.loginWithPassword({ tenantKey: code, email: `meera@${code}.org`, password: 'x' }).catch((e: Error) => e.name)).toBe('AuthError');
       if (crash === 'fail') expect(first.failure).toEqual({ code: 'internal', message: expect.stringMatching(/Retry the request/) });
       const second = crash === 'fail' ? await ops.onboarding.retry(OPERATOR, input.requestId) : await ops.onboarding.onboard(OPERATOR, input);
-      expect(second, `${step} ${crash}`).toMatchObject({ status: 'active', step: 'active', invitation: 'sent', failure: null });
+      expect(second, `${step} ${crash}`).toMatchObject({ status: 'active', step: 'active', invitation: 'pending', failure: null });
       expect(await tenantsWithKey(code)).toBe(1);
       const members = await w.platform.db.withTenant(second.organisationId!, (tx) => tx.query<{ n: number }>(`select count(*)::int as n from tenant_member`));
       expect(members[0]!.n).toBe(1);
@@ -291,34 +309,19 @@ describe('the primary administrator', () => {
     }
   });
 
-  it('is invited only after the organisation is active and committed', async () => {
-    const seen: string[] = [];
-    const send = vi.spyOn(w.mail, 'send').mockImplementation(async (message) => {
-      seen.push((await owner.organisation('after-commit'))?.status ?? 'missing');
-      w.mail.sent.push(message);
-    });
-    try {
-      expect((await ops.onboarding.onboard(OPERATOR, request('after-commit'))).invitation).toBe('sent');
-    } finally {
-      send.mockRestore();
-    }
-    expect(seen).toEqual(['active']);
+  it('sends no email when an organisation opens, and the administrator has no link until an operator makes one', async () => {
+    const before = w.mail.sent.length;
+    const outcome = await ops.onboarding.onboard(OPERATOR, request('no-mail'));
+    expect(outcome).toMatchObject({ status: 'active', invitation: 'pending', failure: null });
+    expect(w.mail.sent.length).toBe(before);
+    expect(inviteTokenFor('meera@no-mail.org')).toBeUndefined();
+    expect(await tenantsWithKey('no-mail')).toBe(1);
   });
 
-  it('records a failed invitation, and a retry sends it without another organisation or administrator', async () => {
-    const invite = vi.spyOn(w.platform.identity, 'inviteMember').mockRejectedValueOnce(new Error('mail relay down'));
-    const first = await ops.onboarding.onboard(OPERATOR, request('flaky-mail'));
-    invite.mockRestore();
-    expect(first).toMatchObject({ status: 'active', invitation: 'failed' });
-    expect(inviteTokenFor('meera@flaky-mail.org')).toBeUndefined();
-    const second = await ops.onboarding.retry(OPERATOR, 'ONB-flaky-mail');
-    expect(second).toMatchObject({ organisationId: first.organisationId, status: 'active', invitation: 'sent' });
-    expect(inviteTokenFor('meera@flaky-mail.org')).toBeTruthy();
-    expect(await tenantsWithKey('flaky-mail')).toBe(1);
-    expect((await w.platform.people.list(w.as(first.organisationId!))).total).toBe(1);
+  it('gives no link to an existing account that already has a password', async () => {
+    await expectCode(ops.onboarding.issueAdministratorLink(OPERATOR, 'ONB-second-home'), 'conflict');
   });
 });
-
 describe('lifecycle', () => {
   const code = 'lifecycle-ngo';
   let tenantId = '';
@@ -328,7 +331,7 @@ describe('lifecycle', () => {
 
   beforeAll(async () => {
     tenantId = (await ops.onboarding.onboard(OPERATOR, request(code))).organisationId!;
-    await w.platform.identity.completePasswordToken({ token: inviteTokenFor(email)!, password });
+    await w.platform.identity.completePasswordToken({ token: await linkToken(`ONB-${code}`), password });
   });
 
   let suspendedSession = { refreshToken: '' };
@@ -379,13 +382,13 @@ describe('lifecycle', () => {
 
   it('shows status with every operator action and provisioning step, also in the organisation’s own audit', async () => {
     const status = await ops.lifecycle.status({ code });
-    expect(status.onboarding).toMatchObject({ requestId: `ONB-${code}`, state: 'active', step: 'active', invitation: 'sent', requestedBy: OPERATOR });
+    expect(status.onboarding).toMatchObject({ requestId: `ONB-${code}`, state: 'active', step: 'active', invitation: 'sent', requestedBy: OPERATOR }); // the link was made in beforeAll
     const actions = status.history.map((h) => h.action).reverse();
     expect(actions.slice(0, 3)).toEqual(['onboarding.requested', 'onboarding.step', 'onboarding.step']);
     expect(actions.filter((a) => a === 'onboarding.step')).toHaveLength(ONBOARDING_STEPS.length - 2);
     expect(actions.slice(-6)).toEqual([
       'organisation.activated',
-      'onboarding.invitation.sent',
+      'onboarding.invitation.sent', // the administrator's set-password link, made in beforeAll
       'organisation.suspended',
       'organisation.reactivated',
       'organisation.suspended',
@@ -419,6 +422,84 @@ describe('lifecycle', () => {
   });
 });
 
+describe('after onboarding', () => {
+  const code = 'after-onboarding';
+  let tenantId = '';
+  const reasonless = { displayName: 'Changed' } as never;
+
+  beforeAll(async () => {
+    tenantId = (await ops.onboarding.onboard(OPERATOR, request(code, { modules: [], receiptPrefix: null }))).organisationId!;
+  });
+
+  it('offers the modules and languages an onboarding form can choose from', async () => {
+    const options = await ops.onboarding.options();
+    expect(options.modules.find((m) => m.key === 'donations')).toMatchObject({ key: 'donations', dependsOn: [] });
+    expect(options.modules.every((m) => typeof m.label === 'string' && m.label)).toBe(true);
+    expect(options.languages).toContain('en');
+  });
+
+  it('says whether a code can be used, and why not', async () => {
+    await expect(ops.onboarding.checkCode(code)).resolves.toMatchObject({ code, available: false, reason: expect.stringMatching(/already uses/) });
+    await expect(ops.onboarding.checkCode('  Fresh-Code-9 ')).resolves.toEqual({ code: 'fresh-code-9', available: true, reason: null });
+    await expect(ops.onboarding.checkCode('Bad Code!')).resolves.toMatchObject({ available: false, reason: expect.stringMatching(/lowercase/) });
+    // The request that made the organisation may keep its own code.
+    await expect(ops.onboarding.checkCode(code, `ONB-${code}`)).resolves.toMatchObject({ available: true });
+  });
+
+  it('corrects the names and contact, keeps the rest, and audits the fields but not the values', async () => {
+    await ops.onboarding.updateProfile(OPERATOR, code, { displayName: 'After Onboarding NGO', phone: '+91 80 5555 0000', website: '', reason: 'The phone number changed' });
+    const view = await w.platform.organisation.view(w.as(tenantId));
+    expect(view).toMatchObject({
+      displayName: 'After Onboarding NGO',
+      legalName: 'Helping Hands Charitable Trust',
+      contact: { email: 'office@helpinghands.org', phone: '+91 80 5555 0000', website: null },
+      address: { city: 'Bengaluru' },
+      timezone: 'Asia/Kolkata',
+    });
+    const audit = await owner.audit({ tenantId }, 20);
+    const entry = audit.find((row) => row.action === 'organisation.profile.changed');
+    expect(entry).toBeTruthy();
+    expect(JSON.stringify(entry!.detail)).toContain('The phone number changed');
+    expect(JSON.stringify(entry!.detail)).not.toContain('5555');
+    expect(JSON.stringify(entry!.detail)).not.toContain('helpinghands.org');
+  });
+
+  it('refuses a change without a reason, an empty change, a bad address and an unknown organisation', async () => {
+    await expect(ops.onboarding.updateProfile(OPERATOR, code, reasonless)).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.updateProfile(OPERATOR, code, { reason: 'Nothing' })).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.updateProfile(OPERATOR, code, { email: 'not-an-email', reason: 'Typo' })).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.updateProfile(OPERATOR, 'no-such-organisation', { phone: '+91 1', reason: 'x' })).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('turns on more modules after their dependencies, once each, and refuses unknown ones', async () => {
+    const before = await w.platform.db.withTenant(tenantId, (tx) => tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled`));
+    expect(before).toEqual([]);
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['no-such-module'], 'Try')).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.addModules(OPERATOR, code, [], 'Try')).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations'], '')).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations'], 'The trust now takes donations')).resolves.toEqual({ added: ['donations'] });
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations'], 'Again')).rejects.toMatchObject({ code: 'validation_failed' });
+    const after = await w.platform.db.withTenant(tenantId, (tx) => tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled order by module_key`));
+    expect(after.map((r) => r.module_key)).toEqual(['donations']);
+    const entry = (await owner.audit({ tenantId }, 30)).find((row) => row.action === 'organisation.modules.added');
+    expect(entry?.detail).toMatchObject({ modules: ['donations'], reason: 'The trust now takes donations' });
+  });
+
+  it('makes the administrator a set-password link, only for an open organisation, and never keeps or audits the link itself', async () => {
+    const made = await ops.onboarding.issueAdministratorLink(OPERATOR, `ONB-${code}`);
+    expect(made.administrator.email).toBe(`meera@${code}.org`);
+    const token = new URL(`https://app.example${made.path}`).searchParams.get('token')!;
+    expect(token.length).toBeGreaterThan(20);
+    const audited = JSON.stringify(await w.platform.db.asSystem((tx) => tx.query(`select detail from platform_audit where action = 'onboarding.invitation.sent'`)));
+    expect(audited).not.toContain(token);
+    expect(w.mail.sent.filter((m) => m.to === `meera@${code}.org`)).toHaveLength(0);
+    await expect(ops.onboarding.issueAdministratorLink(OPERATOR, 'ONB-unknown-request')).rejects.toMatchObject({ code: 'not_found' });
+    await ops.lifecycle.suspend(OPERATOR, code, 'Pause');
+    await expect(ops.onboarding.issueAdministratorLink(OPERATOR, `ONB-${code}`)).rejects.toMatchObject({ code: 'conflict' });
+    await ops.lifecycle.close(OPERATOR, code, 'Wound up');
+    await expect(ops.onboarding.updateProfile(OPERATOR, code, { phone: '+91 2', reason: 'Late change' })).rejects.toMatchObject({ code: 'conflict' });
+  });
+});
 describe('operator authority and isolation', () => {
   it('keeps the runtime role out of onboarding requests, the platform audit and the organisation status', async () => {
     for (const statement of [

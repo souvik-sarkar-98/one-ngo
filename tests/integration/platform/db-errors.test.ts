@@ -107,9 +107,13 @@ describe('database rejections over HTTP', () => {
     await w.close();
   });
 
-  it('returns 422 with the field when the unique index rejects a duplicate PAN the save check missed', async () => {
-    const { failed } = await w.platform.indexes.buildPending(w.ngoA, 100);
-    expect(failed).toEqual([]);
+  it('returns 422 with the field when a unique index rejects a duplicate PAN the save check missed', async () => {
+    // Managed indexes are no longer unique (011); one built before stays until maintenance drops it.
+    const legacy = `rx_${'c0ffee'.repeat(4).slice(0, 20)}`;
+    await w.platform.db.exec(`create unique index ${legacy} on record (tenant_id, (blind_index->>'pan')) where type_key = 'donor' and deleted_at is null`);
+    await w.platform.db.asSystem((tx) =>
+      tx.query(`insert into managed_index (name, type_key, field, cast_as, kind, status) values ($1, 'donor', 'pan', 'hash', 'unique', 'ready')`, [legacy]),
+    );
     const create = () => app.inject({ method: 'POST', url: '/api/records/donor', headers: headers(), payload: { name: 'Asha', pan: 'QWERT1234Y' } });
     expect((await create()).statusCode).toBe(201);
 
@@ -135,7 +139,7 @@ describe('database rejections over HTTP', () => {
     expect(logged.filter((e) => e.message === 'Unhandled error')).toEqual([]);
     expect(logged.find((e) => e.message === 'Database rejected the change')).toMatchObject({
       severity: 'WARNING',
-      fields: { dbCode: '23505', constraint: expect.stringMatching(/^rx_[0-9a-f]{20}$/), method: 'POST', path: '/api/records/donor' },
+      fields: { dbCode: '23505', constraint: legacy, method: 'POST', path: '/api/records/donor' },
     });
   });
 

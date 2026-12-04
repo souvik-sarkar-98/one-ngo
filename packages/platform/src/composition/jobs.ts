@@ -34,6 +34,8 @@ export function wireJobs(base: Base, { definitions }: Definitions, { records }: 
     batchSize: 1,
     notice: () => null,
     async run({ ctx, state, batchSize }) {
+      // A serving login owns nothing, so every build would fail; the indexes stay pending for the owner run.
+      if (!(await indexes.canBuild())) return { state, progress: state.done ?? 0, done: true };
       const r = await indexes.buildPending(ctx.tenantId, batchSize, new Set(state.failed ?? []));
       const done = (state.done ?? 0) + r.built.length + r.failed.length;
       return { state: { done, failed: [...(state.failed ?? []), ...r.failed] }, progress: done, done: r.remaining === 0 };

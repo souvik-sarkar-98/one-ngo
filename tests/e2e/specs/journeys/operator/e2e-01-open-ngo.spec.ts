@@ -15,7 +15,6 @@ import {
   currentFiscalYear,
   expectRefused,
   expectValid,
-  invitationFor,
   journeyContext,
   mailAvailable,
   mailBlocked,
@@ -390,7 +389,8 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
     expect(cookie!.httpOnly).toBe(true);
     expect(cookie!.secure).toBe(true);
     expect(cookie!.sameSite).toBe('Strict');
-    expect(await appSession(), 'the organisation-app session is unchanged').toBe(before);
+    // Compared as a boolean, so a failure never prints the session token.
+    expect((await appSession()) === before, 'the organisation-app session is unchanged').toBe(true);
   });
 
   test('FT-OPC-003 the public console address, signed out, says two-factor authentication is required', { tag: P1 }, async ({ browser }) => {
@@ -460,13 +460,13 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
 
   // ---------------------------------------------------------------- Provision once
 
-  test('FT-OPC-070 provisioning makes the organisation active and invites the administrator after it is active', { tag: SMOKE }, async () => {
+  test('FT-OPC-070 provisioning makes the organisation active, sends no email, and the operator makes the administrator a set-password link', { tag: SMOKE }, async () => {
     const sent = op.waitForRequest((r) => r.url().endsWith('/op/organisations/onboard') && r.method() === 'POST');
     await op.getByRole('button', { name: `Onboard ${displayName}`, exact: true }).click();
     provisioned = ((await sent).postDataJSON() as { input: Record<string, unknown> }).input;
     await expect(op.getByText(`${displayName} is onboarded.`)).toBeVisible();
     const result = op.locator('.kv');
-    for (const [key, value] of [['Code', code], ['Request', requestId], ['Status', 'active'], ['Invitation', 'sent']]) {
+    for (const [key, value] of [['Code', code], ['Request', requestId], ['Status', 'active'], ['Administrator access', 'No link made yet']]) {
       await expect(result.locator('div').filter({ has: op.locator('b', { hasText: key }) }).locator('span')).toHaveText(value!);
     }
 
@@ -475,23 +475,24 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
     const org = status.body?.['organisation'] as { status: string; legalName: string };
     const onboarding = status.body?.['onboarding'] as { step: string; invitation: string };
     expect(org).toMatchObject({ status: 'active', legalName: 'Riverbank Charitable Trust' });
-    expect(onboarding).toMatchObject({ step: 'active', invitation: 'sent' });
+    expect(onboarding).toMatchObject({ step: 'active', invitation: 'pending' });
     const history = status.body?.['history'] as { at: string; action: string; detail: { step?: string } | null }[];
     const steps = history.filter((h) => h.action === 'onboarding.step').map((h) => h.detail?.step);
     expect(steps).toEqual(expect.arrayContaining(['tenant', 'profile', 'administrator-role', 'modules', 'receipt-prefix', 'fiscal-year', 'administrator', 'readiness']));
     const activated = history.find((h) => h.action === 'organisation.activated');
     expect(activated, 'activation is in the history').toBeTruthy();
-    expect(history.map((h) => h.action)).toContain('onboarding.invitation.sent');
-
-    test.skip(!mailOk, mailBlocked);
-    const { mail, link } = await invitationFor(admin.email);
-    expect(mail.subject).toBe(`You have been invited to ${displayName}`);
-    expect(Date.parse(mail.at), 'the invitation mail arrives only after the organisation is Active').toBeGreaterThanOrEqual(Date.parse(activated!.at));
-    expect(link).toMatchObject({ org: code, kind: 'invite' });
+    // Nothing is emailed: the new organisation has no email connector. The operator makes the link on the result page.
+    await op.getByRole('button', { name: 'Create set-password link', exact: true }).click();
+    const shown = await op.getByLabel('Set-password link').inputValue();
+    const [link] = passwordLinks(shown);
+    expect(link, 'the set-password link on the page').toMatchObject({ org: code, kind: 'invite' });
     invite = link;
+    expect(((await organisationStatus(op, { code })).body?.['onboarding'] as { invitation: string }).invitation).toBe('sent');
+    expect(((await organisationStatus(op, { code })).body?.['history'] as { action: string }[]).map((h) => h.action)).toContain('onboarding.invitation.sent');
+    if (mailOk) expect(await mailsTo(admin.email), 'no email goes to the administrator').toHaveLength(0);
   });
 
-  test('FT-OPC-071 the same request id and body again returns the same organisation and sends no second invitation', { tag: P0 }, async () => {
+  test('FT-OPC-071 the same request id and body again returns the same organisation and still sends no email', { tag: P0 }, async () => {
     expect(provisioned, 'the provisioned request').toBeTruthy();
     const first = await organisationStatus(op, { code });
     const again = await onboard(op, provisioned, false);
@@ -502,7 +503,7 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
 
     test.skip(!mailOk, mailBlocked);
     await op.waitForTimeout(3_000);
-    expect(await mailsTo(admin.email), 'still one invitation').toHaveLength(1);
+    expect(await mailsTo(admin.email), 'still no invitation email').toHaveLength(0);
   });
 
   test('FT-OPC-072 the same request id with a different legal name is refused and the organisation is unchanged', { tag: P0 }, async () => {

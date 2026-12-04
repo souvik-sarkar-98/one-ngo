@@ -172,7 +172,7 @@
         <summary><span class="stitle">Operator sign-in</span><span class="badge area-tag">Sign-in</span><span class="badge env">.env</span></summary>
         <div class="body">
           <h4>Production system</h4>
-          <p>The operator console's identity provider. Production uses an external provider that can prove multi-factor sign-in, and Auth0 is the one named for that role. Google used on its own is not accepted for operators. <code>CONSOLE_OIDC_ISSUER</code> holds the provider's address. Leave it empty until you choose a provider, including this sandbox.</p>
+          <p>The operator console's identity provider. Production uses an external provider that can prove multi-factor sign-in, and Auth0 is the one named for that role. Google used on its own is not accepted for operators. The production console does not start without <code>CONSOLE_OIDC_MFA_AMR</code> or <code>CONSOLE_OIDC_MFA_ACR</code> (production sets <code>CONSOLE_OIDC_MFA_AMR=mfa</code>), so the Auth0 tenant must require MFA on every login, for example an MFA policy of Always; otherwise every operator is refused. <code>CONSOLE_OIDC_ISSUER</code> holds the provider's address. Leave it empty until you choose a provider, including this sandbox.</p>
           <h4>What it does</h4>
           <p>Uses the same OpenID Connect endpoints as Google sign-in, with a second client: id and audience <code>demo-operator</code>, secret <code>demo-operator-secret</code>. The ID token includes <code>amr</code> values of <code>pwd</code> and <code>mfa</code>, which the operator console requires. The page does not ask for a password or a second factor; it writes those claims itself. The console still decides what the person may do, so a token for an email that was never linked does not create a session.</p>
           <h4>How to integrate it</h4>
@@ -184,10 +184,11 @@
               <tr><td><code>CONSOLE_OIDC_CLIENT_ID</code></td><td><code>demo-operator</code></td><td></td></tr>
               <tr><td><code>CONSOLE_OIDC_CLIENT_SECRET</code></td><td><code>demo-operator-secret</code></td><td></td></tr>
               <tr><td><code>CONSOLE_OIDC_AUDIENCE</code></td><td><code>demo-operator</code></td><td>Same as the client id</td></tr>
+              <tr><td><code>CONSOLE_OIDC_MFA_AMR</code></td><td><code>mfa</code></td><td>Optional locally, required in production. The sandbox token carries it, so sign-in behaves as in production.</td></tr>
               <tr><td><code>NODE_EXTRA_CA_CERTS</code></td><td>Absolute path to <code>.data/service-sandbox/tls/ca.crt</code></td><td>Lets the console trust the sandbox certificate.</td></tr>
             </tbody>
           </table></div>
-          <p><code>npm run dev:setup</code> links one account, display name "Local operator", to <code>operator.full@onengo.local</code> on the sandbox issuer at port <code>8095</code> and grants every console action. To use a real provider, set that provider in <code>.env</code> and link a real subject. The console keeps <code>CONSOLE_OIDC_MFA_ACR</code> when you set it.</p>
+          <p><code>npm run dev:setup</code> links one account, display name "Local operator", to <code>operator.full@onengo.local</code> on the sandbox issuer at port <code>8095</code> and grants every console action. To use a real provider, set that provider in <code>.env</code> and link a real subject. The console keeps <code>CONSOLE_OIDC_MFA_AMR</code> and <code>CONSOLE_OIDC_MFA_ACR</code> when you set them.</p>
           <p>Open <code>http://localhost:9090</code>, then enter <code>operator.full@onengo.local</code> on the sandbox page. A different email produces a different subject, and the console finds no account for it.</p>
         </div>
       </details>

@@ -36,7 +36,8 @@ const TENANT = sql<string>`app_tenant()`;
  */
 function newDatabase(tag: string, maxConnections = 3): PgDatabase {
   const schema = `${inject('testSchemaPrefix')}${tag}_${randomBytes(4).toString('hex')}`;
-  return new PgDatabase({ connectionString: inject('testDatabaseUrl'), schema, maxConnections });
+  // Many test workers at once can keep a local server slower to accept a connection than the deployed limit.
+  return new PgDatabase({ connectionString: inject('testDatabaseUrl'), schema, maxConnections, connectionTimeoutMillis: 60_000 });
 }
 
 /**

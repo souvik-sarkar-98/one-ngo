@@ -1,0 +1,10 @@
+{
+  "key": "googleCalendarUpdate",
+  "label": "Update the Google Calendar event when a meeting changes",
+  "recordType": "meeting",
+  "trigger": { "event": "updated" },
+  "condition": "not isEmpty(record.calendarEventId)",
+  "actions": [
+    { "type": "connector", "connector": "google-calendar-update" }
+  ]
+}

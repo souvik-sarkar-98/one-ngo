@@ -7,6 +7,7 @@ import { postgresOrganisationStore } from './organisation-store.js';
 const APP_TENANT = sql<string>`app_tenant()`;
 
 export const postgresOnboardingStore = (sequences: PostgresSequenceStore): OnboardingStore => ({
+  readProfile: postgresOrganisationStore.readProfile,
   writeProfile: postgresOrganisationStore.writeProfile,
   addRegistration: postgresOrganisationStore.addRegistration,
   audit: postgresOrganisationStore.audit,
@@ -21,6 +22,11 @@ export const postgresOnboardingStore = (sequences: PostgresSequenceStore): Onboa
       .returning('s.key')
       .execute();
     return changed.map((c) => c.key);
+  },
+
+  async enabledModules(tx) {
+    const rows = await pg(tx).selectFrom('tenant_module').select('module_key').where('tenant_id', '=', APP_TENANT).where('enabled', '=', true).orderBy('module_key').execute();
+    return rows.map((r) => r.module_key);
   },
 
   async fiscalYearOpened(tx, key) {

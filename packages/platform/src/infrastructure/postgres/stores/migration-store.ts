@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { AttachmentInfo, AttachmentItem, KeyedRecord, LinkedPerson, MigrationStore, NewSource, ProfileRow, SourceCounts, SourceRow } from '../../../application/migration/ports/migration-store.js';
 import type { Tx } from '../../../domain/ports/transaction.js';
+import { allowLongRunning, LONG_RUNNING } from '../long-running.js';
 import { pg } from '../tx.js';
 
 const APP_TENANT = sql<string>`app_tenant()`;
@@ -48,6 +49,10 @@ export class PgMigrationStore implements MigrationStore {
 
   lockProfile(tx: Tx, id: string): Promise<ProfileRow | undefined> {
     return pg(tx).selectFrom('migration_profile').select(PROFILE_COLUMNS).where('id', '=', id).forUpdate().$castTo<ProfileRow>().executeTakeFirst();
+  }
+
+  allowLongWork(tx: Tx): Promise<void> {
+    return allowLongRunning(pg(tx), LONG_RUNNING.migration);
   }
 
   sources(tx: Tx, profileId: string): Promise<SourceRow[]> {

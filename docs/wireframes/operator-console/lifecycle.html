@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lifecycle and four-eyes close - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Lifecycle and four-eyes close</b></nav>
+<header class="page">
+  <h1>Suspend, reactivate and four-eyes close <span class="ws">M3</span><span class="ws">L2</span></h1>
+  <p>Today one operator with the <code>close</code> grant and one MFA step-up can permanently close an organisation. The change adds an impact summary to every lifecycle dialog, an optional notice to the organisation's administrator, and a second-person approval for close only. Suspend and reactivate stay single-person, because they can be undone. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. Suspend dialog</h2>
+<p class="sub">The existing sheet (reason, then MFA step-up, then confirm) gains an impact summary and a notification choice.</p>
+<div class="grid2">
+  <div>
+    <p class="cap">State A: fill in</p>
+    <div class="stage">
+      <div class="dialog wide">
+        <div class="dlg-h"><h2>Suspend Cedar School Trust</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="banner warn is-new"><span>&#9888;</span><span><b>This will:</b> end 14 live sessions, stop 3 API keys and block 212 members from signing in. Records are kept. <span class="pin n">1</span></span></div>
+          <div class="field is-chg"><label>Reason <span class="req">*</span></label><div class="inp" style="min-height:64px;align-items:flex-start"><span class="ph">Shown in the audit trail and to the other operators.</span></div></div>
+          <div class="chk is-new"><i class="on"></i>Email the organisation administrator (Kavita Menon) <span class="pin n">2</span></div>
+          <div class="field is-new" style="margin-top:6px"><label>Message to the administrator</label><div class="inp" style="min-height:52px;align-items:flex-start"><span class="ph">Optional. A standard notice is sent if left empty.</span></div></div>
+          <p class="hint">You will be asked to verify with multi-factor sign-in before this is applied.</p>
+        </div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn danger">Verify and suspend</span></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">State B: verified, ready to confirm</p>
+    <div class="stage">
+      <div class="dialog wide">
+        <div class="dlg-h"><h2>Suspend Cedar School Trust</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="banner ok"><span>&#10003;</span><span><b>Verification is complete.</b> Confirm within 4:12 to finish.</span></div>
+          <dl class="dl">
+            <dt>Reason</dt><dd>Unpaid subscription, invoice INV-2291</dd>
+            <dt>Notify</dt><dd>Kavita Menon, standard notice</dd>
+          </dl>
+        </div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn danger">Confirm suspend</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Impact summary</b> comes from counts the server can read before the change: live sessions, API keys and members.</li>
+    <li><span class="pin n">2</span> <b>Notify the administrator.</b> Default on, and the operator can switch it off with the choice recorded in the audit. Wording needs an owner (open question in the index).</li>
+  </ol>
+</div>
+
+<h2 class="sec">2. Close: request, approve, done</h2>
+<p class="sub">Close needs the organisation to be suspended first, as today. The requester completes their MFA step-up and files a request. A different operator with the <code>close</code> grant approves it with their own step-up. Nothing changes on the organisation until then.</p>
+
+<div class="grid2">
+  <div>
+    <p class="cap">Step 1: requester asks for close</p>
+    <div class="stage">
+      <div class="dialog wide">
+        <div class="dlg-h"><h2>Request to close Greenfield Foundation</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="banner err is-chg"><span>&#9888;</span><span><b>Closing is permanent.</b> The organisation cannot be reopened from the console. 64 members, 2 modules and all records are kept for retention only. <span class="pin">1</span></span></div>
+          <div class="field"><label>Reason <span class="req">*</span></label><div class="inp" style="min-height:64px;align-items:flex-start"><span class="ph">Why is this organisation leaving?</span></div></div>
+          <div class="field is-new"><label>Data export <span class="pin n">2</span></label>
+            <div class="radio"><i class="on"></i>Export confirmed with the organisation</div>
+            <div class="radio"><i></i>Export not needed</div>
+          </div>
+          <div class="field is-chg"><label>Type <code>greenfield</code> to confirm</label><div class="inp"><span class="ph">greenfield</span></div></div>
+        </div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn danger">Verify and request close</span></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Step 2: waiting, as seen on the organisation page</p>
+    <div class="card" style="background:#fff">
+      <div class="pagehead" style="margin-bottom:8px"><h1 style="font-size:1.1rem">Greenfield Foundation</h1><span class="badge warn">Suspended</span></div>
+      <div class="banner info is-new"><span>&#9203;</span><span><b>Close requested by A. Rao, 3 hours ago.</b> Waiting for a second operator to approve. Expires in 69 hours. <span class="pin n">3</span></span></div>
+      <dl class="dl"><dt>Reason</dt><dd>Organisation wound up</dd><dt>Export</dt><dd>Confirmed with the organisation</dd></dl>
+      <div class="acts" style="margin-top:10px"><span class="btn sm">Withdraw request</span><span class="btn sm disabled" title="You raised this request">Approve</span></div>
+      <p class="hint">The requester cannot approve their own request, so Approve is disabled for A. Rao.</p>
+    </div>
+  </div>
+</div>
+
+<div class="grid2" style="margin-top:20px">
+  <div>
+    <p class="cap">Step 3: approver reviews (Home, Approvals)</p>
+    <div class="browser">
+      <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/approvals</span></div>
+      <div class="scr console">
+        <div class="main" style="padding:14px 18px">
+          <div class="pagehead"><h1>Approvals <span class="pin n">4</span></h1></div>
+          <table class="t">
+            <thead><tr><th>Request</th><th>Organisation</th><th>Requested by</th><th>Age</th><th></th></tr></thead>
+            <tbody><tr class="hl"><td>Close</td><td>greenfield</td><td>A. Rao</td><td>3 hours</td><td class="acts"><span class="btn sm primary">Review</span></td></tr></tbody>
+          </table>
+          <div class="card" style="margin-top:12px"><h3>Close greenfield</h3>
+            <dl class="dl"><dt>Reason</dt><dd>Organisation wound up</dd><dt>Members</dt><dd>64</dd><dt>Suspended</dt><dd>since 2 Nov 2026</dd></dl>
+            <div class="field" style="margin-top:10px"><label>Your note (optional)</label><div class="inp"><span class="ph">e.g. checked with the administrator</span></div></div>
+            <div class="acts"><span class="btn danger">Verify and approve close</span><span class="btn">Reject</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Step 4: closed</p>
+    <div class="card" style="background:#fff">
+      <div class="pagehead" style="margin-bottom:8px"><h1 style="font-size:1.1rem">Greenfield Foundation</h1><span class="badge bad">Closed</span></div>
+      <div class="banner info"><span>&#8505;</span><span>This organisation is closed. Members cannot sign in and it cannot be reopened from the console.</span></div>
+      <ul class="tl is-chg">
+        <li class="bad"><b>Closed</b> &middot; approved by M. Iyer<span>Requested by A. Rao &middot; both verified with MFA</span></li>
+        <li class="warn"><b>Close requested</b> &middot; "Organisation wound up"<span>A. Rao &middot; 3 hours earlier</span></li>
+        <li class="warn"><b>Suspended</b><span>A. Rao &middot; 2 Nov 2026</span></li>
+      </ul>
+      <p class="hint">Both operators appear in the audit trail with their own step-up.</p>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>Rules for the approval</h3>
+  <ol>
+    <li><span class="pin">1</span> The warning text now states the member and module counts, so the second operator sees the same facts.</li>
+    <li><span class="pin n">2</span> The data export question records that the retention duty was considered. A real export tool is a later item (C3).</li>
+    <li><span class="pin n">3</span> A request has three states: pending, approved and rejected or expired. A pending request expires after a set period (proposed: 72 hours) and the organisation stays suspended.</li>
+    <li><span class="pin n">4</span> <b>Approvals</b> is a new menu item with a count badge, visible to operators with <code>close</code>. If there is only one operator with that grant, the console warns on the Operators page that close cannot be approved.</li>
+    <li>A requester cannot approve their own request, and a rejected request needs a note.</li>
+  </ol>
+</div>
+
+</main>
+</body>
+</html>

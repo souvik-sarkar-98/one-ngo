@@ -4,3 +4,10 @@ cron:
     target: default
     schedule: every 60 minutes
     timezone: Etc/UTC
+  # Each wake of the scaled-to-zero console bills about 15 minutes of idle instance, so every 30 minutes costs
+  # at most about 12 instance-hours a day. A scheduled suspend or reactivation can run up to 30 minutes late.
+  - description: Run due console schedules and console retention
+    url: /internal/tick
+    target: console
+    schedule: every 30 minutes
+    timezone: Etc/UTC

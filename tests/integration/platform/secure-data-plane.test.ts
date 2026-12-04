@@ -70,6 +70,7 @@ function asServingRole(role: 'ngo_main_system' | 'ngo_operator'): Database {
         await tx.query(`set local role ${role}`);
         return fn(tx);
       }, options),
+    unit: (work) => db.unit(work),
     exec: (statement) => db.exec(statement),
     close: async () => undefined,
     migratorTarget: () => db.migratorTarget(),
@@ -130,15 +131,16 @@ describe('owner stores under the serving roles', () => {
     await expect(asRole('ngo_main_system', (tx) => tx.query('delete from tenant'))).rejects.toThrow(/permission denied/);
   });
 
-  it('lets the main system role build and drop managed indexes, and nothing else, through the owner function', async () => {
+  it('lets the main system role drop managed indexes, and nothing else, through the owner function', async () => {
     const name = `rx_${'ab12'.repeat(5)}`;
-    const create = `create unique index if not exists ${name} on record (tenant_id, lower(data->>'email')) where type_key = 'member' and deleted_at is null`;
+    const create = `create index if not exists ${name} on record (tenant_id, lower(data->>'email')) where type_key = 'member' and deleted_at is null`;
     // The role owns nothing, so it cannot run the statement itself.
     await expect(asRole('ngo_main_system', (tx) => tx.query(create))).rejects.toThrow(/must be owner/);
-    await asRole('ngo_main_system', (tx) => tx.query('select app_managed_index_ddl($1)', [create]));
-    await expect(asRole('ngo_main_system', (tx) => tx.query('select 1 from pg_indexes where indexname = $1 and schemaname = current_schema()', [name]))).resolves.toHaveLength(1);
-    // Concurrent builds are refused inside a function; the index manager then runs the plain form.
-    await expect(asRole('ngo_main_system', (tx) => tx.query('select app_managed_index_ddl($1)', [create.replace('index if', 'index concurrently if')]))).rejects.toThrow(/concurrently/i);
+    // A function cannot build concurrently, and a plain build blocks every write to record, so it builds nothing.
+    for (const statement of [create, create.replace('index if', 'index concurrently if'), create.replace('create index', 'create unique index')]) {
+      await expect(asRole('ngo_main_system', (tx) => tx.query('select app_managed_index_ddl($1)', [statement]))).rejects.toThrow(/managed index statements only/);
+    }
+    await db.exec(create);
     await asRole('ngo_main_system', (tx) => tx.query('select app_managed_index_ddl($1)', [`drop index if exists ${name}`]));
     await expect(asRole('ngo_main_system', (tx) => tx.query('select 1 from pg_indexes where indexname = $1 and schemaname = current_schema()', [name]))).resolves.toHaveLength(0);
 

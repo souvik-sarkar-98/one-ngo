@@ -1,5 +1,5 @@
 ﻿import { createHash } from 'node:crypto';
-import type { ActiveTenants, IndexCast, ManagedIndexes } from './ports/managed-indexes.js';
+import type { ActiveTenants, IndexCast, ManagedIndexes, ManagedIndexRow } from './ports/managed-indexes.js';
 import type { Logger } from '@onengo/kernel/ports';
 import { silentLogger } from '../../domain/silent-logger.js';
 import { FILTERABLE_FIELD_TYPES } from './cross-refs.js';
@@ -29,12 +29,25 @@ export interface IndexPlan {
   overCap: { typeKey: string; field: string; kind: IndexKind }[];
 }
 
-/** Shared by every organisation with the same record type key, field and comparison. */
-const indexName = (typeKey: string, field: string, cast: IndexCast, kind: IndexKind) =>
-  `rx_${createHash('sha256').update(`${typeKey}|${field}|${cast}|${kind === 'unique' ? 'unique' : ''}`).digest('hex').slice(0, 20)}`;
+/**
+ * Bumped for a cast whose expression changes (index-expressions.ts), so its indexes get new names: `create index
+ * if not exists` would otherwise keep the index on the old expression. Version 2: app_try_numeric (011).
+ */
+const EXPRESSION_VERSION: Partial<Record<IndexCast, string>> = { numeric: 'v2', lat: 'v2', lng: 'v2' };
+
+/**
+ * Shared by every organisation with the same record type key, field and comparison. Never unique: one
+ * organisation's unique field would bind every other one, so the save checks uniqueness instead (save/unique.ts).
+ */
+const indexName = (typeKey: string, field: string, cast: IndexCast) =>
+  `rx_${createHash('sha256').update(`${typeKey}|${field}|${cast}|${EXPRESSION_VERSION[cast] ?? ''}`).digest('hex').slice(0, 20)}`;
 
 /** The managed_index column keeps the stored comparison; unique text is compared lower-cased. */
 const storedCast = (cast: IndexCast) => (cast === 'lower' ? 'text' : cast);
+
+/** The name the plan now gives a registered index's field and comparison; an index from before 011 has another. */
+const currentName = (row: ManagedIndexRow) =>
+  indexName(row.type_key, row.field, row.kind === 'unique' && row.cast_as === 'text' ? 'lower' : (row.cast_as as IndexCast));
 
 /** Indexes the published definitions need, in priority order per record type, capped. */
 export function planIndexes(types: RecordTypeDef[], views: ListViewDef[], parallelStates: { typeKey: string; workflow: string }[]): IndexPlan {
@@ -62,11 +75,11 @@ export function planIndexes(types: RecordTypeDef[], views: ListViewDef[], parall
 
     const seen = new Set<string>();
     for (const w of wanted) {
-      const id = `${w.field}|${w.cast}|${w.kind === 'unique'}`;
+      const id = `${w.field}|${w.cast}`;
       if (seen.has(id)) continue;
       seen.add(id);
       if (seen.size > MAX_INDEXES_PER_TYPE) plan.overCap.push({ typeKey: type.key, field: w.field, kind: w.kind });
-      else plan.needed.push({ ...w, typeKey: type.key, name: indexName(type.key, w.field, w.cast, w.kind) });
+      else plan.needed.push({ ...w, typeKey: type.key, name: indexName(type.key, w.field, w.cast) });
     }
   }
   return plan;
@@ -75,7 +88,9 @@ export function planIndexes(types: RecordTypeDef[], views: ListViewDef[], parall
 /**
  * Creates and drops indexes on record data from the published definitions,
  * so new record types, references, filters and sorts never need a migration.
- * Indexes are built by background jobs as the owner role, never in a request.
+ * Indexes are built concurrently by a login that owns record (the owner run
+ * of the deploy step, or a background job where the server is the owner),
+ * never in a request.
  */
 export class IndexManager {
   constructor(
@@ -127,18 +142,52 @@ export class IndexManager {
     return out;
   }
 
+  /** Whether this login can build; a serving login cannot, and leaves its indexes pending for the owner run. */
+  canBuild(): Promise<boolean> {
+    return this.indexes.canBuild();
+  }
+
+  /** The owner run: builds every pending or failed index every active organisation needs. */
+  async buildEverywhere(): Promise<{ built: string[]; failed: string[] }> {
+    const out = { built: [] as string[], failed: [] as string[] };
+    // Organisations share indexes, so one that failed for an earlier organisation is not tried again in this run.
+    const failed = new Set<string>();
+    for (const tenantId of await this.tenants.activeIds()) {
+      let remaining = 1;
+      while (remaining > 0) {
+        const batch = await this.buildPending(tenantId, 10, failed);
+        out.built.push(...batch.built);
+        out.failed.push(...batch.failed);
+        for (const name of batch.failed) failed.add(name);
+        remaining = batch.remaining;
+      }
+    }
+    return out;
+  }
+
   /**
    * Refreshes which indexes every active organisation needs, then drops
-   * indexes no organisation has needed for 30 days.
+   * indexes no organisation has needed for 30 days. An index from before
+   * 011 (unique, or on ::numeric) goes once the index now named for its field
+   * is ready, so its queries never run without one; with no such index needed,
+   * it goes when it is 30 days unneeded like any other.
    */
   async maintain(): Promise<{ dropped: string[] }> {
     for (const tenantId of await this.tenants.activeIds()) await this.touch(tenantId);
-    const stale = await this.indexes.unneededFor(UNUSED_DAYS);
-    for (const name of stale) {
-      await this.exec(`drop index concurrently if exists ${name}`, `drop index if exists ${name}`);
-      await this.indexes.forget(name);
+    const stale = new Set(await this.indexes.unneededFor(UNUSED_DAYS));
+    const rows = await this.indexes.registered();
+    const registered = new Set(rows.map((r) => r.name));
+    const ready = new Set(rows.filter((r) => r.status === 'ready' && r.present).map((r) => r.name));
+    const dropped: string[] = [];
+    for (const row of rows) {
+      const replacement = currentName(row);
+      const replaced = replacement !== row.name && registered.has(replacement);
+      if (!(replaced ? ready.has(replacement) : stale.has(row.name))) continue;
+      await this.exec(`drop index concurrently if exists ${row.name}`, `drop index if exists ${row.name}`);
+      await this.indexes.forget(row.name);
+      dropped.push(row.name);
     }
-    return { dropped: stale };
+    return { dropped };
   }
 
   /** For the Builder: fields still being indexed, and fields over the cap. */
@@ -159,14 +208,17 @@ export class IndexManager {
     return this.indexes.uniqueField(indexName);
   }
 
+  /**
+   * Builds concurrently or not at all: a plain build locks record against every organisation's writes until it
+   * ends. A refused concurrent build fails, and buildPending marks the index failed.
+   */
   private async create(ix: NeededIndex): Promise<void> {
     // A concurrent build that failed leaves an invalid index behind; rebuild it.
     if (await this.indexes.isInvalid(ix.name)) await this.indexes.runDdl(`drop index if exists ${ix.name}`);
-    const spec = { name: ix.name, typeKey: ix.typeKey, field: ix.field, cast: ix.cast, unique: ix.kind === 'unique' };
-    await this.exec(this.indexes.createStatement(spec, true), this.indexes.createStatement(spec, false));
+    await this.indexes.runDdl(this.indexes.createStatement({ name: ix.name, typeKey: ix.typeKey, field: ix.field, cast: ix.cast }, true));
   }
 
-  /** Runs the concurrent form, or the plain one where the database refuses to build concurrently. */
+  /** Drops concurrently, or plainly where the database refuses; a plain drop holds its lock only briefly. */
   private async exec(concurrent: string, plain: string): Promise<void> {
     try {
       await this.indexes.runDdl(concurrent);

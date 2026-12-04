@@ -35,6 +35,13 @@ describe('deployment credential boundaries', () => {
 
   it('checks in the main cron and the public console service', () => {
     expect(text('apps/onengo/server/cron.yaml')).toMatch(/target:\s*default/);
+    expect(text('apps/onengo/server/cron.yaml')).toMatch(/url:\s*\/internal\/tick\s+target:\s*console/);
     expect(text('apps/onengo-console/server/app.yaml')).toMatch(/service:\s*console/);
+  });
+
+  it('fails only the scheduled managed-index run on a failed build, never the deploy', () => {
+    const deploy = text('apps/onengo/server/src/deploy.ts');
+    expect(deploy).toContain('if (options.managedIndexesOnly) process.exitCode = managedIndexExitCode(run);');
+    expect(deploy.match(/process\.exitCode = /g)).toHaveLength(2);
   });
 });

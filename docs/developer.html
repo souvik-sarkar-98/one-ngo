@@ -1154,10 +1154,13 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
             </table>
           </div>
           <div class="notice info"><strong>Console settings</strong>
-            <p>The console has its own: <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>,
+            <p>The console also reads <code>PUBLIC_BASE_URL</code> (the organisation app's address) for the set-password links it makes for a new organisation's first administrator. Its own settings: <code>CONSOLE_PUBLIC_BASE_URL</code>, <code>CONSOLE_SYSTEM_DATABASE_URL</code>,
               <code>CONSOLE_RUNTIME_DATABASE_URL</code>, <code>CONSOLE_ENCRYPTION_KEY</code>,
-              <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_*</code> (including optional
-              <code>CONSOLE_OIDC_MFA_ACR</code>). It also reads the main
+              <code>CONSOLE_INTERNAL_TOKEN_SECRET</code>, <code>CONSOLE_OIDC_*</code> (including
+              <code>CONSOLE_OIDC_MFA_AMR</code> and <code>CONSOLE_OIDC_MFA_ACR</code>: comma-separated values that
+              count as a second factor; with either set, a sign-in or step-up without one is refused. Locally they are
+              optional and the console only warns; with <code>NODE_ENV=production</code> it does not start without
+              one). It also reads the main
               <code>ENCRYPTION_KEY</code> because it stores organisation sign-in secrets the main server reads. There is
               no <code>SMTP_*</code> setting: outgoing mail uses the organisation&#39;s email connector. Keep every
               console secret different from the main one.
@@ -1376,13 +1379,14 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 <tr>
                   <td>Manual (Actions tab)</td>
                   <td>one-ngo</td>
-                  <td><code>release.yml</code> on <code>develop</code> or <code>main</code>; <code>e2e-test.yml</code>.
+                  <td><code>release.yml</code> on <code>develop</code> or <code>main</code>.
                   </td>
                 </tr>
                 <tr>
                   <td>Manual (Actions tab, branch <code>main</code>)</td>
                   <td>one-ngo-deploy</td>
-                  <td><code>deploy.yml</code>, <code>rollback.yml</code>, <code>cleanup.yml</code>.</td>
+                  <td><code>deploy.yml</code>, <code>rollback.yml</code>, <code>cleanup.yml</code>,
+                    <code>e2e-test.yml</code>, <code>perf-test.yml</code>.</td>
                 </tr>
                 <tr>
                   <td>Pull request, or push to <code>main</code></td>
@@ -1420,9 +1424,15 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 </tr>
                 <tr>
                   <td><code>e2e-test.yml</code></td>
-                  <td>one-ngo</td>
-                  <td>Playwright browser tests against stage or prod. The report stays private. See <a
-                      href="#release">Releasing</a>.</td>
+                  <td>one-ngo-deploy</td>
+                  <td>Playwright browser tests from this repository's <code>tests/e2e</code> against stage or prod. No
+                    report is kept: the result is the run log and summary. See <a href="#release">Releasing</a>.</td>
+                </tr>
+                <tr>
+                  <td><code>perf-test.yml</code></td>
+                  <td>one-ngo-deploy</td>
+                  <td>JMeter performance test from <code>tests/perf</code> of the main app or the console, on stage or a
+                    perf environment, never prod. The summary holds the timings; there is no dashboard.</td>
                 </tr>
                 <tr>
                   <td><code>deploy.yml</code></td>
@@ -1709,8 +1719,8 @@ console/app.yaml</pre>
                   <td>Same model</td>
                 </tr>
                 <tr>
-                  <td>Browser tests (one-ngo)</td>
-                  <td><code>selected</code> suite only (read-only)</td>
+                  <td>Browser tests (one-ngo-deploy)</td>
+                  <td><code>selected</code> suite only (read-only), after a <code>prod</code> reviewer approves</td>
                   <td><code>selected</code> or <code>full</code></td>
                 </tr>
               </tbody>
@@ -2134,10 +2144,11 @@ echo "SOURCE_REPO                    = $SOURCE"</pre>
                           <tr><td><code>CONSOLE_OIDC_ISSUER</code></td><td>web address of the console's sign-in provider</td></tr>
                           <tr><td><code>CONSOLE_OIDC_CLIENT_ID</code></td><td>the client ID you registered for the console</td></tr>
                           <tr><td><code>CONSOLE_OIDC_AUDIENCE</code></td><td>the audience the console expects in sign-in tokens</td></tr>
+                          <tr><td><code>CONSOLE_OIDC_MFA_AMR</code></td><td><code>mfa</code> (what Auth0 reports after a second factor)</td></tr>
                         </tbody>
                       </table>
                     </div>
-                    <p>The three sign-in values are explained in the <a href="#variables">variables reference</a>. Do
+                    <p>The four sign-in values are explained in the <a href="#variables">variables reference</a>. Do
                       <b>not</b> add <code>PUBLIC_BASE_URL</code> or <code>CONSOLE_PUBLIC_BASE_URL</code> yet: Cloud Run only
                       prints its addresses after the first deploy.</p>
                     <p class="why">These are identifiers, not credentials, and anyone can read them in a public repository.
@@ -2196,14 +2207,13 @@ echo "TICK_SECRET                   = $(openssl rand -hex 32)"</pre>
                         <code>PUBLIC_BASE_URL</code> (main address) and <code>CONSOLE_PUBLIC_BASE_URL</code> (console
                         address).</li>
                       <li>Run <b>Deploy</b> again with the same target and version.</li>
-                      <li>In <code>one-ngo</code> (<b>Settings, Secrets and variables, Actions, Variables</b>) add
-                        <code>STAGE_APP_URL</code> and <code>STAGE_CONSOLE_URL</code> with the same two addresses.</li>
                     </ul>
                     <p class="why">The first revision was built with <code>https://pending.invalid</code> in its links and
                       cookies. The second run replaces it.</p>
                   </li>
-                  <li><b>Run the browser tests.</b> In <code>one-ngo</code> run <b>Browser tests</b>
-                    (<code>e2e-test.yml</code>) with target <code>stage</code>, suite <code>selected</code>.</li>
+                  <li><b>Run the browser tests.</b> In the deploy repository run <b>Browser tests</b>
+                    (<code>e2e-test.yml</code>) with environment <code>stage</code>, suite <code>selected</code>. It
+                    opens the <code>stage</code> environment's two addresses.</li>
                   <li><b>Make each safeguard fail once.</b> Each must stop before any Google Cloud step:
                     <ul>
                       <li><b>Deploy</b> with version <code>1.2</code> (malformed).</li>
@@ -2472,9 +2482,9 @@ echo "CONSOLE_PUBLIC_BASE_URL        = https://console-dot-$PROD_PROJECT.$REGION
 echo "SOURCE_REPO                    = $SOURCE"</pre>
                   </li>
                   <li><b>Add the variables.</b> Add the eight printed lines as environment variables (the value is the part
-                    after the equals sign), plus the three sign-in values, using the <b>production</b> ones:
-                    <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code> and
-                    <code>CONSOLE_OIDC_AUDIENCE</code>. There is no
+                    after the equals sign), plus the four sign-in values, using the <b>production</b> ones:
+                    <code>CONSOLE_OIDC_ISSUER</code>, <code>CONSOLE_OIDC_CLIENT_ID</code>,
+                    <code>CONSOLE_OIDC_AUDIENCE</code> and <code>CONSOLE_OIDC_MFA_AMR</code> (<code>mfa</code>). There is no
                     <code>GCP_REGION</code> on <code>prod</code>.
                     <p class="why">Production needs its public addresses now: the deploy writes them into each
                       <code>app.yaml</code>, and a missing one stops the run before anything changes.</p>
@@ -2531,10 +2541,12 @@ echo "CONSOLE_INTERNAL_TOKEN_SECRET = $(openssl rand -hex 32)"</pre>
                   <li><b>Verify the live service.</b>
                     <ul>
                       <li>Open <code>https://&lt;project&gt;.&lt;region&gt;.r.appspot.com/health</code>.</li>
-                      <li>In <code>one-ngo</code> add the variables <code>PROD_APP_URL</code> and
+                      <li>In the deploy repository add the repository-level variables <code>PROD_APP_URL</code> and
                         <code>PROD_CONSOLE_URL</code> (the same <code>PUBLIC_BASE_URL</code> and
-                        <code>CONSOLE_PUBLIC_BASE_URL</code> as the <code>prod</code> environment).</li>
-                      <li>Run <b>Browser tests</b> with target <code>prod</code>, suite <code>selected</code> (read-only).</li>
+                        <code>CONSOLE_PUBLIC_BASE_URL</code> as the <code>prod</code> environment), so the performance
+                        test refuses them.</li>
+                      <li>Run <b>Browser tests</b> there with environment <code>prod</code>, suite <code>selected</code>
+                        (read-only), and approve it as a <code>prod</code> reviewer.</li>
                       <li>Continue with <a href="#first-operator">The first console account</a>.</li>
                     </ul>
                   </li>
@@ -2867,6 +2879,14 @@ source ~/onengo.env</pre>
                   <td>The console's sign-in provider: issuer, client ID, and the audience the console expects in tokens.
                     Required on prod.</td>
                 </tr>
+                <tr>
+                  <td><code>CONSOLE_OIDC_MFA_AMR</code></td>
+                  <td>Stage, prod</td>
+                  <td>The <code>amr</code> value that counts as a second factor: <code>mfa</code> for Auth0. Required: the
+                    console runs with <code>NODE_ENV=production</code> and does not start without it. The Auth0 tenant
+                    must require MFA on every login (an MFA policy of Always, or an Action), otherwise operators are
+                    refused.</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -2957,25 +2977,62 @@ source ~/onengo.env</pre>
                   <td><code>release.yml</code></td>
                   <td>Optional. <code>false</code> publishes Releases without starting a deploy.</td>
                 </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Deploy repository: test settings</h3>
+          <p>The browser and performance tests run in the deploy repository, so their settings are environment
+            settings there (<code>stage</code>, <code>prod</code>, or the optional <code>perf</code> environment, which
+            holds only these and <code>RELEASE_READ_TOKEN</code>, never a deploy secret). Variables show in its public
+            logs; secrets are masked.</p>
+          <div class="panel panel-table">
+            <table>
+              <thead>
                 <tr>
-                  <td><code>STAGE_APP_URL</code>, <code>STAGE_CONSOLE_URL</code>, <code>PROD_APP_URL</code>,
-                    <code>PROD_CONSOLE_URL</code></td>
-                  <td>Variable</td>
-                  <td><code>e2e-test.yml</code></td>
-                  <td>Addresses the browser tests open, unless typed in when the workflow runs.</td>
+                  <th>Name</th>
+                  <th>Kind</th>
+                  <th>Used by</th>
+                  <th>What it is</th>
                 </tr>
+              </thead>
+              <tbody>
                 <tr>
                   <td><code>E2E_ORG</code>, <code>E2E_CONSOLE</code>, <code>CONSOLE_E2E_OPERATOR</code></td>
-                  <td>Variable</td>
+                  <td>Variable (stage, prod)</td>
                   <td><code>e2e-test.yml</code></td>
                   <td>Optional. The seeded organisation (default <code>riverbank</code>), <code>true</code> to include
                     console journeys, and the operator to use.</td>
                 </tr>
                 <tr>
                   <td><code>E2E_PASSWORD</code></td>
-                  <td>Secret</td>
+                  <td>Secret (stage)</td>
                   <td><code>e2e-test.yml</code></td>
                   <td>The seeded members' password. Required for the <code>full</code> suite only.</td>
+                </tr>
+                <tr>
+                  <td><code>PERF_APP_PASSWORD</code>, <code>PERF_APP_IDENTITIES</code></td>
+                  <td>Secret (stage, perf)</td>
+                  <td><code>perf-test.yml</code>, main</td>
+                  <td>The members' password and their emails, comma separated. Emails are never workflow inputs.</td>
+                </tr>
+                <tr>
+                  <td><code>PERF_CONSOLE_OPERATORS</code>, <code>PERF_SESSION_COOKIES</code></td>
+                  <td>Secret (stage, perf)</td>
+                  <td><code>perf-test.yml</code>, console</td>
+                  <td>Operator emails (default <code>operator.full@onengo.local</code>), and session cookies for
+                    <code>auth = session_cookies</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>PERF_TENANT</code></td>
+                  <td>Variable (stage, perf)</td>
+                  <td><code>perf-test.yml</code>, main</td>
+                  <td>Optional. The organisation key when none is typed in.</td>
+                </tr>
+                <tr>
+                  <td><code>PROD_APP_URL</code>, <code>PROD_CONSOLE_URL</code></td>
+                  <td>Variable (repository level)</td>
+                  <td><code>perf-test.yml</code></td>
+                  <td>The production addresses, which the performance test refuses.</td>
                 </tr>
               </tbody>
             </table>
@@ -3018,9 +3075,9 @@ source ~/onengo.env</pre>
             <li>Merge it. The <code>&lt;version&gt;-develop.&lt;n&gt;</code> Release appears here, stage deploys on its
               own in the deploy repository, and <code>stage/&lt;version&gt;-develop.&lt;n&gt;</code> appears there when
               it succeeds.</li>
-            <li>From the Actions tab run <b>e2e-test.yml</b> against <code>stage</code>: pick the target, the suite
-              (<code>selected</code> is read-only), and optionally a title filter or an address. The tests come from the
-              branch in "Use workflow from".</li>
+            <li>From the deploy repository's Actions tab run <b>Browser tests</b> (<code>e2e-test.yml</code>) against
+              <code>stage</code>: pick the environment, the suite (<code>selected</code> is read-only), and optionally a
+              title filter, an address or a source ref. The tests come from the source commit serving stage.</li>
             <li>When stage is good, merge <code>develop</code> into <code>main</code> with a <b>merge commit</b>.</li>
             <li>The production run, in the deploy repository, waits for the <code>prod</code> reviewers. Approve it.</li>
             <li>Read the deploy summary and <b>write down the release names</b> (the App Engine version for each
@@ -3064,11 +3121,23 @@ source ~/onengo.env</pre>
             </table>
           </div>
           <p>Specs that need something stage lacks (a mailbox, the payment fixture) skip themselves with a reason. The
-            workflow runs in this private repository so the report (screenshots, traces) stays private; it is kept as
-            an artifact for seven days. Addresses come from the repository variables <code>STAGE_APP_URL</code>,
-            <code>STAGE_CONSOLE_URL</code>, <code>PROD_APP_URL</code> and <code>PROD_CONSOLE_URL</code>. A prod run
-            needs no approval: it can only run the read-only <code>selected</code> suite.
+            workflow runs in the public deploy repository, in the chosen environment: a prod run waits for a
+            <code>prod</code> reviewer and can only run the read-only <code>selected</code> suite. It checks out
+            <code>tests/e2e</code> from this repository with <code>RELEASE_READ_TOKEN</code>, at the commit named by
+            the deploy repository's <code>current/&lt;environment&gt;</code> tag. Addresses come from that
+            environment's <code>PUBLIC_BASE_URL</code> and <code>CONSOLE_PUBLIC_BASE_URL</code>. Because its logs are
+            public, it keeps no report, trace or screenshot: the result is only in the run log and summary. For the
+            HTML report, run <code>npm run test:e2e</code> locally.
           </p>
+          <h3>Performance test (<code>perf-test.yml</code>)</h3>
+          <p>One workflow in the deploy repository for both apps. Choose <code>main</code> or <code>console</code>, the
+            environment (<code>stage</code> or <code>perf</code>; never prod), and a profile: <code>load</code>,
+            <code>stress</code> (no pauses; slow responses reported, errors fail), <code>spike</code> (everyone at once),
+            <code>soak</code> (30 to 240 minutes; fails on a p95 that drifts up by more than 50%), or
+            <code>shared-session</code> (console only). The run summary holds the per-request timings and error counts
+            from <code>tests/perf/jmeter/check-results.mjs</code>; there is no JMeter dashboard or results file. For
+            those, and for database evidence (<code>tests/perf/db/capture.mjs</code>, whose report holds SQL text), run
+            the tests locally or from a trusted machine that can reach the database.</p>
           <details class="more">
             <summary>The manual path (rare)</summary>
             <p>Normally you never do this. If you must, from the build machine or CI:</p>
@@ -3173,19 +3242,21 @@ gcloud app deploy           <span class="c"># only if deploy:prepare succeeded</
               operator on this console" and shows <b>Provider</b> and <b>Subject</b>.</li>
             <li><b>Copy both values</b> and the person's full name. Send them to the database administrator through your
               normal private channel.</li>
-            <li><b>Run the script</b> as the owner login. The owner URL is a secret: take it from where you keep it, and
+            <li><b>Run the script</b> as the owner login, in any SQL client (pgAdmin, DBeaver, Azure Data Studio, or
+              psql). Connect with the owner connection string, which is a secret: take it from where you keep it, and
               never paste it into a ticket, a chat, or a file.
-              <pre class="cmd">psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 \
-  -v issuer='&lt;Provider shown on the sign-in page&gt;' \
-  -v subject='&lt;Subject shown on the sign-in page&gt;' \
-  -v name='&lt;Full name of the operator&gt;' \
-  -f utilities/access/create-first-operator.sql</pre>
-              <p>The script is <code>utilities/access/create-first-operator.sql</code>. It runs in one transaction,
-                creates one active account linked to that identity, grants all nine console actions (including Manage
-                operators), and writes one <code>operator.bootstrap</code> row to the platform audit.</p>
+              <p>Open <code>utilities/access/create-first-operator.sql</code>, replace the three
+                <code>PASTE_..._HERE</code> values in its <code>DECLARE</code> block with the Provider, the Subject and
+                the full name, then run the whole file as one statement. It is a single <code>DO</code> block, so
+                either everything is created or nothing is. It creates one active <b>temporary</b> account linked to
+                that identity, grants all nine console actions (including Manage operators), and writes one
+                <code>operator.bootstrap</code> row to the platform audit.</p>
             </li>
-            <li><b>Sign in again.</b> The person now sees the whole console. They add colleagues on <b>Operators</b>,
-              with a fresh sign-in for each change, and those changes are audited.</li>
+            <li><b>Sign in once, within 8 hours.</b> The person can sign in one time; that session lasts 8 hours and
+              cannot be renewed. They add the permanent operators on <b>Operators</b>, each change with a fresh
+              sign-in (step-up), and those changes are audited. When the session ends, the temporary account can no
+              longer sign in. Add a permanent operator before the session ends, or the console has no one who can
+              sign in to add one.</li>
           </ol>
           <h3>Safe to re-run</h3>
           <p>The script stops without changing anything if it is missing a value, if a value is not usable (the issuer

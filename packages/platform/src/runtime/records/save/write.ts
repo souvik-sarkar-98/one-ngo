@@ -57,6 +57,8 @@ export async function write(tx: Tx, s: SaveContext, expectedVersion: number | nu
     if (!row) throw conflict('This record was changed by someone else. Reload it and try again.');
   }
   row = { ...row, data };
+  const taken = await s.services.recheckUnique(tx, type, data, s.previous, row.id);
+  if (taken.length) throw validationFailed('Some fields are not valid.', taken);
   await s.services.linkFiles(tx, ctx, type, row.id, data);
   await maintainRollups(store, tx, ctx, loaded, current, row, s.services.sensitive);
   return row;
