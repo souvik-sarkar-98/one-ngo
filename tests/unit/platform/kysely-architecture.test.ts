@@ -54,8 +54,12 @@ describe('Kysely boundaries', () => {
 
   it('calls queryWithRowCount only from the Kysely dialect, so raw SQL cannot bypass the ratchet', () => {
     const all = [...source('src'), ...source(TESTS_DIR), ...source('../../scripts'), ...source('../../apps/onengo/server/src')];
-    // kysely-plans.test.ts forwards Kysely's statements while recording them.
-    const allowed = new Set(['src/infrastructure/postgres/kysely.ts', rel(repoPath('tests', 'integration', 'platform', 'kysely-plans.test.ts'))]);
+    // kysely-plans.test.ts forwards Kysely's statements while recording them; pg-database.ts forwards them through its one-at-a-time wrapper.
+    const allowed = new Set([
+      'src/infrastructure/postgres/kysely.ts',
+      'src/infrastructure/postgres/pg-database.ts',
+      rel(repoPath('tests', 'integration', 'platform', 'kysely-plans.test.ts')),
+    ]);
     const bad = all.filter((f) => /\.queryWithRowCount\s*(<[^()]*>)?\s*\(/.test(f.src) && !allowed.has(f.path));
     expect(bad.map((f) => f.path)).toEqual([]);
   });

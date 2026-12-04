@@ -8,7 +8,7 @@
     "src/infrastructure/postgres/stores/owner/definition-base.ts": "Calls the reviewed security-definer start-up function; the function result is not a generated table."
   },
   "counts": {
-    "src/infrastructure/postgres/pg-database.ts": 10,
+    "src/infrastructure/postgres/pg-database.ts": 12,
     "src/infrastructure/postgres/stores/owner/definition-base.ts": 1,
     "src/infrastructure/postgres/stores/record-queries.ts": 3,
     "src/infrastructure/postgres/tenant-directory.ts": 3
