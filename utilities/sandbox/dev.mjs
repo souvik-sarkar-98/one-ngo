@@ -35,7 +35,7 @@ const appWebPort = args.includes('--app-web-port') ? args[args.indexOf('--app-we
 const consolePort = args.includes('--console-port') ? args[args.indexOf('--console-port') + 1] : 9090;
 const consoleWebPort = args.includes('--console-web-port') ? args[args.indexOf('--console-web-port') + 1] : 4400;
 const sandboxPort = args.includes('--sandbox-port') ? args[args.indexOf('--sandbox-port') + 1] : 8095;
-console.log(`[dev] Starting with app port ${appPort}, console port ${consolePort}, sandbox port ${sandboxPort}.`);
+console.log(`[dev] Starting with app port ${appPort}, app web port ${appWebPort}, console port ${consolePort}, console web port ${consoleWebPort}, sandbox port ${sandboxPort}.`);
 
 const children = [];
 let stopping = false;
@@ -144,6 +144,7 @@ if (!noSandbox) {
 bootApp('one-ngo', 'apps/onengo/server', ['scripts/dev.mjs', '--port', String(appPort)], appPort);
 bootApp('one-ngo-web', 'apps/onengo/web', ['scripts/dev.mjs', '--port', String(appWebPort), '--api-port', String(appPort)], appWebPort, 60_000, false);
 if (!noConsole) {
-  bootApp('one-ngo-console', 'apps/onengo-console/server', ['scripts/dev.mjs', '--port', String(consolePort)], consolePort);
+  bootApp('one-ngo-console', 'apps/onengo-console/server', ['scripts/dev.mjs', '--port', String(consolePort), '--web-port', String(consoleWebPort)], consolePort);
+  bootApp('one-ngo-console-web', 'apps/onengo-console/web', ['scripts/dev.mjs', '--port', String(consoleWebPort), '--api-port', String(consolePort)], consoleWebPort, 60_000, false);
 }
 

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Organisation list and 360 view - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Organisation list and 360 view</b></nav>
+<header class="page">
+  <h1>Organisation list and 360 view <span class="ws">S1</span><span class="ws">S5</span></h1>
+  <p>The list is capped at 200 rows with browser-side filtering, and the status page shows only code, legal name, region and opened date. The changes below add server-side search with paging, and a status page that gives an operator enough context to decide on a suspend or close. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. Organisation list</h2>
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/organisations</span></div>
+  <div class="scr console" style="min-height:560px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv on"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals <span class="cnt">1</span></div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs">Organisations</div>
+        <div class="pagehead"><h1>Organisations</h1><span class="btn primary sm">Onboard an organisation</span></div>
+        <div class="tabs"><span class="tab on">Organisations <em>50</em></span><span class="tab">Onboarding requests <em>9</em></span></div>
+        <div class="bar is-chg"><div class="inp"><span class="ph">Search by name, code or legal name</span><span>&#9906;</span></div><div class="sel">Region: All</div><div class="sel">Sort: Name</div> <span class="pin">1</span></div>
+        <div class="chips"><span class="chip on">All 50</span><span class="chip">Active 42</span><span class="chip">Suspended 3</span><span class="chip">Closed 5</span></div>
+        <table class="t">
+          <thead><tr><th>Organisation</th><th>Code</th><th>Region</th><th class="is-new">Members</th><th class="is-new">Last activity</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><b>Cedar School Trust</b></td><td><code>cedar-school</code></td><td>asia-south1</td><td>212</td><td>2 hours ago</td><td><span class="badge ok">Active</span></td></tr>
+            <tr><td><b>Greenfield Foundation</b></td><td><code>greenfield</code></td><td>asia-south1</td><td>64</td><td>5 days ago</td><td><span class="badge ok">Active</span></td></tr>
+            <tr><td><b>Hopeful Hands</b></td><td><code>hopeful-hands</code></td><td>asia-south1</td><td>38</td><td>41 days ago</td><td><span class="badge warn">Suspended</span></td></tr>
+            <tr><td><b>Riverbank Welfare</b></td><td><code>riverbank</code></td><td>asia-south1</td><td>&mdash;</td><td>&mdash;</td><td><span class="badge bad">Setup failed</span></td></tr>
+          </tbody>
+        </table>
+        <div class="pager is-new"><span>Showing 1&ndash;25 of 50 <span class="pin n">2</span></span><div class="pg"><span>&lsaquo;</span><span class="on">1</span><span>2</span><span>&rsaquo;</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin">1</span> <b>Search and filter run on the server</b> (the API already accepts <code>q</code> and <code>status</code>), with a short delay after typing instead of a request on every key. The Request ID lookup moves to the Onboarding requests tab.</li>
+    <li><span class="pin n">2</span> <b>Paging replaces the silent 200-row cap.</b> The footer shows the true total. The two new columns, Members and Last activity, help spot dormant organisations.</li>
+  </ol>
+</div>
+
+<h2 class="sec">2. Organisation 360 view</h2>
+<p class="sub">The status page after the change. Existing cards keep their place. Every number comes from data the platform already holds; no new data capture is needed beyond the admin contact and last-activity lookups.</p>
+
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/organisations/status?code=hopeful-hands</span></div>
+  <div class="scr console" style="min-height:880px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv on"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals <span class="cnt">1</span></div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs"><a href="#">Organisations</a><span class="sep">/</span>Hopeful Hands</div>
+        <div class="pagehead"><h1>Hopeful Hands</h1><span class="badge warn">Suspended</span><span class="mini is-new">for 41 days <span class="pin n">1</span></span></div>
+
+        <div class="banner warn is-new"><span>&#9203;</span><span><b>Suspended on 21 Oct 2026 by M. Iyer.</b> Reason: "Unpaid subscription". Members cannot sign in, all sessions were ended and API keys are stopped. Records are kept. <span class="pin n">2</span></span></div>
+
+        <div class="grid2" style="grid-template-columns:1fr 1fr">
+          <div class="card is-chg"><h3>Organisation</h3>
+            <dl class="dl">
+              <dt>Code</dt><dd><code>hopeful-hands</code></dd>
+              <dt>Legal name</dt><dd>Hopeful Hands Society</dd>
+              <dt>Region</dt><dd>asia-south1</dd>
+              <dt>Opened</dt><dd>14 Feb 2026</dd>
+              <dt class="is-new">Status changed</dt><dd class="is-new">21 Oct 2026</dd>
+            </dl>
+          </div>
+          <div class="card is-new"><h3>Administrator contact <span class="pin n">3</span></h3>
+            <dl class="dl">
+              <dt>Name</dt><dd>Kavita Menon</dd>
+              <dt>Email</dt><dd>kavita@hopefulhands.example</dd>
+              <dt>Phone</dt><dd>+91 98xxx xx210</dd>
+              <dt>Invitation</dt><dd><span class="badge ok">Accepted</span></dd>
+            </dl>
+          </div>
+          <div class="card is-new"><h3>Usage snapshot <span class="pin n">4</span></h3>
+            <dl class="dl">
+              <dt>Members</dt><dd>38 (31 active)</dd>
+              <dt>Last activity</dt><dd>41 days ago</dd>
+              <dt>API keys</dt><dd>3, all stopped</dd>
+              <dt>Modules</dt><dd>Donations, Members, Expenses</dd>
+            </dl>
+          </div>
+          <div class="card"><h3>Sign-in</h3>
+            <p class="hint" style="margin-top:0">How members of this organisation sign in.</p>
+            <dl class="dl"><dt>Methods</dt><dd>Password, email code</dd><dt class="is-new">Minimum</dt><dd class="is-new">Multi-factor</dd></dl>
+            <div style="margin-top:8px"><a href="sign-in.html" class="btn sm">Change sign-in</a></div>
+          </div>
+        </div>
+
+        <div class="card is-chg" style="margin-top:14px"><h3>Lifecycle</h3>
+          <p class="hint" style="margin:0 0 10px">Reactivating restores sign-in. Closing is permanent and needs a second operator's approval. <span class="pin">5</span></p>
+          <div class="acts"><span class="btn primary">Reactivate</span><span class="btn danger">Request close</span></div>
+        </div>
+
+        <div class="card is-new" style="margin-top:14px"><h3>History <span class="pin n">6</span></h3>
+          <ul class="tl">
+            <li class="warn"><b>Suspended</b> &middot; "Unpaid subscription"<span>M. Iyer &middot; 21 Oct 2026, 11:20</span></li>
+            <li class="ok"><b>Sign-in policy changed</b> &middot; "Require multi-factor"<span>S. Sarkar &middot; 2 Aug 2026</span></li>
+            <li class="ok"><b>Onboarded</b><span>A. Rao &middot; 14 Feb 2026</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Time in current state</b> uses <code>statusChangedAt</code>, which the API already returns but the screen ignores.</li>
+    <li><span class="pin n">2</span> <b>Plain statement of what the state means</b>, including ended sessions and stopped API keys, taken from the lifecycle service behaviour.</li>
+    <li><span class="pin n">3</span> <b>Administrator contact</b> so the operator knows who to call before acting.</li>
+    <li><span class="pin n">4</span> <b>Usage snapshot</b> (members, last activity, API keys, modules). This is a snapshot, not metering; metering stays a later item.</li>
+    <li><span class="pin">5</span> <b>Close becomes Request close</b> and goes through approval. See <a href="lifecycle.html">Lifecycle</a>.</li>
+    <li><span class="pin n">6</span> <b>History as a timeline</b> with friendly action names and the reason inline, replacing the plain list.</li>
+  </ol>
+</div>
+
+</main>
+</body>
+</html>

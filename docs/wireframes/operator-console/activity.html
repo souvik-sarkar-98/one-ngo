@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Activity - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Activity</b></nav>
+<header class="page">
+  <h1>Activity: filters, paging and security events <span class="ws">M5</span></h1>
+  <p>The audit view lists 50 raw entries with no paging, hides the server's action filter, shows only the request ID in the "On" column, caps the CSV at 5,000 rows without saying so, and leaves refused sign-ins in the logs. The changes below fix each of those. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. Activity list with the detail drawer</h2>
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/activity</span></div>
+  <div class="scr console" style="min-height:760px;overflow:hidden">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals</div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv on"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main" style="padding-right:380px">
+        <div class="crumbs">Activity</div>
+        <div class="pagehead"><h1>Activity</h1><span class="btn sm">Download CSV</span></div>
+        <div class="tabs"><span class="tab on is-new">Operator actions <span class="pin n">1</span></span><span class="tab is-new">Security events <em>3</em></span></div>
+
+        <div class="bar is-chg">
+          <div class="inp"><span class="ph">Search operator or organisation</span><span>&#9906;</span></div>
+          <div class="sel">What: All actions</div>
+          <div class="sel">Org: All</div>
+          <div class="sel">Operator: All</div>
+          <span class="pin">2</span>
+        </div>
+        <div class="chips"><span class="chip">Today</span><span class="chip">7 days</span><span class="chip on">30 days</span><span class="chip">All</span><span class="chip">Custom range&hellip;</span></div>
+
+        <table class="t">
+          <thead><tr><th>Time</th><th>Who</th><th class="is-chg">What</th><th class="is-chg">On</th></tr></thead>
+          <tbody>
+            <tr><td>Today 09:58</td><td>M. Iyer</td><td><span class="badge ok">Organisation reactivated</span></td><td><a href="#">Cedar School Trust</a></td></tr>
+            <tr class="hl"><td>Today 09:12</td><td>A. Rao</td><td><span class="badge warn">Close requested</span></td><td><a href="#">Greenfield Foundation</a></td></tr>
+            <tr><td>Yesterday 16:40</td><td>S. Sarkar</td><td><span class="badge info">Sign-in policy changed</span></td><td><a href="#">Hopeful Hands</a></td></tr>
+            <tr><td>Yesterday 15:02</td><td>S. Sarkar</td><td><span class="badge info">Operator actions changed</span></td><td><a href="#">P. Nair</a> (operator)</td></tr>
+            <tr><td>30 Nov 11:20</td><td>A. Rao</td><td><span class="badge ok">Organisation onboarded</span></td><td><a href="#">Lakeview</a></td></tr>
+          </tbody>
+        </table>
+        <div class="pager is-new"><span>Showing 1&ndash;50 of 312 in the last 30 days <span class="pin n">3</span></span><div class="pg"><span>&lsaquo;</span><span class="on">1</span><span>2</span><span>3</span><span>&hellip;</span><span>7</span><span>&rsaquo;</span></div></div>
+
+        <div class="drawer is-chg">
+          <h2>Close requested <span class="x" style="color:#64748b">&#10005;</span></h2>
+          <dl class="dl" style="grid-template-columns:100px 1fr">
+            <dt>When</dt><dd>Today, 09:12</dd>
+            <dt>Operator</dt><dd>A. Rao</dd>
+            <dt>Organisation</dt><dd><a href="#">greenfield</a></dd>
+            <dt>Permission</dt><dd>close</dd>
+            <dt>Verified</dt><dd>Multi-factor, 09:11</dd>
+          </dl>
+          <div class="sect">What happened <span class="pin n">4</span></div>
+          <dl class="dl" style="grid-template-columns:100px 1fr">
+            <dt>Reason</dt><dd>Organisation wound up</dd>
+            <dt>Export</dt><dd>Confirmed with the organisation</dd>
+          </dl>
+          <div class="mini" style="margin-top:8px"><a href="#">Show technical details</a></div>
+          <pre class="json">{ "requestId": "close-0042",
+  "reason": "Organisation wound up",
+  "export": "confirmed" }</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Two tabs.</b> Operator actions is the existing audit. Security events is new and is described in section 2.</li>
+    <li><span class="pin">2</span> <b>Filters.</b> The "What" filter already exists on the server (<code>action</code>) but has no control in the screen today. Organisation and Operator are new drop-downs that filter on the same audit rows. Free-text search stays, and runs after a short delay.</li>
+    <li><span class="pin n">3</span> <b>Paging with a true total.</b> The current screen shows the first 50 rows and nothing says there are more.</li>
+    <li><span class="pin n">4</span> <b>Readable detail.</b> The drawer shows the fields that matter as plain labels, with the raw JSON behind a link. Action codes such as <code>organisation.reactivated</code> become "Organisation reactivated" everywhere, including the CSV (the code is kept in a separate column).</li>
+  </ol>
+</div>
+
+<h2 class="sec">2. Security events <span class="ws">M5</span></h2>
+<p class="sub">Refused console sign-ins and rate-limit hits are written to the application log today (alert names <code>operatorSignInRefused</code> and <code>operatorRateLimited</code>). Storing them as events lets an operator with <code>audit</code> see them without log access. The subject is shown only as the same short hash used in the log, never in clear text.</p>
+
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/activity?tab=security</span></div>
+  <div class="scr console">
+    <div class="main" style="padding:14px 24px">
+      <div class="tabs"><span class="tab">Operator actions</span><span class="tab on">Security events <em>3</em></span></div>
+      <table class="t is-new">
+        <thead><tr><th>Time</th><th>Event</th><th>Reason</th><th>Client</th><th>Subject (hash)</th></tr></thead>
+        <tbody>
+          <tr><td>Today 07:30</td><td><span class="badge warn">Sign-in refused</span></td><td>Unknown account</td><td>203.0.113.x</td><td><code>9a1f03bc</code></td></tr>
+          <tr><td>Yesterday 22:14</td><td><span class="badge warn">Sign-in refused</span></td><td>Temporary account already used</td><td>198.51.100.x</td><td><code>c40e7721</code></td></tr>
+          <tr><td>30 Nov 18:05</td><td><span class="badge bad">Rate limit reached</span></td><td>Sign-in route, 20 per minute</td><td>192.0.2.x</td><td>&mdash;</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<h2 class="sec">3. CSV export <span class="ws">M5</span></h2>
+<div class="grid2">
+  <div>
+    <p class="cap">Within the limit</p>
+    <div class="stage">
+      <div class="dialog">
+        <div class="dlg-h"><h2>Download CSV</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <p style="margin:0 0 8px;font-size:13.5px">312 entries match the current filters (last 30 days, all organisations).</p>
+          <div class="chk is-new"><i class="on"></i>Include technical details (action code, JSON) </div>
+          <p class="help">Times are exported in UTC and marked as such.</p>
+        </div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn primary">Download</span></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Over the limit</p>
+    <div class="stage">
+      <div class="dialog">
+        <div class="dlg-h"><h2>Download CSV</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="banner warn is-new"><span>&#9888;</span><span><b>6,480 entries match, but a file holds at most 5,000.</b> Narrow the dates or add a filter, or download the newest 5,000. The file will say it is truncated. <span class="pin n">1</span></span></div>
+        </div>
+        <div class="dlg-f"><span class="btn">Narrow filters</span><span class="btn primary">Download newest 5,000</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol><li><span class="pin n">1</span> Today the 5,000-row cap is silent, so a reader cannot tell whether the file is complete. The new dialog states the total and the file carries a last line that says "truncated" when the cap applied.</li></ol>
+</div>
+
+</main>
+</body>
+</html>

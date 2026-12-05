@@ -1,0 +1,21 @@
+{
+  "comment": "Proposed targets from docs/plans/performance-test-plan-2026-12.md section 3, not agreed service levels. Each key matches the start of a request's id (the first word of its label); the longest match wins.",
+  "errorRatePct": 1,
+  "defaultP95Ms": 1000,
+  "minSamplesForP95": 10,
+  "informationalPrefixes": ["SETUP-"],
+  "p95Ms": {
+    "AUTH-": 2000,
+    "SHELL-": 300,
+    "POLL-": 300,
+    "REC-": 800,
+    "REC-02": 300,
+    "FIN-": 1500,
+    "RPT-": 3000,
+    "WRITE-": 500,
+    "WRITE-03": 1000,
+    "EXPORT-": 15000,
+    "PUB-": 300,
+    "PUB-02": 500
+  }
+}

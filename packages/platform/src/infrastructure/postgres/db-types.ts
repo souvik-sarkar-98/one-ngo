@@ -503,6 +503,20 @@ export interface OperatorIdentity {
   subject: string;
 }
 
+export interface OperatorInvitation {
+  accepted_at: Timestamp | null;
+  accepted_operator_id: string | null;
+  actions: string[];
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  display_name: string;
+  email: string;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+}
+
 export interface OperatorLoginState {
   consumed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -512,6 +526,14 @@ export interface OperatorLoginState {
   next_path: string;
   nonce_hash: string;
   verifier_ciphertext: string;
+}
+
+export interface OperatorOidcHealth {
+  domain_count: number | null;
+  label: string | null;
+  provider_key: string | null;
+  secret_set: boolean | null;
+  tenant_id: string | null;
 }
 
 export interface OperatorSession {
@@ -545,13 +567,66 @@ export interface OperatorStepUp {
   used_at: Timestamp | null;
 }
 
+export interface OperatorTenantAdministrator {
+  email: string | null;
+  name: string | null;
+  tenant_id: string | null;
+}
+
+export interface OperatorTenantInsight {
+  active_api_keys: number | null;
+  active_members: number | null;
+  last_activity_at: Timestamp | null;
+  last_export_at: Timestamp | null;
+  last_member_sign_in_at: Timestamp | null;
+  members: number | null;
+  modules: string[] | null;
+  open_sessions: number | null;
+  tenant_id: string | null;
+}
+
+export interface OrganisationCloseRequest {
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decided_by_name: string | null;
+  decision_reason: string | null;
+  expires_at: Timestamp;
+  export_choice: string;
+  id: Generated<string>;
+  impact: Generated<ColumnType<Json, string, string>>;
+  reason: string;
+  request_step_up_id: string | null;
+  requested_at: Generated<Timestamp>;
+  requested_by: string;
+  requested_by_name: string;
+  status: Generated<string>;
+  tenant_id: string;
+}
+
+export interface OrganisationNote {
+  author_id: string;
+  author_name: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  removed_at: Timestamp | null;
+  removed_by: string | null;
+  tenant_id: string;
+}
+
 export interface OrganisationOnboarding {
   administrator_id: string | null;
+  approval_decision: string | null;
+  approval_expires_at: Timestamp | null;
   completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decided_by_operator_id: string | null;
+  decision_reason: string | null;
   failure_code: string | null;
   failure_message: string | null;
-  input: ColumnType<Json, string, string>;
+  input: ColumnType<Json, string, string> | null;
   input_sha256: string;
   invitation: Generated<string>;
   organisation_code: string;
@@ -603,6 +678,22 @@ export interface OrganisationRegistration {
   updated_by: string | null;
 }
 
+export interface OrganisationSchedule {
+  action: string;
+  cancelled_by: string | null;
+  evidence: ColumnType<Json, string, string>;
+  failure: string | null;
+  id: Generated<string>;
+  ran_at: Timestamp | null;
+  reason: string;
+  run_at: Timestamp;
+  scheduled_at: Generated<Timestamp>;
+  scheduled_by: string;
+  scheduled_by_name: string;
+  status: Generated<string>;
+  tenant_id: string;
+}
+
 export interface OrganisationSignatory {
   created_at: Generated<Timestamp>;
   created_by: string;
@@ -620,6 +711,13 @@ export interface OrganisationSignatoryUse {
   document_key: string;
   position: number;
   signatory_id: string;
+  tenant_id: string;
+}
+
+export interface OrganisationTag {
+  added_at: Generated<Timestamp>;
+  added_by: string | null;
+  tag: string;
   tenant_id: string;
 }
 
@@ -1007,6 +1105,7 @@ export interface TenantAuthProvider {
 
 export interface TenantBindKey {
   key_hash: string;
+  refreshed_at: Timestamp | null;
   registered_at: Generated<Timestamp>;
 }
 
@@ -1102,14 +1201,22 @@ export interface DB {
   operator_account: OperatorAccount;
   operator_grant: OperatorGrant;
   operator_identity: OperatorIdentity;
+  operator_invitation: OperatorInvitation;
   operator_login_state: OperatorLoginState;
+  operator_oidc_health: OperatorOidcHealth;
   operator_session: OperatorSession;
   operator_step_up: OperatorStepUp;
+  operator_tenant_administrator: OperatorTenantAdministrator;
+  operator_tenant_insight: OperatorTenantInsight;
+  organisation_close_request: OrganisationCloseRequest;
+  organisation_note: OrganisationNote;
   organisation_onboarding: OrganisationOnboarding;
   organisation_profile: OrganisationProfile;
   organisation_registration: OrganisationRegistration;
+  organisation_schedule: OrganisationSchedule;
   organisation_signatory: OrganisationSignatory;
   organisation_signatory_use: OrganisationSignatoryUse;
+  organisation_tag: OrganisationTag;
   outbox_event: OutboxEvent;
   passkey_challenge: PasskeyChallenge;
   passkey_credential: PasskeyCredential;

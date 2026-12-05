@@ -1,7 +1,7 @@
 import type { Database, SqlExecutor, TransactionOptions } from './database.js';
 export { assertUuid } from '@onengo/kernel/db';
 
-export type { Database, MigratorTarget, SqlExecutor, SqlResult, TransactionOptions } from './database.js';
+export type { Database, ExecOptions, MigratorTarget, SqlExecutor, SqlResult, TransactionOptions } from './database.js';
 export type { Actor, TenantContext } from '../../domain/ports/tenant-context.js';
 
 /**
@@ -23,6 +23,7 @@ export function joinTransaction(tenantId: string, tx: SqlExecutor): Database {
       return fn(tx);
     },
     asSystem: () => Promise.reject(new Error('A joined transaction cannot run owner statements.')),
+    unit: () => Promise.reject(new Error('A joined transaction cannot start a unit.')),
     exec: () => Promise.reject(new Error('A joined transaction cannot run owner statements.')),
     close: async () => undefined,
     migratorTarget: () => {

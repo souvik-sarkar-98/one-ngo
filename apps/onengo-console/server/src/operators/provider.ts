@@ -1,6 +1,12 @@
-import { decodeJwt, jwtVerify, createRemoteJWKSet } from 'jose';
+import { jwtVerify } from 'jose';
 import { pkceChallenge, remoteJwks, safeNextPath, verifyIdToken, type ExternalAuthResult, type OidcDiscovery } from '@onengo/kernel/oidc';
 import { opaque, type LoginState } from './security.js';
+
+/** The `amr` and `acr` values that count as a second factor at the operator identity provider. */
+export interface MfaPolicy {
+  amr: string[];
+  acr: string[];
+}
 
 export interface ProviderConfig {
   issuer: string;
@@ -8,7 +14,22 @@ export interface ProviderConfig {
   clientSecret?: string;
   redirectUri: string;
   audience: string;
-  iapAudience?: string;
+  /** Unset, no second factor is required, and only `amr` "mfa" is recorded as multi-factor. */
+  mfa?: MfaPolicy;
+}
+
+/** A sign-in or step-up without the second factor the policy asks for. */
+export class OperatorAssuranceError extends Error {
+  constructor(readonly identity: ExternalAuthResult) {
+    super('The required operator assurance level was not met.');
+    this.name = 'OperatorAssuranceError';
+  }
+}
+
+/** A sign-in passes when its `amr` holds an accepted value or its `acr` is an accepted one. */
+export function isMultiFactor(identity: { amr: string[]; acr?: string }, policy: MfaPolicy | undefined): boolean {
+  if (!policy) return identity.amr.includes('mfa');
+  return identity.amr.some((value) => policy.amr.includes(value)) || (identity.acr !== undefined && policy.acr.includes(identity.acr));
 }
 
 export class OperatorProvider {
@@ -76,6 +97,7 @@ export class OperatorProvider {
       issuer: this.config.issuer, audience: this.config.clientId, nonce: login.nonce, keys: remoteJwks(metadata.jwks_uri),
     });
     if (!identity.authTime) throw new Error('Operator identity provider did not return the sign-in time.');
+    if (this.config.mfa && !isMultiFactor(identity, this.config.mfa)) throw new OperatorAssuranceError(identity);
     if (login.stepUp) this.requireRecentSignIn(identity);
     return { identity, tokens };
   }
@@ -93,45 +115,22 @@ export class OperatorProvider {
     return { issuer: String(payload.iss), sid: payload.sid };
   }
 
-  /** A step-up must come from a login in the last five minutes. MFA is not required. */
+  /**
+   * A step-up must come from a login in the last five minutes. This checks freshness only: the second factor is
+   * checked in callback, and only when CONSOLE_OIDC_MFA_AMR or CONSOLE_OIDC_MFA_ACR is set.
+   */
   requireRecentSignIn(identity: ExternalAuthResult, now = Math.floor(Date.now() / 1000)): void {
     if (!identity.authTime || now - identity.authTime > 300 || identity.authTime > now + 60) throw new Error('Fresh operator authentication is required.');
   }
 }
 
-const IAP_ISSUER = 'https://cloud.google.com/iap';
-const IAP_KEYS = createRemoteJWKSet(new URL('https://www.gstatic.com/iap/verify/public_key-jwk'));
-
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/**
- * `CONSOLE_LOCAL_WITHOUT_IAP=1` runs the console without Identity-Aware Proxy. The console dev script sets it.
- * Refused on any cloud host and unless the console's own address is on this machine.
- */
-export function localWithoutIap(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.CONSOLE_LOCAL_WITHOUT_IAP !== '1') return false;
-  if (env.GAE_SERVICE || env.K_SERVICE || env.GOOGLE_CLOUD_PROJECT || env.FUNCTION_TARGET) {
-    throw new Error('CONSOLE_LOCAL_WITHOUT_IAP cannot be used on a cloud host.');
-  }
-  let host = '';
+/** True when the console's own address is on this machine, so the dev server listens on the loopback interface only. */
+export function isLocalAddress(publicBaseUrl: string): boolean {
   try {
-    host = new URL(env.CONSOLE_PUBLIC_BASE_URL ?? '').hostname;
+    return LOCAL_HOSTS.has(new URL(publicBaseUrl).hostname);
   } catch {
-    host = '';
+    return false;
   }
-  if (!LOCAL_HOSTS.has(host)) throw new Error('CONSOLE_LOCAL_WITHOUT_IAP needs CONSOLE_PUBLIC_BASE_URL on localhost or 127.0.0.1.');
-  return true;
-}
-
-/**
- * Verifies IAP at the application boundary; member and arbitrary bearer tokens are never accepted.
- * A missing audience skips the check. Only local mode starts that way: cloud start-up calls
- * `iapAudience` and refuses to boot without `CONSOLE_IAP_AUDIENCE`.
- */
-export async function verifyIap(assertion: string | undefined, audience: string | undefined): Promise<void> {
-  if (!audience) return;
-  if (!assertion) throw new Error('Identity-Aware Proxy assertion is required.');
-  const hint = decodeJwt(assertion);
-  if (hint.iss !== IAP_ISSUER) throw new Error('Identity-Aware Proxy issuer is invalid.');
-  await jwtVerify(assertion, IAP_KEYS, { issuer: IAP_ISSUER, audience, algorithms: ['ES256'], requiredClaims: ['exp', 'iat', 'sub'] });
 }

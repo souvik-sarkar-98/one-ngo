@@ -65,9 +65,11 @@ async function loadBundle() {
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SERVER_ROOT = join(ROOT, 'apps', 'onengo', 'server');
 const TASKS = ['web', 'db', 'footprint', 'bundle'];
+const OPT_IN_TASKS = ['serve'];
 const MAIN_LIMIT = 90 * 1024;
 const RUNS = Number(process.env.RUNS ?? 3);
 const SAVES = Number(process.env.SAVES ?? 200);
+const READS = Number(process.env.READS ?? 100);
 const CONCURRENT_SAVES = Number(process.env.CONCURRENT_SAVES ?? 50);
 const TENANT = 'measure';
 const EMAIL = 'admin@measure.local';
@@ -83,6 +85,16 @@ db is a read-only size, bloat, and unused-index report for DATABASE_URL.
 footprint and bundle time startup, memory, and save latency on a throwaway database.
 SAVES (default 200) applies to footprint and bundle.
 RUNS (default 3) and CONCURRENT_SAVES (default 50) apply to bundle.
+bundle also times the read scenarios S-02 shell load, S-03 list and search, and S-05 finance reads.
+READS (default 100) is how many rounds of each it runs.
+
+npm run measure -- serve [--size small|medium|large] [--scale 0.01] [--no-build] [--default-limits] [--for <seconds>]
+  Starts the real bundle on a throwaway local database and keeps it running for a load test
+  (tests/perf/jmeter/main-app.jmx), then drops the database when you press Ctrl+C. It prints the
+  address, organisation, email and a random password (or uses MEASURE_PASSWORD when set).
+  Not part of the default run.
+  --size seeds volume data first (tests/perf/seed/seed.mjs). Slow for large.
+  Request rate limits are raised unless --default-limits is given.
 `;
 
 /** Answers 'rss' over the IPC channel; unref'd so it never keeps the server alive. */
@@ -103,24 +115,38 @@ function parseArgs(argv) {
   const selected = [];
   let schema = 'public';
   let top = 15;
+  const serve = { size: undefined, scale: undefined, build: true, defaultLimits: false, seconds: undefined };
   for (let i = 2; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--schema' || arg === '--top') {
+    if (['--schema', '--top', '--size', '--scale', '--for'].includes(arg)) {
       const value = argv[i + 1];
       if (!value || value.startsWith('--')) throw new Error(`${arg} needs a value.`);
       i += 1;
       if (arg === '--schema') schema = value;
-      else top = Math.max(1, Number(value) || 15);
+      else if (arg === '--top') top = Math.max(1, Number(value) || 15);
+      else if (arg === '--size') serve.size = value;
+      else if (arg === '--for') {
+        serve.seconds = Number(value);
+        if (!(serve.seconds >= 1)) throw new Error('--for needs a number of seconds, 1 or more.');
+      } else serve.scale = value;
+      continue;
+    }
+    if (arg === '--no-build') {
+      serve.build = false;
+      continue;
+    }
+    if (arg === '--default-limits') {
+      serve.defaultLimits = true;
       continue;
     }
     const name = arg.startsWith('--') ? arg.slice(2) : arg;
-    if (TASKS.includes(name)) {
+    if (TASKS.includes(name) || OPT_IN_TASKS.includes(name)) {
       if (!selected.includes(name)) selected.push(name);
       continue;
     }
-    throw new Error(`Unknown argument '${arg}'. Tasks: ${TASKS.join(', ')}.`);
+    throw new Error(`Unknown argument '${arg}'. Tasks: ${[...TASKS, ...OPT_IN_TASKS].join(', ')}.`);
   }
-  return { tasks: selected.length ? selected : [...TASKS], schema, top };
+  return { tasks: selected.length ? selected : [...TASKS], schema, top, serve };
 }
 
 function runNpm(script) {
@@ -525,6 +551,38 @@ async function createAndPay(client, i, today) {
   return { create: created.ms, pay: paid.ms };
 }
 
+/**
+ * Read scenarios S-02 (shell load), S-03 (list and search) and S-05 (finance reads) from the
+ * performance test plan, one at a time, after the saves so there is data to read.
+ * Returns the latency list of each scenario in milliseconds.
+ */
+async function measureReads(client, today) {
+  const must = (response, what) => {
+    if (response.status !== 200) throw new Error(`${what} failed (${response.status}): ${JSON.stringify(response.json).slice(0, 300)}`);
+    return response;
+  };
+  const shellPaths = ['/api/people/me', '/api/runtime/definitions', '/api/runtime/messages', '/api/organisation', '/api/approvals/count', '/api/notifications'];
+  const queries = [
+    { limit: 25, sort: { field: 'createdAt', dir: 'desc' } },
+    { statusIn: ['paid'], limit: 25, offset: 25, sort: { field: 'createdAt', dir: 'desc' }, sum: ['amount'] },
+    { search: 'donor', limit: 25 },
+  ];
+  const accountList = must(await client.call('GET', '/api/money/accounts'), '/api/money/accounts').json;
+  const accountKey = (Array.isArray(accountList) ? accountList : (accountList.accounts ?? []))[0]?.key;
+  const financePaths = [`/api/money/balances?asOf=${today}`, `/api/ledger/trial-balance?asOf=${today}`];
+  if (accountKey) financePaths.push(`/api/money/accounts/${encodeURIComponent(accountKey)}/ledger?limit=50`);
+
+  const shell = [];
+  const query = [];
+  const finance = [];
+  for (let i = 0; i < READS; i++) {
+    for (const path of shellPaths) shell.push(must(await client.call('GET', path), path).ms);
+    for (const body of queries) query.push(must(await client.call('POST', '/api/records/donation/query', body), 'record query').ms);
+    for (const path of financePaths) finance.push(must(await client.call('GET', path), path).ms);
+  }
+  return { shell, query, finance };
+}
+
 let live = {};
 
 async function cleanup() {
@@ -545,7 +603,12 @@ async function cleanup() {
   if (work) rmSync(work, { recursive: true, force: true });
 }
 
-async function measureOnce(run) {
+/**
+ * Builds a throwaway database, seeds an organisation and starts the real bundle against it.
+ * The caller owns the cleanup() of what this records in `live`.
+ * @param {Record<string, string>} extraEnv added to the server's environment, for example rate limit overrides.
+ */
+async function startBundle(extraEnv = {}) {
   const url = localDatabaseUrl().toString();
   live.databaseUrl = url;
   await prepareDatabase(url);
@@ -564,6 +627,7 @@ async function measureOnce(run) {
     PUBLIC_BASE_URL: `http://127.0.0.1:${port}`,
     WEB_ROOT: work,
     BREACHED_PASSWORD_CHECK: 'off',
+    ...extraEnv,
   };
 
   const deployStarted = performance.now();
@@ -589,7 +653,8 @@ async function measureOnce(run) {
   };
   env.SYSTEM_DATABASE_URL = roleUrl(systemRole);
   env.RUNTIME_DATABASE_URL = roleUrl(runtimeRole);
-  const password = randomBytes(18).toString('base64url');
+  // A caller that wants to sign in without reading this process's output sets MEASURE_PASSWORD.
+  const password = process.env.MEASURE_PASSWORD || randomBytes(18).toString('base64url');
   await seed(url, keys, password);
 
   let output = '';
@@ -622,6 +687,24 @@ async function measureOnce(run) {
   const me = await client.call('GET', '/api/people/me');
   if (me.status !== 200) throw new Error(`/api/people/me failed (${me.status}): ${JSON.stringify(me.json)}`);
   const firstApiMs = performance.now() - spawned;
+  // A receipt carries the issuer's legal name and registered address, so marking a donation paid is refused without them.
+  const name = await client.call('PUT', '/api/admin/settings', { legalName: 'Measure NGO Trust' });
+  if (name.status !== 200) throw new Error(`setting the legal name failed (${name.status}): ${JSON.stringify(name.json)}`);
+  const address = await client.call('PUT', '/api/admin/organisation/profile', { address: { line1: '1 Test Road', city: 'Bengaluru', postalCode: '560001', country: 'IN' } });
+  if (address.status !== 200) throw new Error(`setting the address failed (${address.status}): ${JSON.stringify(address.json)}`);
+  // ...and someone to sign it.
+  const signatory = await client.call('POST', '/api/admin/organisation/signatories', { name: 'Measure Signatory', designation: 'Treasurer' });
+  if (signatory.status !== 201) throw new Error(`adding a receipt signatory failed (${signatory.status}): ${JSON.stringify(signatory.json)}`);
+  const listed = await client.call('GET', '/api/admin/organisation/document-signatories');
+  const signatoryId = listed.json?.signatories?.find((row) => row.name === 'Measure Signatory')?.id;
+  if (listed.status !== 200 || !signatoryId) throw new Error(`could not find the signatory just added (${listed.status}): ${JSON.stringify(listed.json)}`);
+  const assigned = await client.call('PUT', '/api/admin/organisation/documents/receipt:donationPaidReceipt/signatories', { signatories: [signatoryId] });
+  if (assigned.status !== 200) throw new Error(`assigning the signatory to the donation receipt rule failed (${assigned.status}): ${JSON.stringify(assigned.json)}`);
+  return { child, client, port, password, databaseUrl: url, deployMs, healthMs, firstApiMs };
+}
+
+async function measureOnce(run) {
+  const { child, client, deployMs, healthMs, firstApiMs } = await startBundle();
 
   await sleep(2_000);
   const rssIdle = await sampleRss(child);
@@ -645,8 +728,8 @@ async function measureOnce(run) {
   const rssConcurrentPeak = await concurrent.stop();
   const rssPeak = Math.max(await overall.stop(), rssConcurrentPeak);
 
-  creates.sort((a, b) => a - b);
-  pays.sort((a, b) => a - b);
+  const reads = await measureReads(client, today);
+  for (const list of [creates, pays, reads.shell, reads.query, reads.finance]) list.sort((a, b) => a - b);
   const result = {
     deployMs: Math.round(deployMs),
     healthMs: Math.round(healthMs),
@@ -658,6 +741,12 @@ async function measureOnce(run) {
     createP95Ms: Math.round(percentile(creates, 0.95)),
     payP50Ms: Math.round(percentile(pays, 0.5)),
     payP95Ms: Math.round(percentile(pays, 0.95)),
+    shellP50Ms: Math.round(percentile(reads.shell, 0.5)),
+    shellP95Ms: Math.round(percentile(reads.shell, 0.95)),
+    queryP50Ms: Math.round(percentile(reads.query, 0.5)),
+    queryP95Ms: Math.round(percentile(reads.query, 0.95)),
+    financeP50Ms: Math.round(percentile(reads.finance, 0.5)),
+    financeP95Ms: Math.round(percentile(reads.finance, 0.95)),
   };
   console.log(`run ${run}: ${JSON.stringify(result)}`);
   return result;
@@ -675,6 +764,12 @@ function summarise(results) {
     ['Create save p95 (ms)', 'createP95Ms', '< 500'],
     ['Pay transition p50 (ms)', 'payP50Ms', '-'],
     ['Pay transition p95 (ms)', 'payP95Ms', '< 500'],
+    ['Shell load call p50 (ms)', 'shellP50Ms', '-'],
+    ['Shell load call p95 (ms)', 'shellP95Ms', '< 300 (proposed)'],
+    ['Record list and search p50 (ms)', 'queryP50Ms', '-'],
+    ['Record list and search p95 (ms)', 'queryP95Ms', '< 800 (proposed)'],
+    ['Finance read p50 (ms)', 'financeP50Ms', '-'],
+    ['Finance read p95 (ms)', 'financeP95Ms', '< 1500 (proposed)'],
   ];
   const lines = [
     `| Metric | Budget | Median | Min-max (${results.length} runs) |`,
@@ -711,18 +806,65 @@ async function measureBundle() {
   }
 }
 
+/** Keeps a seeded bundle running on a throwaway database until Ctrl+C. */
+async function serveBundle({ size, scale, build, defaultLimits, seconds }) {
+  if (size && !['small', 'medium', 'large'].includes(size)) throw new Error('--size must be small, medium or large.');
+  await loadBundle();
+  process.once('SIGINT', () => {
+    console.log('\nStopping and dropping the throwaway database...');
+    void cleanup().finally(() => process.exit(0));
+  });
+  try {
+    if (build) runNpm('build:server');
+    const limits = defaultLimits ? {} : { PERF_RATE_LIMIT_API: '100000', PERF_RATE_LIMIT_AUTH: '10000', PERF_RATE_LIMIT_WEBHOOKS: '10000' };
+    const bundle = await startBundle(limits);
+    // Prove a donation can be taken and paid before announcing the server, so a missing prerequisite is an error here and not 422s in the load test.
+    await createAndPay(bundle.client, 0, new Date().toISOString().slice(0, 10));
+    if (size) {
+      const args = [join(ROOT, 'tests', 'perf', 'seed', 'seed.mjs'), '--size', size, '--tenant', TENANT];
+      if (scale) args.push('--scale', scale);
+      const seeded = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, PERF_SEED_DATABASE_URL: bundle.databaseUrl } });
+      if (seeded.status !== 0) throw new Error(`The seed script failed (exit ${seeded.status}).`);
+    }
+    const database = decodeURIComponent(new URL(bundle.databaseUrl).pathname.slice(1));
+    console.log(
+      [
+        '',
+        `Server ready:  http://127.0.0.1:${bundle.port}`,
+        `Organisation:  ${TENANT}`,
+        `Email:         ${EMAIL}`,
+        process.env.MEASURE_PASSWORD ? 'Password:      (from MEASURE_PASSWORD)' : `Password:      ${bundle.password}   (random, for this run only)`,
+        `Database:      ${database}   (dropped when you press Ctrl+C)`,
+        defaultLimits ? 'Rate limits:   production defaults' : 'Rate limits:   raised for load testing (PERF_RATE_LIMIT_*)',
+        '',
+        seconds ? `Stops by itself in ${seconds} s, or press Ctrl+C.` : 'Press Ctrl+C to stop.',
+      ].join('\n'),
+    );
+    await new Promise((resolve, reject) => {
+      bundle.child.once('exit', (code) => reject(new Error(`The bundle exited with code ${code}.`)));
+      if (seconds) setTimeout(resolve, seconds * 1000);
+    });
+    await cleanup();
+    console.log('Stopped; the throwaway database is dropped.');
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
 const runners = {
   web: () => measureWeb(),
   db: (schema, top) => measureDb(schema, top),
   footprint: () => measureFootprint(),
   bundle: () => measureBundle(),
+  serve: (_schema, _top, options) => serveBundle(options),
 };
 
 try {
-  const { tasks, schema, top } = parseArgs(process.argv);
+  const { tasks, schema, top, serve } = parseArgs(process.argv);
   for (const task of tasks) {
     if (tasks.length > 1) console.log(`\n--- ${task} ---\n`);
-    await runners[task](schema, top);
+    await runners[task](schema, top, serve);
   }
 } catch (error) {
   console.error(error);

@@ -97,9 +97,14 @@ export function operatorAuditActor(principal: OperatorPrincipal, permission: Ope
   };
 }
 
-/** As `operatorAuditActor`, for an action that also needs a one-use step-up. */
-export function steppedOperatorActor(principal: OperatorPrincipal, permission: OperatorAction, stepUpId: string | undefined): OperatorAuditActor {
+/** As `operatorAuditActor`, for an action that also needs a one-use step-up when `requireStepUp` is true. */
+export function steppedOperatorActor(
+  principal: OperatorPrincipal,
+  permission: OperatorAction,
+  stepUpId: string | undefined,
+  requireStepUp = true,
+): OperatorAuditActor {
   const actor = operatorAuditActor(principal, permission, stepUpId);
-  if (!actor.stepUpId) throw forbidden('A fresh, one-use MFA step-up is required.');
+  if (requireStepUp && !actor.stepUpId) throw forbidden('A fresh, one-use MFA step-up is required.');
   return actor;
 }

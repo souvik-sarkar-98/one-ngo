@@ -53,9 +53,16 @@
       <a data-for="admins" href="#builder-reference">Builder reference</a>
       <div class="rail__group" data-for="operators">Operators</div>
       <a data-for="operators" href="#operator-sign-in">Console sign-in</a>
+      <a data-for="operators" href="#console-home">Home</a>
       <a data-for="operators" href="#find">Find an organisation</a>
       <a data-for="operators" href="#onboard">Onboard</a>
+      <a data-for="operators" href="#org-page">One organisation’s page</a>
+      <a data-for="operators" href="#after-onboarding">Change an organisation</a>
       <a data-for="operators" href="#lifecycle">Suspend, reactivate, close</a>
+      <a data-for="operators" href="#approvals">Approvals</a>
+      <a data-for="operators" href="#console-sign-in-change">Change an organisation’s sign-in</a>
+      <a data-for="operators" href="#console-operators">Operators</a>
+      <a data-for="operators" href="#console-activity">Activity</a>
     </nav>
 
     <main class="content" id="content">
@@ -83,6 +90,11 @@
           <a href="#b-trouble" data-for="admins"><span class="tag admin">Admin</span><b>Fix a Builder message</b><small>Common errors and what to do.</small></a>
           <a href="#onboard" data-for="operators"><span class="tag op">Operator</span><b>Onboard a new organisation</b><small>Validate and provision one request.</small></a>
           <a href="#lifecycle" data-for="operators"><span class="tag op">Operator</span><b>Suspend, reactivate, or close</b><small>What each action does to people and keys.</small></a>
+          <a href="#approvals" data-for="operators"><span class="tag op">Operator</span><b>Approve a close</b><small>A second operator decides, and sees who is affected.</small></a>
+          <a href="#console-sign-in-change" data-for="operators"><span class="tag op">Operator</span><b>Change how an organisation signs in</b><small>Stage several changes, verify once, apply together.</small></a>
+          <a href="#console-home" data-for="operators"><span class="tag op">Operator</span><b>See what needs attention</b><small>Failed onboardings, suspended organisations, refused sign-ins.</small></a>
+          <a href="#console-operators" data-for="operators"><span class="tag op">Operator</span><b>Manage operators</b><small>Add, change, disable, re-enable, and end sessions.</small></a>
+          <a href="#console-activity" data-for="operators"><span class="tag op">Operator</span><b>Read the activity log</b><small>Filter, page, and download what operators did.</small></a>
         </div>
 
         <div class="switcher" role="group" aria-label="Show a part of the guide">
@@ -2162,36 +2174,77 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <li>Complete that provider’s sign-in, including a fresh two-factor check.</li>
           </ol>
           <div class="notice info"><strong>What you are allowed to do</strong><p>The console shows an action only when your operator account includes it. You may be able to look up an organisation without being able to suspend or close it. Sign out ends the operator session.</p></div>
+          <h3>How long you stay signed in</h3>
+          <p>An operator session lasts eight hours from sign-in and does not extend while you work. During the last 15 minutes a banner above the page says how many minutes are left and offers <b>Sign in again</b>. After the check you return to the page you were on. Anything you typed but did not send is not kept, so finish or send it first.</p>
+        </section>
+
+        <section class="card" id="console-home" data-for="operators">
+          <h2>Home</h2>
+          <p>Home is the first page after you sign in. It shows what needs an operator before you search for anything. Each part appears only for the actions your account holds, so an empty part means it is not yours to act on, not that nothing is there.</p>
+          <ul>
+            <li><b>Counts.</b> Active, suspended, failed onboardings, and closed organisations. Choose a count to open that list.</li>
+            <li><b>Needs attention.</b> Failed or stuck onboardings, suspended organisations with how long ago and why, and temporary operators who have not signed in. A failed onboarding has a Retry button when your account may retry. Open takes you to the organisation or operator.</li>
+            <li><b>Security.</b> How many console sign-ins were refused in the last few days. View opens the Security events tab of Activity.</li>
+          </ul>
+          <p>More items can appear under Needs attention, each only for an operator who may act on it: an organisation whose own sign-in provider cannot be used because its secret is missing, a scheduled suspend or reactivate that did not run, a close request waiting for approval, a new organisation waiting for a second operator to approve it (for operators who hold Onboard), and an invitation to the console that nobody has used yet. For operators who may close, an <b>Approvals</b> tile shows how many close requests are waiting and how many are yours.</p>
+          <p>Refresh reloads the page. The Retry button on Home does the same as Retry failed work on the status page.</p>
         </section>
 
         <section class="card" id="find" data-for="operators">
           <h2>Find an organisation</h2>
           <ol class="steps">
-            <li>Open Find.</li>
-            <li>Enter the organisation code, or switch the list to Request ID and enter the onboarding request id.</li>
-            <li>Choose Find.</li>
+            <li>Open Organisations.</li>
+            <li>Enter the organisation code, or switch the box to Request ID and enter the onboarding request id, then choose Find. While Organisation code is selected, typing also narrows the list below the box by code or name.</li>
+            <li>Or choose a status chip (All, Active, Suspended, Closed) and pick an organisation from the list.</li>
           </ol>
+          <p>The list is cut into pages of 50 and says “Showing 1–50 of 213”. Searching and the status chips are done by the server, so they find every organisation, not only the ones on screen. Use the <b>Tag</b> list to see only organisations carrying a tag. The filters are kept in the address, so a link or a refresh shows the same list.</p>
+          <p><b>Saved views.</b> Set the search, status and tag you want, type a name, and choose <b>Save view</b>. A view is a button above the list; choose it to apply the filters again, or its remove button to forget it. Views are kept in this browser only, up to 12.</p>
           <p>Organisation status shows the organisation, the onboarding request, and recent history. There is no such organisation or onboarding request when neither matches. A request that has not created an organisation yet can still be opened by its request id.</p>
+          <h3>Onboarding requests</h3>
+          <p>You do not need to remember a request id. Open <b>Organisations</b>, then the <b>Onboarding requests</b> tab. It lists every request, newest first, with the organisation and its code, the request id, who requested it, and when. Each row has a state (Awaiting approval, In progress, Failed, Completed, Rejected, Withdrawn, or Lapsed) and, once provisioning has started, the administrator access (No link made yet, or Link made). A failed row says which step failed and why, and a waiting row says when it lapses. Search by request id, organisation code, or requester, and use the All, Awaiting approval, In progress, Failed, Completed, and Rejected or lapsed chips. Like the organisation list, it is paged by the server. Retry appears on a failed row when your account may retry, and Open goes to the status page.</p>
         </section>
 
         <section class="card" id="onboard" data-for="operators">
           <h2>Onboard an organisation</h2>
-          <p>Onboarding creates one organisation from one approved request: its profile, the administrator role, the modules you name, the financial year, and the first administrator. The administrator receives an invitation to set a password. Validate the request before anything is written. Provision stays unavailable until validation succeeds. Editing the text asks you to validate again.</p>
+          <p>Onboarding creates one organisation from one approved request: its profile, the administrator role, the modules you name, the financial year, and the first administrator. Nothing is emailed: a new organisation has no email connector yet. Instead, once the organisation is active, you make a one-use set-password link for the first administrator and pass it on yourself. Validate the request before anything is written. Provision stays unavailable until validation succeeds. Editing the text asks you to validate again.</p>
           <ol class="steps">
             <li>Open Onboard.</li>
-            <li>Paste the request. Use a new request id for a new organisation.</li>
-            <li>Choose Validate. Fix every field the page reports.</li>
-            <li>Choose Provision.</li>
-            <li>Copy the organisation code and the request id from the result.</li>
-            <li>Open Find with that code and confirm the organisation is active and the invitation is sent.</li>
+            <li>Fill in the form. There is no request id to enter; one is made for you each time you onboard.</li>
+            <li>Choose <b>Check</b>. Fix every field the page reports.</li>
+            <li>On the review, choose <b>Submit for approval</b> when two or more operators can onboard. If you are the only operator who can, give a reason and choose <b>Onboard</b> after a fresh two-factor check. See <a href="#onboard-approval">A new organisation needs a second operator</a>.</li>
+            <li>When the organisation exists, copy the organisation code and the request id from the result. If it is waiting for approval, note the request id: that is how a different operator finds it.</li>
+            <li>Choose <b>Create set-password link</b> on the result page, copy the link, and give it to the first administrator through a channel you trust. See <a href="#admin-link">The first administrator’s link</a>.</li>
+            <li>Open Find with that code and confirm the organisation is active and the administrator access says Link made.</li>
           </ol>
-          <p>The same request id with the same contents resumes a request that stopped, or returns the organisation it already made. The same request id with different contents is refused. Do not invent a second id for a retry of the same approved request.</p>
+          <h3>Helps on the Onboard page</h3>
+          <ul>
+            <li><b>Request id.</b> You never type it and cannot change it. It is made when you choose Onboard, and the result shows it so you can find the request later. If onboarding stops partway, do not submit the form again: open the organisation and use Retry.</li>
+            <li><b>Is the code free?</b> After you stop typing the code, the page says whether it is available, reserved, or already used, before you validate.</li>
+            <li><b>Pick-lists.</b> Modules are tick boxes, with each module’s dependencies; the languages come from the installation; time zones, regions and registration types are suggestions you can still overwrite.</li>
+            <li><b>Drafts.</b> What you have typed is kept in this browser as you go. When you come back, the page offers to restore it or discard it. It is cleared after a successful provision. The draft stays on this device.</li>
+          </ul>
+          <h3 id="onboard-approval">A new organisation needs a second operator</h3>
+          <p>Creating an organisation is hard to take back, so when <b>two or more active operators hold Onboard</b>, nobody creates one alone. You ask, and a different operator approves. Nothing is created while the request waits.</p>
+          <ol class="steps">
+            <li><b>Ask.</b> Check the form, then choose <b>Submit for approval</b>. The result says the request is waiting, shows when it lapses, and gives its request id. Nothing needs an extra check yet.</li>
+            <li><b>Decide.</b> Any other operator who holds Onboard sees it on Home under Needs attention and under <b>Organisations → Onboarding requests → Awaiting approval</b>. Open it, read the details, then choose <b>Approve and create</b> or <b>Reject</b>.</li>
+            <li><b>Approve.</b> Approving needs a fresh two-factor check for that organisation code, and an optional note. The organisation is created straight away, as the approver, and the audit shows both people.</li>
+            <li><b>Reject.</b> A reason is required. Nothing is created.</li>
+          </ol>
+          <ul>
+            <li><b>You cannot decide your own request.</b> You can only withdraw it, from its status page, while it waits. The database enforces this as well as the console.</li>
+            <li><b>A request lapses after 7 days</b> without a decision. A lapsed request cannot be approved.</li>
+            <li><b>The code stays reserved</b> after a rejection, a withdrawal or a lapse, and the details stay on file under the <b>Rejected or lapsed</b> chip. A corrected request therefore needs a new organisation code.</li>
+            <li><b>If you are the only operator who can onboard</b>, nobody else could approve, so the request goes straight through. You give a reason, complete a fresh two-factor check for the organisation code, and the organisation is created at once. Both are kept in the audit. As soon as a second operator is given Onboard, new requests wait for approval instead.</li>
+          </ul>
+          <p>The same request id with the same contents resumes a request that stopped, or returns the organisation it already made. The same request id with different contents is refused. Retry from the organisation’s status page, which continues the same request, rather than filling in the form again.</p>
           <div class="flow" aria-label="Onboarding at a glance">
-            <div class="fn"><strong>Paste</strong>One approved request, with a new request id.</div>
-            <div class="fn warn"><strong>Validate</strong>Nothing is written yet. Fix every field reported.</div>
-            <div class="fn"><strong>Provision</strong>Creates the organisation and its first administrator.</div>
+            <div class="fn"><strong>Fill in</strong>One approved request. The request id is made for you.</div>
+            <div class="fn warn"><strong>Check</strong>Nothing is written yet. Fix every field reported.</div>
+            <div class="fn warn"><strong>Approval</strong>A different operator approves, when two or more can onboard.</div>
+            <div class="fn"><strong>Create</strong>Creates the organisation and its first administrator, as the approver.</div>
             <div class="fn"><strong>Copy</strong>The organisation code and the request id.</div>
-            <div class="fn ok"><strong>Find and confirm</strong>Active, and the invitation is sent.</div>
+            <div class="fn ok"><strong>Link and confirm</strong>Active, and the set-password link is made.</div>
           </div>
           <h3>What to put in the request</h3>
           <ul>
@@ -2256,6 +2309,45 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
           <p class="muted" style="margin-top:-6px">A retry continues from the last step that finished, so it never starts a second organisation.</p>
         </section>
 
+        <section class="card" id="org-page" data-for="operators">
+          <h2>One organisation’s page</h2>
+          <p>Open an organisation from Find. The page puts together what you need before you act, so you do not have to ask the organisation.</p>
+          <ul>
+            <li><b>Organisation.</b> Code, legal name, region, when it opened, the administrator, how many members are active and when anyone last signed in, active API keys, open sessions, enabled modules, and when the organisation last exported its data.</li>
+            <li><b>Lifecycle.</b> Suspend, Reactivate, Close, and Schedule. See <a href="#lifecycle">Suspend, reactivate, or close</a>.</li>
+            <li><b>Sign-in.</b> A link to <a href="#console-sign-in-change">Change sign-in</a> when your account may.</li>
+            <li><b>Tags and notes.</b> See below.</li>
+            <li><b>Onboarding and history.</b> The request, its state and administrator access, and every operator action on this organisation.</li>
+          </ul>
+          <h3>Tags and notes</h3>
+          <p>A <b>tag</b> is a short label such as <code>pilot</code> or <code>needs-follow-up</code>. Up to 10 per organisation. Tags show in the organisation list and can be filtered on. A <b>note</b> is free text for other operators, such as “asked to pause until the audit”. Any operator who may look organisations up can read notes and add one; only the author can remove their own note. Notes and tags are internal: the organisation never sees them.</p>
+          <div class="notice warn"><strong>Do not put personal or secret data in a note</strong><p>Notes are readable by every operator who can look up organisations. Write what was agreed, not a person’s details or a password.</p></div>
+        </section>
+
+        <section class="card" id="after-onboarding" data-for="operators">
+          <h2>Change an organisation after onboarding</h2>
+          <p>These need the Onboard action, and apply to an organisation that is not closed. Each asks for a reason, which goes in the audit. The audit records which fields changed, never their values.</p>
+          <ul>
+            <li><b>Edit details.</b> Display name, legal name, contact email, phone, and website. Clear the phone or website box to remove it.</li>
+            <li><b>Add modules.</b> Tick modules to add. A module that depends on another must be enabled together with it, or already be. Modules are added, never removed, from here.</li>
+            <li><b>Create a set-password link.</b> On the status page of an active organisation, when your account has the Onboard action. See below.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="admin-link" data-for="operators">
+          <h2>The first administrator’s link</h2>
+          <p>The console sends no email. To let the first administrator choose a password, choose <b>Create set-password link</b> on the result page after onboarding, or later on the organisation’s status page.</p>
+          <ul>
+            <li>The link is shown <b>once</b>. The console does not keep it. If you leave the page without copying it, make a new one; the new link replaces the old one.</li>
+            <li>It works once and expires after 7 days.</li>
+            <li>It opens the organisation app’s page where the person chooses a password, then signs in.</li>
+            <li>It is refused when the person has already set a password. That person can use Forgot password instead. This stops the link from being used to take over an account in use.</li>
+            <li>Send it yourself, by a channel you trust. Anyone who holds the link can set the password until it is used or expires.</li>
+            <li>The audit records that a link was made, and by whom, never the link itself.</li>
+          </ul>
+          <div class="notice info"><strong>Set up once for the installation</strong><p>The console uses <code>PUBLIC_BASE_URL</code>, the public address of the organisation app, the same setting the organisation app uses. Without it the console refuses to make a link and says so.</p></div>
+        </section>
+
         <section class="card" id="lifecycle" data-for="operators">
           <h2>Suspend, reactivate, or close</h2>
           <p>Open the organisation by its code. Lifecycle actions appear only when your account includes them. None of these actions deletes the organisation’s records.</p>
@@ -2301,6 +2393,7 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
           <h3>Reactivate</h3>
           <p>Only a suspended organisation can be reactivated. Members can sign in again. Sessions that ended, and API keys that were stopped, are not restored. The administrator creates new keys if a system should connect again.</p>
           <h3>Close</h3>
+          <p>Close is permanent, so when two or more active operators hold the Close action, one operator asks and a second operator approves. See <a href="#approvals">Approvals</a>. With fewer than two, the single Close button works as before. Before you ask, the page shows who loses access: members, API keys and open sessions.</p>
           <p>Close is permanent. A closed organisation does not open again. Suspend it first. An organisation whose provisioning failed can also be closed. Closing keeps every row for export and retention. It removes the organisation from sign-in.</p>
           <div class="panel panel-table">
             <table>
@@ -2312,7 +2405,89 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
               </tbody>
             </table>
           </div>
+          <h3>Schedule a suspend or reactivate</h3>
+          <p>Choose <b>Schedule suspend</b> (for an active organisation) or <b>Schedule reactivate</b> (for a suspended one), pick the date and time in your own time zone, give a reason, and complete the extra check. It must be at least a minute ahead and no more than a year. An organisation can hold up to five waiting changes, shown under <b>Scheduled changes</b> with a Cancel button.</p>
+          <ul>
+            <li>The change runs as you, within about a minute of the time, and is recorded in the activity log under your name.</li>
+            <li>It runs only if you are still an active operator who holds that action at that moment. Otherwise it is marked <b>Did not run</b> with the cause, and Home shows it under Needs attention.</li>
+            <li>It checks the organisation’s state again when it runs: a suspend does nothing to an organisation that is no longer active.</li>
+          </ul>
           <p>If the page says a fresh multi-factor step-up is required, return to the status page and start the action again. Each check can be used once, and only for the action and organisation it was requested for.</p>
+        </section>
+
+        <section class="card" id="approvals" data-for="operators">
+          <h2>Approvals</h2>
+          <p><b>Approvals</b> appears in the menu for operators who hold the Close action, with the number of requests waiting for you. Closing is the one action nobody can undo, so a second pair of eyes decides it.</p>
+          <h3>Ask to close</h3>
+          <ol class="steps">
+            <li>Suspend the organisation first (or open one whose provisioning failed).</li>
+            <li>Choose <b>Ask to close</b>. Read who would lose access.</li>
+            <li>Say what became of the organisation’s data: it exported it, it does not need it, or it was offered it and declined. This is recorded; the console does not export data itself.</li>
+            <li>Give the reason, type the organisation code, and choose <b>Ask for approval</b> after the extra check.</li>
+          </ol>
+          <p>One request can wait per organisation. It lapses after 72 hours. You can withdraw your own request at any time.</p>
+          <h3>Decide a request</h3>
+          <p>Open Approvals. Each waiting request shows the organisation, who asked and when, the reason, the data note, and the impact. <b>Approve</b> asks for the extra check and the organisation code, and closes the organisation. <b>Reject</b> needs a reason. You cannot decide a request you raised; the database enforces that as well as the console.</p>
+          <p>If closing fails when you approve, the request goes back to waiting and the page says why. Decisions from the last 30 days are listed under <b>Recent decisions</b>, and every step is in the activity log.</p>
+        </section>
+
+        <section class="card" id="console-sign-in-change" data-for="operators">
+          <h2>Change an organisation’s sign-in</h2>
+          <p>Open the organisation, then <b>Change sign-in</b> (needs the Change sign-in action). One extra check covers up to eight changes sent together within five minutes.</p>
+          <ol class="steps">
+            <li>Choose <b>Verify</b> and complete the check. You come back to this page.</li>
+            <li>Make each change and choose its <b>Add … change</b> button: the sign-in policy, whether a provider is offered and at what assurance, a provider’s details, or removing a provider. Adding the same thing again replaces the earlier one.</li>
+            <li>Check the list under <b>Changes to apply</b>. <b>Take out</b> removes one.</li>
+            <li>Give one reason for all of them and choose <b>Apply</b>.</li>
+          </ol>
+          <div class="notice warn"><strong>One failure stops the rest</strong><p>The message says which change failed. The check is then spent: verify again and add the changes that were not applied. Changes waiting on this page are held only in your browser, so they are lost if you leave it. Provider secrets are never kept across the check, which is why you verify before adding changes.</p></div>
+        </section>
+
+        <section class="card" id="console-operators" data-for="operators">
+          <h2>Operators</h2>
+          <p>Operators are the people who can sign in to this console. Open <b>Operators</b> (it needs the Manage operators action). Every change below asks for an extra sign-in check, and each check can be used once. After you return from the check, confirm the same change.</p>
+          <div class="notice warn"><strong>Keep two people who can manage operators</strong><p>If fewer than two active operators hold Manage operators, the list says so. The console refuses any change that would leave fewer than two active holders, including disabling the last one or taking the action away from them. You cannot remove Manage operators from, change the login of, or disable your own account.</p></div>
+          <h3>The list</h3>
+          <p>The list is paged by the server, 50 at a time. Each row shows the name, the role (when the actions match one exactly) or how many actions the operator holds, the identity subject, the last sign-in as time ago, and whether the account is Active or Disabled. A Temporary badge marks an account that allows one sign-in, and says whether it has been used. Search by name, and use the Active, Disabled, and All chips.</p>
+          <h3>Add an operator</h3>
+          <ol class="steps">
+            <li>Choose Add operator.</li>
+            <li>Enter the name and the subject id the identity provider gives that person.</li>
+            <li>Start from a role, then adjust the ticks if you need to. <b>Support</b>: look up organisations and read activity. <b>Operations</b>: also onboard, retry, suspend, reactivate and close. <b>Security</b>: look up, change sign-in, read activity. <b>Administrator</b>: everything, including managing operators. A set that matches none shows as custom.</li>
+            <li>Choose Continue, complete the extra check, and choose Continue again.</li>
+          </ol>
+          <h3>Invite an operator by email</h3>
+          <p>Use <b>Invite by email</b> when you do not yet know the person’s identity subject. Enter their name and work email, choose a role, and complete the extra check. The invitation is valid for seven days.</p>
+          <div class="notice info"><strong>The console does not send an email</strong><p>Tell the person yourself. When they sign in to the console through the identity provider and the provider confirms that email address, the account is created with the role you chose and the invitation is used up. A different address, or an unconfirmed one, does not claim it. Open invitations are listed with <b>Revoke</b>, and an invitation nobody has used appears on Home.</p></div>
+          <h3>One operator’s page</h3>
+          <ul>
+            <li><b>Account.</b> The provider and subject, who created the account and when, the last sign-in, and for a disabled account, the reason and the time.</li>
+            <li><b>Actions.</b> Pick a role or tick and untick actions, then Save.</li>
+            <li><b>Login.</b> Change login replaces the subject id. The old login stops working.</li>
+            <li><b>Disable.</b> Needs a reason. It ends every session of that operator.</li>
+            <li><b>Re-enable.</b> A disabled operator shows Re-enable instead. It needs a reason and brings the account back with the actions it had. Earlier sessions stay ended, so the person signs in again.</li>
+            <li><b>Open sessions.</b> Lists each open session with when it started and ends. End session ends one, and End every session ends them all.</li>
+            <li><b>Change history.</b> Who changed the account, what they did, and the reason when one was given.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="console-activity" data-for="operators">
+          <h2>Activity</h2>
+          <p>Activity is the audit trail of the console. It needs the Read activity action. Entries cannot be changed or deleted. Times on screen are in your own time zone. Times in a downloaded file are UTC.</p>
+          <h3>Operator actions and Security events</h3>
+          <p>The <b>Operator actions</b> tab lists what operators did: onboarding, suspend, reactivate, close, sign-in changes, and operator changes. The <b>Security events</b> tab lists console sign-ins that were refused and sign-in requests that hit the rate limit. A person is shown only as a short hash, never as their identity subject.</p>
+          <h3>Find an entry</h3>
+          <ul>
+            <li><b>Search</b> by operator, organisation, or action. The list updates when you stop typing.</li>
+            <li><b>What</b> filters to one kind of action, by its readable name such as Organisation suspended.</li>
+            <li><b>Organisation code</b> and <b>Operator</b> narrow the list to one organisation or one person. The Operator list appears when your account may manage operators.</li>
+            <li><b>Today, 7 days, 30 days, All</b> set the date range. The default is 30 days.</li>
+          </ul>
+          <p>The page shows 50 entries and says “Showing 1–50 of 213”. Use Previous and Next to move. A change of filter starts again from the first page.</p>
+          <h3>Read an entry</h3>
+          <p>Choose a row. The panel shows when, who, the organisation (a link to its status page), the permission used, and the request id, followed by <b>What happened</b> in plain fields. <b>Show technical details</b> reveals the raw record for support work.</p>
+          <h3>Download a CSV</h3>
+          <p>Choose Download CSV. It uses the current filters. A file holds at most 5,000 entries. When more match, the page tells you how many, offers to download the newest 5,000 or to narrow the filters first, and the file ends with a line saying it was cut short.</p>
         </section>
 
         <footer class="foot">

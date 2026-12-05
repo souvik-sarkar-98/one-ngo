@@ -1,4 +1,4 @@
-import { conflict, notFound, validationFailed } from '@onengo/kernel/errors';
+import { conflict, InfrastructureError, notFound, PlatformError, validationFailed } from '@onengo/kernel/errors';
 import type { Logger } from '@onengo/kernel/ports';
 import type { ConnectorHttp } from '../connectors/ports/connector-runtime.js';
 import type { IdentityService } from '../identity/identity-service.js';
@@ -37,6 +37,16 @@ export interface ProviderCheck {
   checks: { name: string; ok: boolean; message: string }[];
 }
 
+/** One change in a batch. A batch applies all of them or none. */
+export type SignInChange =
+  | { kind: 'policy'; policy: Omit<TenantAuthPolicy, 'passkeyEnabled'> & { passkeyEnabled?: boolean } }
+  | { kind: 'provider'; provider: OidcProviderInput }
+  | { kind: 'provider_policy'; providerId: string; policy: { enabled: boolean; assurance: AssuranceLevel; allowedDomains?: string[] } }
+  | { kind: 'remove_provider'; providerId: string };
+
+/** Runs the work in one transaction. The default runs it as it is, for callers that need no batch. */
+export type SignInUnit = <T>(work: () => Promise<T>) => Promise<T>;
+
 const ASSURANCE: readonly AssuranceLevel[] = ['aal1', 'aal2', 'aal3'];
 
 function reasonOf(raw: string | undefined): string {
@@ -67,6 +77,7 @@ export class OrganisationSignInService {
     private readonly shared: readonly SharedProviderSummary[],
     private readonly http: ConnectorHttp | undefined,
     private readonly logger: Logger,
+    private readonly unit: SignInUnit = (work) => work(),
   ) {}
 
   async view(code: string): Promise<OrganisationSignIn> {
@@ -153,6 +164,40 @@ export class OrganisationSignInService {
     }
     await this.organisations.recordChange(org.id, operator, 'organisation.sign_in.provider_removed', { providerId, reason: why });
     return this.view(org.key);
+  }
+
+  /**
+   * Applies several changes for one organisation as one: all of them, or none. Each is checked and audited as it would be on
+   * its own. The batch runs in one transaction, so a refused change, or any failure, leaves the organisation as it was. The
+   * refusal names the change's place in the batch.
+   */
+  async applyBatch(operator: OperatorAuditActor, code: string, changes: readonly SignInChange[], reason?: string): Promise<OrganisationSignIn> {
+    const why = reasonOf(reason);
+    if (!changes.length) throw validationFailed('Send at least one change.');
+    return this.unit(async () => {
+      for (const [index, change] of changes.entries()) {
+        const where = `Change ${index + 1} of ${changes.length}`;
+        try {
+          await this.applyOne(operator, code, change, why);
+        } catch (error) {
+          if (error instanceof PlatformError || error instanceof InfrastructureError) {
+            throw new PlatformError(error.code, `${where} was refused: ${error.message} No change was applied.`, error.issues);
+          }
+          this.logger.log('ERROR', 'Sign-in batch failed', { code, index }, error);
+          throw conflict(`${where} failed. No change was applied.`);
+        }
+      }
+      return this.view(code);
+    });
+  }
+
+  private async applyOne(operator: OperatorAuditActor, code: string, change: SignInChange, why: string): Promise<void> {
+    switch (change.kind) {
+      case 'policy': await this.savePolicy(operator, code, change.policy, why); return;
+      case 'provider': await this.saveProvider(operator, code, change.provider, why); return;
+      case 'provider_policy': await this.setProviderPolicy(operator, code, change.providerId, change.policy, why); return;
+      case 'remove_provider': await this.removeProvider(operator, code, change.providerId, why); return;
+    }
   }
 
   /** Reads the provider's discovery document and signing keys, as sign-in will. Changes nothing. */

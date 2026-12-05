@@ -10,7 +10,7 @@ import type { TransactionManager, Tx } from '../../domain/ports/transaction.js';
 import { signatoriesOf, type IssuerSnapshot, type OrganisationAddress, type OrganisationContact } from '../../domain/organisations/organisation.js';
 import type { ReceiptContent } from '../../domain/receipts/receipt-content.js';
 import type { Receipt, ReceiptService } from '../../domain/receipts/receipt-service.js';
-import type { ReceiptLinkStore } from '../../domain/receipts/ports/receipt-link-store.js';
+import type { ReceiptLinkStore, ReceiptRecordRow } from '../../domain/receipts/ports/receipt-link-store.js';
 import type { FileService } from '../files/file-service.js';
 import type { DefinitionService } from '../../runtime/definitions/definition-service.js';
 import type { RecordService } from '../../runtime/records/record-service.js';
@@ -118,53 +118,57 @@ export class ReceiptLinkService {
 
   async view(token: string): Promise<PublicReceipt> {
     const found = await this.find(token);
-    return this.transactions.withTenant(found.tenantId, async (tx) => {
+    const { opened, row } = await this.transactions.withTenant(found.tenantId, async (tx) => {
       const opened = await this.open(tx, found.receiptId);
-      const lines = opened.content
-        ? { donor: null, recordTypeLabel: '', recordNumber: null, fields: [] }
-        : await this.lines(tx, opened.receipt.recordId, found.tenantId);
-      const signatures = signatoriesOf(opened.issuer).map((signature) => ({
-        name: signature.name,
-        designation: signature.designation,
-        hasImage: !!signature.file,
-      }));
-      const signatory = signatures[0] ? { name: signatures[0].name, designation: signatures[0].designation } : null;
-      return {
-        number: opened.receipt.number,
-        date: opened.receipt.date,
-        amount: opened.receipt.amount,
-        title: opened.content?.title || opened.title,
-        status: opened.receipt.status,
-        voidReason: opened.receipt.voidReason,
-        ...lines,
-        content: opened.content,
-        issuerSource: opened.source,
-        issuer: {
-          displayName: opened.issuer.displayName,
-          legalName: opened.issuer.legalName,
-          contact: opened.issuer.contact,
-          address: opened.issuer.address,
-          registrations: opened.issuer.registrations,
-        },
-        signatory,
-        signatories: signatures,
-        hasLogo: !!opened.issuer.logo,
-        hasSignature: signatures.some((signature) => signature.hasImage),
-      };
+      const row = opened.content || !opened.receipt.recordId ? undefined : await this.store.record(tx, opened.receipt.recordId);
+      return { opened, row };
     });
+    // After commit: the definition cache may take its own connection to check the version.
+    const lines = await this.lines(row, found.tenantId);
+    const signatures = signatoriesOf(opened.issuer).map((signature) => ({
+      name: signature.name,
+      designation: signature.designation,
+      hasImage: !!signature.file,
+    }));
+    const signatory = signatures[0] ? { name: signatures[0].name, designation: signatures[0].designation } : null;
+    return {
+      number: opened.receipt.number,
+      date: opened.receipt.date,
+      amount: opened.receipt.amount,
+      title: opened.content?.title || opened.title,
+      status: opened.receipt.status,
+      voidReason: opened.receipt.voidReason,
+      ...lines,
+      content: opened.content,
+      issuerSource: opened.source,
+      issuer: {
+        displayName: opened.issuer.displayName,
+        legalName: opened.issuer.legalName,
+        contact: opened.issuer.contact,
+        address: opened.issuer.address,
+        registrations: opened.issuer.registrations,
+      },
+      signatory,
+      signatories: signatures,
+      hasLogo: !!opened.issuer.logo,
+      hasSignature: signatures.some((signature) => signature.hasImage),
+    };
   }
 
   async image(token: string, kind: 'logo' | 'signature', at = 0): Promise<StoredReceiptImage> {
     const found = await this.find(token);
-    return this.transactions.withTenant(found.tenantId, async (tx) => {
+    const row = await this.transactions.withTenant(found.tenantId, async (tx) => {
       const opened = await this.open(tx, found.receiptId);
       const signatures = signatoriesOf(opened.issuer);
       const fileId = kind === 'logo' ? opened.issuer.logo?.fileId : signatures[at]?.file?.fileId;
       if (!fileId) throw notFound(MISSING);
-      const row = await this.store.file(tx, fileId);
-      if (!row) throw notFound(MISSING);
-      return { file: { name: row.name, mime: row.mime, size: row.size }, body: await this.files.read(found.tenantId, { storage_key: row.storageKey, store_ref: row.storeRef }) };
+      const file = await this.store.file(tx, fileId);
+      if (!file) throw notFound(MISSING);
+      return file;
     });
+    // After commit: the file store is remote and takes its own connection.
+    const body = await this.files.read(found.tenantId, { storage_key: row.storageKey, store_ref: row.storeRef });
+    return { file: { name: row.name, mime: row.mime, size: row.size }, body };
   }
 
   private async find(token: string): Promise<{ tenantId: string; receiptId: string }> {
@@ -204,11 +208,8 @@ export class ReceiptLinkService {
     };
   }
 
-  private async lines(tx: Tx, recordId: string | null, tenantId: string): Promise<Pick<PublicReceipt, 'donor' | 'recordTypeLabel' | 'recordNumber' | 'fields'>> {
-    const empty = { donor: null, recordTypeLabel: '', recordNumber: null, fields: [] };
-    if (!recordId) return empty;
-    const row = await this.store.record(tx, recordId);
-    if (!row) return empty;
+  private async lines(row: ReceiptRecordRow | undefined, tenantId: string): Promise<Pick<PublicReceipt, 'donor' | 'recordTypeLabel' | 'recordNumber' | 'fields'>> {
+    if (!row) return { donor: null, recordTypeLabel: '', recordNumber: null, fields: [] };
     const published = await this.defs.get(tenantId, 'recordType', row.typeKey);
     const body = published?.body as { label?: string; titleField?: string | null; fields?: ReceiptField[] } | undefined;
     const data = typeof row.data === 'string' ? (JSON.parse(row.data) as Record<string, unknown>) : (row.data as Record<string, unknown>);

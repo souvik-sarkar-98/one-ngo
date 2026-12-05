@@ -525,6 +525,7 @@ export class MigrationService {
   private async putBooks(ctx: TenantContext, id: string): Promise<{ result: BooksResult } | { error: PlatformError }> {
     try {
       const result = await this.tm.withTenant(ctx.tenantId, async (tx) => {
+        await this.store.allowLongWork(tx);
         const locked = await this.store.lockProfile(tx, id);
         if (!locked) throw notFound('Migration not found.');
         if (locked.books_applied_at) throw conflict('The books of this migration have already been applied.');
@@ -942,6 +943,7 @@ export class MigrationService {
     await this.discard(ctx.tenantId, attachmentFiles);
     for (const s of sources) this.parsed.delete(s.file_id);
     await this.tm.withTenant(ctx.tenantId, async (tx) => {
+      await this.store.allowLongWork(tx);
       const locked = await this.store.lockProfile(tx, profile.id);
       if (!locked) throw notFound('Migration not found.');
       if (locked.status === 'running') throw conflict('This migration is running. Wait for it to finish or cancel it.');

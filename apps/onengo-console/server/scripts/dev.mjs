@@ -5,6 +5,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runtimeConnectionString } from '../../../../utilities/sandbox/local-database.mjs';
@@ -52,7 +53,8 @@ function takePort(argv, flag) {
 
 const argv = process.argv.slice(2);
 const port = takePort(argv, '--port') ?? 9090;
-if (argv.length) fail(`Unknown option ${argv[0]}. Use --port.`);
+const webPort = takePort(argv, '--web-port');
+if (argv.length) fail(`Unknown option ${argv[0]}. Use --port and --web-port.`);
 
 loadEnv(join(root, '.env'));
 const adminUrl = process.env.DATABASE_URL?.trim();
@@ -66,11 +68,16 @@ if (!process.env.CONSOLE_RUNTIME_DATABASE_URL?.trim()) {
   process.env.CONSOLE_RUNTIME_DATABASE_URL = await runtimeConnectionString(process.env.CONSOLE_SYSTEM_DATABASE_URL, login, 'ngo_operator_runtime');
 }
 process.env.PORT = String(port);
-process.env.CONSOLE_PUBLIC_BASE_URL = `http://localhost:${port}`;
-process.env.CONSOLE_LOCAL_WITHOUT_IAP = '1';
+process.env.CONSOLE_PUBLIC_BASE_URL = `http://localhost:${webPort ?? port}`;
 process.env.CONSOLE_WEB_ROOT = join(root, 'apps', 'onengo-console', 'web', 'dist', 'operator', 'browser');
 
-const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+let tsx;
+try {
+  tsx = createRequire(import.meta.url).resolve('tsx/cli');
+} catch {
+  fail('Install dependencies at the repository root (npm install).');
+}
+const child = spawn(process.execPath, [tsx, 'watch', '--clear-screen=false', 'src/main.ts'], {
   cwd: serverDir,
   env: process.env,
   stdio: 'inherit',

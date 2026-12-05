@@ -16,9 +16,11 @@ export interface ReadinessFacts {
 }
 
 /** The new organisation's setup steps, inside its tenant transaction. */
-export interface OnboardingStore extends Pick<OrganisationStore, 'writeProfile' | 'addRegistration' | 'audit'> {
+export interface OnboardingStore extends Pick<OrganisationStore, 'readProfile' | 'writeProfile' | 'addRegistration' | 'audit'> {
   /** Sets the prefix of those of `series` with no receipt yet; returns their keys. */
   setReceiptPrefix(tx: Tx, prefix: string, series: string[]): Promise<string[]>;
+  /** The keys of the modules switched on for the organisation. */
+  enabledModules(tx: Tx): Promise<string[]>;
   fiscalYearOpened(tx: Tx, key: string): Promise<boolean>;
   setFiscalYearStart(tx: Tx, startMonth: number, actorId: string): Promise<void>;
   readiness(

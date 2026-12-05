@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Operators - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Operators</b></nav>
+<header class="page">
+  <h1>Operators: roles, invitations and account control <span class="ws">M4</span><span class="ws">S2</span><span class="ws">S3</span></h1>
+  <p>Today an operator is added by typing a raw identity-provider subject ID and ticking up to nine action boxes, a disabled operator can never return, and only self-lockout is guarded. The changes below add role templates, invite-by-email, re-enable, a last-administrator guard and a richer detail page. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. Operator list</h2>
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/operators</span></div>
+  <div class="scr console" style="min-height:480px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals</div>
+        <div class="nv on"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs">Operators</div>
+        <div class="pagehead"><h1>Operators</h1><span class="btn primary sm is-chg">Invite operator <span class="pin">1</span></span></div>
+        <div class="banner warn is-new"><span>&#9888;</span><span><b>Only 1 operator can approve closing an organisation.</b> Add a second holder of the Security or Admin role so close requests can be approved. <span class="pin n">2</span></span></div>
+        <div class="bar"><div class="inp"><span class="ph">Search by name or email</span><span>&#9906;</span></div></div>
+        <div class="chips"><span class="chip on">Active 5</span><span class="chip">Invited 1</span><span class="chip">Disabled 2</span><span class="chip">All 8</span></div>
+        <table class="t">
+          <thead><tr><th>Operator</th><th class="is-chg">Role</th><th class="is-new">Last sign-in</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><div class="who"><span class="avatar">SS</span><div><b>S. Sarkar</b> <span class="badge info">You</span><div class="mini">ssarkar@example.org</div></div></div></td><td>Admin</td><td>Today, 10:12</td><td><span class="badge ok">Active</span></td></tr>
+            <tr><td><div class="who"><span class="avatar">MI</span><div><b>M. Iyer</b><div class="mini">miyer@example.org</div></div></div></td><td>Operations</td><td>Today, 09:40</td><td><span class="badge ok">Active</span></td></tr>
+            <tr><td><div class="who"><span class="avatar">AR</span><div><b>A. Rao</b><div class="mini">arao@example.org</div></div></div></td><td>Operations <span class="badge off">custom</span></td><td>Yesterday</td><td><span class="badge ok">Active</span></td></tr>
+            <tr><td><div class="who"><span class="avatar">JD</span><div><b>J. Das</b><div class="mini">jdas@example.org</div></div></div></td><td>Support</td><td>Never</td><td><span class="badge info">Invited</span> <span class="badge off">expires in 5 days</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin">1</span> <b>Add operator becomes Invite operator.</b> The list shows a role, the last sign-in and an Invited state instead of a raw subject ID.</li>
+    <li><span class="pin n">2</span> <b>Coverage warning</b> when fewer than two active operators hold a grant that others depend on (close approval, operator management).</li>
+  </ol>
+</div>
+
+<h2 class="sec">2. Invite an operator</h2>
+<p class="sub">The operator types a name and email. The person receives a link, signs in through the console's identity provider and the account links to that identity on first sign-in. The MFA step-up for the inviter is unchanged.</p>
+<div class="grid2">
+  <div>
+    <p class="cap">State A: pick a role</p>
+    <div class="stage">
+      <div class="dialog wide">
+        <div class="dlg-h"><h2>Invite operator</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="two">
+            <div class="field is-new"><label>Name <span class="req">*</span></label><div class="inp"><span class="ph">Full name</span></div></div>
+            <div class="field is-new"><label>Email <span class="req">*</span></label><div class="inp"><span class="ph">name@organisation.org</span></div></div>
+          </div>
+          <div class="field is-new"><label>Role <span class="req">*</span> <span class="pin n">1</span></label>
+            <div class="radio"><i></i><span><b>Support</b> &middot; look up organisations</span></div>
+            <div class="radio"><i class="on"></i><span><b>Operations</b> &middot; Support, plus onboard, retry, suspend, reactivate</span></div>
+            <div class="radio"><i></i><span><b>Security</b> &middot; sign-in changes, close approval, read activity</span></div>
+            <div class="radio"><i></i><span><b>Admin</b> &middot; everything, including managing operators</span></div>
+            <div class="radio"><i></i><span>Custom (choose actions below)</span></div>
+          </div>
+          <div class="field is-new"><label>Invitation valid for</label><div class="sel">7 days</div>
+            <p class="help">A temporary operator, who can sign in once, is chosen here too: <b>One sign-in only</b>.</p></div>
+        </div>
+        <div class="dlg-f"><span class="btn">Cancel</span><span class="btn primary">Verify and send invitation</span></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">State B: custom actions (the existing nine checkboxes, kept as an advanced option)</p>
+    <div class="stage">
+      <div class="dialog wide">
+        <div class="dlg-h"><h2>Invite operator</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="field"><label>Role</label><div class="sel">Custom</div></div>
+          <div class="two">
+            <div class="chk"><i class="on"></i>Look up organisations</div><div class="chk"><i class="on"></i>Onboard</div>
+            <div class="chk"><i class="on"></i>Retry onboarding</div><div class="chk"><i></i>Suspend</div>
+            <div class="chk"><i></i>Reactivate</div><div class="chk"><i></i>Close</div>
+            <div class="chk"><i></i>Change sign-in</div><div class="chk"><i></i>Manage operators</div>
+            <div class="chk"><i></i>Read activity</div>
+          </div>
+          <div class="banner warn is-new"><span>&#9888;</span><span>This combination can raise <b>and</b> approve a close. Consider splitting these between two people. <span class="pin n">2</span></span></div>
+        </div>
+        <div class="dlg-f"><span class="btn">Back</span><span class="btn primary">Verify and send invitation</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Role templates</b> map to the existing nine actions, so no new permission model is needed. The matrix below defines them.</li>
+    <li><span class="pin n">2</span> <b>Separation of duties hint</b> appears when a custom set contains conflicting actions. It advises and does not block.</li>
+  </ol>
+</div>
+
+<h3 style="margin:18px 0 8px">Proposed role templates</h3>
+<table class="t">
+  <thead><tr><th>Console action</th><th class="c">Support</th><th class="c">Operations</th><th class="c">Security</th><th class="c">Admin</th></tr></thead>
+  <tbody>
+    <tr><td>Look up organisations (<code>status</code>)</td><td class="c yes">&#10003;</td><td class="c yes">&#10003;</td><td class="c yes">&#10003;</td><td class="c yes">&#10003;</td></tr>
+    <tr><td>Onboard, Retry onboarding (<code>onboard</code>, <code>retry</code>)</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td></tr>
+    <tr><td>Suspend, Reactivate (<code>suspend</code>, <code>reactivate</code>)</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td></tr>
+    <tr><td>Close (<code>close</code>)</td><td class="c no">&mdash;</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td><td class="c yes">&#10003;</td></tr>
+    <tr><td>Change sign-in (<code>sign_in</code>)</td><td class="c no">&mdash;</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td><td class="c yes">&#10003;</td></tr>
+    <tr><td>Read activity (<code>audit</code>)</td><td class="c no">&mdash;</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td><td class="c yes">&#10003;</td></tr>
+    <tr><td>Manage operators (<code>operators</code>)</td><td class="c no">&mdash;</td><td class="c no">&mdash;</td><td class="c no">&mdash;</td><td class="c yes">&#10003;</td></tr>
+  </tbody>
+</table>
+<p class="hint">The split is a starting proposal for stakeholder review. It keeps "raise a close" (Operations has suspend, Security holds close) apart from "approve a close" only if two different people hold the roles.</p>
+
+<h2 class="sec">3. Operator detail</h2>
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/operators/3f9c...</span></div>
+  <div class="scr console" style="min-height:760px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals</div>
+        <div class="nv on"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs"><a href="#">Operators</a><span class="sep">/</span>M. Iyer</div>
+        <div class="pagehead"><h1>M. Iyer</h1><span class="badge ok">Active</span></div>
+        <div class="grid2" style="grid-template-columns:1fr 1fr">
+          <div class="card is-chg"><h3>Account</h3>
+            <dl class="dl">
+              <dt>Email</dt><dd>miyer@example.org</dd>
+              <dt>Provider</dt><dd><code>login.example.org</code></dd>
+              <dt>Subject</dt><dd><code>00u8k2...x4</code></dd>
+              <dt class="is-new">Created</dt><dd class="is-new">3 Mar 2026 by S. Sarkar</dd>
+              <dt class="is-new">Last sign-in</dt><dd class="is-new">Today, 09:40</dd>
+              <dt class="is-new">Last change of actions</dt><dd class="is-new">12 Sep 2026</dd>
+            </dl>
+          </div>
+          <div class="card is-chg"><h3>Role and actions <span class="pin">1</span></h3>
+            <div class="field"><label>Role</label><div class="sel">Operations</div></div>
+            <div class="chk"><i class="on"></i>Look up organisations</div>
+            <div class="chk"><i class="on"></i>Onboard, Retry onboarding</div>
+            <div class="chk"><i class="on"></i>Suspend, Reactivate</div>
+            <div class="chk"><i></i>Close</div>
+            <div class="mini" style="margin-top:6px"><a href="#">Show all nine actions</a></div>
+          </div>
+        </div>
+
+        <div class="card is-new" style="margin-top:14px"><h3>Active sessions <span class="pin n">2</span></h3>
+          <table class="t">
+            <thead><tr><th>Started</th><th>Client</th><th>Address</th><th></th></tr></thead>
+            <tbody><tr><td>Today, 09:40</td><td>Edge on Windows</td><td>203.0.113.x</td><td class="acts"><span class="btn sm">End session</span></td></tr></tbody>
+          </table>
+          <div style="margin-top:8px"><span class="btn danger sm">Sign out all sessions</span></div>
+        </div>
+
+        <div class="card is-new" style="margin-top:14px"><h3>Change history <span class="pin n">3</span></h3>
+          <ul class="tl">
+            <li><b>Actions changed</b> &middot; added Suspend, Reactivate<span>S. Sarkar &middot; 12 Sep 2026</span></li>
+            <li><b>Operator created</b><span>S. Sarkar &middot; 3 Mar 2026</span></li>
+          </ul>
+        </div>
+
+        <div class="card" style="margin-top:14px"><h3>Login and disable</h3>
+          <div class="acts"><span class="btn">Change login</span><span class="btn danger">Disable</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin">1</span> <b>Role selector</b> on top of the existing action checkboxes. Changing the role replaces the checkboxes with the template, and any manual change turns the role into Custom.</li>
+    <li><span class="pin n">2</span> <b>Sessions.</b> A manager can see an operator's live sessions and end them, for example after a lost laptop. Disable already ends sessions; this covers the case where the account stays active.</li>
+    <li><span class="pin n">3</span> <b>Change history</b> reads the existing audit rows for this operator, so it needs no new storage.</li>
+  </ol>
+</div>
+
+<h2 class="sec">4. Disabled operator and the last-administrator guard</h2>
+<div class="grid2">
+  <div>
+    <p class="cap">Disabled operator, with Re-enable</p>
+    <div class="card" style="background:#fff">
+      <div class="pagehead" style="margin-bottom:8px"><h1 style="font-size:1.1rem">P. Nair</h1><span class="badge bad">Disabled</span></div>
+      <dl class="dl"><dt>Disabled on</dt><dd>2 Oct 2026 by S. Sarkar</dd><dt>Reason</dt><dd>Left the organisation</dd></dl>
+      <div class="acts is-new" style="margin-top:10px"><span class="btn primary">Re-enable</span> <span class="pin n">1</span></div>
+      <p class="hint">Re-enable asks for a reason and an MFA step-up, restores the previous role and does not restore old sessions.</p>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Refused: removing the last other administrator</p>
+    <div class="stage">
+      <div class="dialog">
+        <div class="dlg-h"><h2>Cannot disable M. Iyer</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="banner err is-new"><span>&#9888;</span><span><b>M. Iyer is one of only two administrators.</b> At least two active people must be able to manage operators. Make someone else an administrator first. <span class="pin n">2</span></span></div>
+        </div>
+        <div class="dlg-f"><span class="btn primary">Choose another administrator</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Re-enable</b> needs a new server route. Today the only route is disable, so a returning operator needs a new account and a new subject link.</li>
+    <li><span class="pin n">2</span> <b>Last-administrator guard.</b> The server refuses any disable, grant removal or relink that would leave fewer than two active holders of Manage operators. This extends the existing self-lockout rules in <code>refusedOwnChange</code>.</li>
+  </ol>
+</div>
+
+</main>
+</body>
+</html>

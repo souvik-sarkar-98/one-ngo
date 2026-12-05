@@ -12,20 +12,33 @@
  *    Creates the four login roles that the deployed servers connect with, and
  *    makes each one a member of its group role:
  *
- *      Login                          Group role           GitHub secret (prod)       Read by the server as
- *      -----------------------------  -------------------  -------------------------  ---------------------------
- *      ngo_main_system_stage_login          ngo_main_system      SYSTEM_DATABASE_URL        SYSTEM_DATABASE_URL
- *      ngo_main_runtime_stage_login         ngo_main_runtime     RUNTIME_DATABASE_URL       RUNTIME_DATABASE_URL
- *      ngo_operator_stage_login             ngo_operator         CONSOLE_SYSTEM_DATABASE_URL       CONSOLE_SYSTEM_DATABASE_URL
- *      ngo_operator_stage_runtime_login     ngo_operator_runtime CONSOLE_RUNTIME_DATABASE_URL        CONSOLE_RUNTIME_DATABASE_URL
+ *      Login                             Group role            GitHub secret (stage)         Read by the server as
+ *      --------------------------------  --------------------  ----------------------------  ----------------------------
+ *      ngo_main_system_stage_login       ngo_main_system       SYSTEM_DATABASE_URL           SYSTEM_DATABASE_URL
+ *      ngo_main_runtime_stage_login      ngo_main_runtime      RUNTIME_DATABASE_URL          RUNTIME_DATABASE_URL
+ *      ngo_operator_stage_login          ngo_operator          CONSOLE_SYSTEM_DATABASE_URL   CONSOLE_SYSTEM_DATABASE_URL
+ *      ngo_operator_runtime_stage_login  ngo_operator_runtime  CONSOLE_RUNTIME_DATABASE_URL  CONSOLE_RUNTIME_DATABASE_URL
+ *
+ *    The login names carry _stage because roles belong to the whole PostgreSQL
+ *    server, not to one database. Production uses the same names without the
+ *    suffix (utilities/access/002_create-serving-logins_prod.sql), which is what
+ *    .env.example and docs/ show. 003_stage_prod_access_refine.sql grants each
+ *    set of logins access to its own database only.
  *
  *    The GitHub secret names are mapped to the server names by
  *    .github/workflows/deploy-gcp.yml in the deploy repository. Use the GitHub
- *    secret names when you store the connection strings on its prod environment.
+ *    secret names when you store the connection strings on its stage environment.
+ *
+ *    Each login gets a connection limit and statement and idle-in-transaction
+ *    timeouts (Step 2). Logins created before then need them set by hand: see
+ *    LOGINS CREATED EARLIER at the end of this file.
  *
  *  What this script does NOT do
- *    - It creates no tables, data, policies, functions or grants. Migrations
- *      001 to 007 own all of those, and `npm run deploy:prepare` runs them.
+ *    - It creates no tables, data, policies, functions or grants. The migrations
+ *      in packages/platform/migrations own all of those, and
+ *      `npm run deploy:prepare` runs them.
+ *    - It sets no timeout on the owner login: migrations and index builds run
+ *      longer than a request.
  *    - It inserts no sample data and no operator account. The first console
  *      operator is a separate step: utilities/access/create-first-operator.sql
  *      (docs/developer.html#first-operator).
@@ -119,21 +132,34 @@ $$;
 --
 -- A login with no password cannot sign in, so creating it before its password
 -- is set is safe. The passwords are set in Step 3, in the same transaction.
+--
+-- A runaway statement or a transaction left open holds connections and locks
+-- that every organisation shares; the timeouts end them. CONNECTION LIMIT 10
+-- covers two server instances during a deploy (each pool holds 3 connections)
+-- and a psql session.
 
 CREATE ROLE ngo_main_system_stage_login
-  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS CONNECTION LIMIT 10;
+ALTER ROLE ngo_main_system_stage_login SET statement_timeout = '30s';
+ALTER ROLE ngo_main_system_stage_login SET idle_in_transaction_session_timeout = '60s';
 GRANT ngo_main_system TO ngo_main_system_stage_login;
 
 CREATE ROLE ngo_main_runtime_stage_login
-  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS CONNECTION LIMIT 10;
+ALTER ROLE ngo_main_runtime_stage_login SET statement_timeout = '30s';
+ALTER ROLE ngo_main_runtime_stage_login SET idle_in_transaction_session_timeout = '60s';
 GRANT ngo_main_runtime TO ngo_main_runtime_stage_login;
 
 CREATE ROLE ngo_operator_stage_login
-  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS CONNECTION LIMIT 10;
+ALTER ROLE ngo_operator_stage_login SET statement_timeout = '30s';
+ALTER ROLE ngo_operator_stage_login SET idle_in_transaction_session_timeout = '60s';
 GRANT ngo_operator TO ngo_operator_stage_login;
 
 CREATE ROLE ngo_operator_runtime_stage_login
-  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS CONNECTION LIMIT 10;
+ALTER ROLE ngo_operator_runtime_stage_login SET statement_timeout = '30s';
+ALTER ROLE ngo_operator_runtime_stage_login SET idle_in_transaction_session_timeout = '60s';
 GRANT ngo_operator_runtime TO ngo_operator_runtime_stage_login;
 
 
@@ -175,6 +201,18 @@ BEGIN
       AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb)
   ), 'a serving login has superuser, BYPASSRLS, CREATEROLE or CREATEDB';
 
+  -- Every serving login has its connection limit and both timeouts.
+  ASSERT NOT EXISTS (
+    SELECT 1 FROM pg_roles r
+    WHERE r.rolname IN ('ngo_main_system_stage_login', 'ngo_main_runtime_stage_login',
+                        'ngo_operator_stage_login', 'ngo_operator_runtime_stage_login')
+      AND (r.rolconnlimit <> 10 OR NOT EXISTS (
+        SELECT 1 FROM pg_db_role_setting s
+        WHERE s.setrole = r.oid AND s.setdatabase = 0
+          AND s.setconfig @> ARRAY['statement_timeout=30s', 'idle_in_transaction_session_timeout=60s']
+      ))
+  ), 'a serving login is missing its connection limit or timeouts';
+
   -- No serving login may own any table in the schema the migrations use.
   FOREACH v_login IN ARRAY ARRAY[
     'ngo_main_system_stage_login', 'ngo_main_runtime_stage_login',
@@ -212,12 +250,35 @@ COMMIT;
 
 
 -- =============================================================================
+-- LOGINS CREATED EARLIER (run once, as the owner login)
+-- =============================================================================
+-- The guard stops this script when the logins exist, so logins created before
+-- Step 2 set limits need them set by hand:
+--
+--   ALTER ROLE ngo_main_system_stage_login CONNECTION LIMIT 10;
+--   ALTER ROLE ngo_main_system_stage_login SET statement_timeout = '30s';
+--   ALTER ROLE ngo_main_system_stage_login SET idle_in_transaction_session_timeout = '60s';
+--   ALTER ROLE ngo_main_runtime_stage_login CONNECTION LIMIT 10;
+--   ALTER ROLE ngo_main_runtime_stage_login SET statement_timeout = '30s';
+--   ALTER ROLE ngo_main_runtime_stage_login SET idle_in_transaction_session_timeout = '60s';
+--   ALTER ROLE ngo_operator_stage_login CONNECTION LIMIT 10;
+--   ALTER ROLE ngo_operator_stage_login SET statement_timeout = '30s';
+--   ALTER ROLE ngo_operator_stage_login SET idle_in_transaction_session_timeout = '60s';
+--   ALTER ROLE ngo_operator_runtime_stage_login CONNECTION LIMIT 10;
+--   ALTER ROLE ngo_operator_runtime_stage_login SET statement_timeout = '30s';
+--   ALTER ROLE ngo_operator_runtime_stage_login SET idle_in_transaction_session_timeout = '60s';
+--
+-- The settings apply to connections opened afterwards, so restart the servers.
+
+
+-- =============================================================================
 -- CHECK THE RESULT (read-only, run any time)
 -- =============================================================================
---   SELECT rolname, rolcanlogin, rolsuper, rolbypassrls
---   FROM pg_roles
---   WHERE rolname LIKE 'ngo\_%' ESCAPE '\'
---   ORDER BY rolname;
+--   SELECT r.rolname, r.rolcanlogin, r.rolsuper, r.rolbypassrls, r.rolconnlimit, s.setconfig
+--   FROM pg_roles r
+--   LEFT JOIN pg_db_role_setting s ON s.setrole = r.oid AND s.setdatabase = 0
+--   WHERE r.rolname LIKE 'ngo\_%' ESCAPE '\'
+--   ORDER BY r.rolname;
 --
 --   SELECT m.rolname AS login, g.rolname AS member_of
 --   FROM pg_auth_members am

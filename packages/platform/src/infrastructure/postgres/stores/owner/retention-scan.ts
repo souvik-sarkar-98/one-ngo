@@ -1,14 +1,17 @@
 import { sql } from 'kysely';
 import type { Database } from '../../db.js';
 import { typed } from '../../kysely.js';
+import { allowLongRunning, LONG_RUNNING } from '../../long-running.js';
 import type { RetentionScan } from '../../../../application/files/ports/retention-scan.js';
 
 /** The owner-level retention capability. */
 export function pgRetentionScan(db: Database): RetentionScan {
   return {
     async tenantsWithStaleUploads(unlinkedHours) {
-      const rows = await db.asSystem((tx) =>
-        typed(tx)
+      const rows = await db.asSystem(async (tx) => {
+        const k = typed(tx);
+        await allowLongRunning(k, LONG_RUNNING.retention);
+        return k
           .selectFrom('file_object as f')
           .select('f.tenant_id')
           .distinct()
@@ -27,8 +30,8 @@ export function pgRetentionScan(db: Database): RetentionScan {
               ]),
             ),
           )
-          .execute(),
-      );
+          .execute();
+      });
       return rows.map((r) => r.tenant_id);
     },
     async tenantsWithExpiredMigrations(days) {

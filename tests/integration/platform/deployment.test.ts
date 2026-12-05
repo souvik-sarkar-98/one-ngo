@@ -130,9 +130,12 @@ describe('sensitive field re-encryption', () => {
   };
 
   it('is an option of the deploy step only, and refuses unknown options', () => {
-    expect(deployStepOptions([])).toEqual({ reencryptSensitiveFields: false });
-    expect(deployStepOptions(['--reencrypt-sensitive-fields'])).toEqual({ reencryptSensitiveFields: true });
-    expect(() => deployStepOptions(['--reencrypt'])).toThrow('Unknown deploy step option: --reencrypt. The only option is --reencrypt-sensitive-fields.');
+    expect(deployStepOptions([])).toEqual({ reencryptSensitiveFields: false, managedIndexesOnly: false });
+    expect(deployStepOptions(['--reencrypt-sensitive-fields'])).toEqual({ reencryptSensitiveFields: true, managedIndexesOnly: false });
+    expect(deployStepOptions(['--managed-indexes-only'])).toEqual({ reencryptSensitiveFields: false, managedIndexesOnly: true });
+    expect(() => deployStepOptions(['--reencrypt'])).toThrow(
+      'Unknown deploy step option: --reencrypt. The options are --reencrypt-sensitive-fields and --managed-indexes-only.',
+    );
   });
 
   it('queues one job per record type with stored sensitive values when asked, and none at normal start', async () => {

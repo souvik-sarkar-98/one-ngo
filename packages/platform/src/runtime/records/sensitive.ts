@@ -19,8 +19,10 @@ const sameIndex = (a: Record<string, string>, b: Record<string, string>) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** What a unique check compares, as the plain-text check does: numbers by value, text ignoring case. */
-const indexInput = (type: Pick<RecordTypeDef, 'key'>, f: FieldDef, value: unknown) =>
-  `${type.key}\u0000${f.key}\u0000${f.type === 'number' ? String(Number(value)) : String(value).toLowerCase()}`;
+/** The form a unique value is compared in: numbers by value, text without case. */
+export const comparedForm = (f: FieldDef, value: unknown): string => (f.type === 'number' ? String(Number(value)) : String(value).toLowerCase());
+
+const indexInput = (type: Pick<RecordTypeDef, 'key'>, f: FieldDef, value: unknown) => `${type.key}\u0000${f.key}\u0000${comparedForm(f, value)}`;
 
 /**
  * Encrypts the values of sensitive fields as a save writes them and decrypts

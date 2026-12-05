@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Organisation sign-in - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Organisation sign-in</b></nav>
+<header class="page">
+  <h1>Organisation sign-in: one verification, several changes <span class="ws">S4</span></h1>
+  <p>Each MFA step-up allows exactly one change within five minutes. Setting up one provider (save the provider, switch it on for the sign-in page, then set the policy) needs two or three full round trips to the identity provider, each with its own reason. The change keeps the same security rule, a fresh MFA and a reason on every change, but lets one verification cover a short, reviewed batch. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. The journey, before and after</h2>
+<div class="cmp">
+  <div class="flow before">
+    <h3>Today: three changes, three verifications</h3>
+    <ol>
+      <li>Verify with MFA (redirect to the identity provider and back).</li>
+      <li>Type a reason. Save the provider. The step-up is spent.</li>
+      <li>Verify again. Type the reason again. Switch the provider on (opt-in).</li>
+      <li>Verify again. Type the reason again. Save the policy.</li>
+    </ol>
+    <p class="hint">Three redirects, three reasons. A mistake in the last step costs another round trip.</p>
+  </div>
+  <div class="flow after">
+    <h3>Proposed: one verification, one reason, one review</h3>
+    <ol>
+      <li>Verify with MFA once. A 10-minute change window opens, tied to this organisation and this operator.</li>
+      <li>Edit the provider, the opt-in and the policy on the page. Each edit is queued, not sent.</li>
+      <li>Review the queued changes, type one reason, press Apply.</li>
+      <li>The server applies the changes in one transaction, writes one audit entry per change with the same reason and the same step-up ID, and spends the step-up.</li>
+    </ol>
+    <p class="hint">One redirect, one reason. The step-up is still one-use, so it cannot be replayed afterwards.</p>
+  </div>
+</div>
+
+<h2 class="sec">2. Screen</h2>
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/organisations/sign-in?code=lakeview</span></div>
+  <div class="scr console" style="min-height:1040px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv on"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals</div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs"><a href="#">Organisations</a><span class="sep">/</span><a href="#">Lakeview</a><span class="sep">/</span>Sign-in</div>
+        <div class="pagehead is-chg"><h1>Sign-in for Lakeview Trust <span class="pin">1</span></h1><span class="badge ok">Active</span></div>
+
+        <div class="banner ok is-chg"><span>&#10003;</span><span><b>Verified.</b> You can queue changes for the next <b>8:41</b>. They are applied together when you press Apply. <span class="pin">2</span></span></div>
+
+        <div class="card is-chg"><h3>Policy</h3>
+          <div class="chk"><i class="on"></i>Password sign-in</div>
+          <div class="chk"><i class="on"></i>Email code sign-in</div>
+          <div class="field" style="max-width:320px"><label>Minimum assurance <span class="pin n">3</span></label><div class="sel">Multi-factor <span class="badge warn" style="margin-left:6px">changed from Single factor</span></div></div>
+          <p class="help">Passwords can be switched off only while two administrators can still sign in another way.</p>
+        </div>
+
+        <div class="card" style="margin-top:12px"><h3>Shared provider: Google Workspace</h3>
+          <p class="hint" style="margin-top:0">Provided by this installation. Allowed domains: example.org.</p>
+          <div class="acts"><span class="badge off">Not offered on the sign-in page</span><span class="btn sm">Test connection</span></div>
+        </div>
+
+        <div class="card is-chg" style="margin-top:12px"><h3>Own provider: Microsoft Entra ID <span class="badge warn">new, queued</span></h3>
+          <div class="two">
+            <div class="field"><label>Id</label><div class="inp">entra</div></div>
+            <div class="field"><label>Label on the sign-in page</label><div class="inp">Sign in with Microsoft</div></div>
+            <div class="field"><label>Issuer</label><div class="inp">https://login.microsoftonline.com/&hellip;/v2.0</div></div>
+            <div class="field"><label>Client ID</label><div class="inp">7c1b&hellip;e2</div></div>
+          </div>
+          <div class="field"><label>Client secret</label><div class="inp">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</div>
+            <p class="help">Held in this page only until you press Apply. It is never stored in the browser while you are away at the identity provider.</p></div>
+          <div class="chk"><i class="on"></i>Offered on the sign-in page <span class="badge warn">queued</span></div>
+          <div class="acts"><span class="btn sm">Test connection</span><span class="btn sm link">Discard this change</span></div>
+        </div>
+
+        <div class="stickybar is-new">
+          <div><b>3 changes queued</b> <span class="pin n">4</span><div class="mini">Minimum assurance, add provider "entra", offer "entra" on sign-in page</div></div>
+          <span class="sp"></span>
+          <div class="field" style="margin:0;min-width:260px"><label style="margin:0 0 2px">One reason for all changes <span class="req">*</span></label><div class="inp"><span class="ph">e.g. Customer asked for Microsoft sign-in, ticket 4412</span></div></div>
+          <span class="btn">Review</span>
+          <span class="btn primary">Apply 3 changes</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin">1</span> <b>Same header as the other pages.</b> This is the only console screen that does not use the shared page header today.</li>
+    <li><span class="pin">2</span> <b>Change window.</b> The existing five-minute rule becomes a visible countdown. The window is for one organisation and one operator, and still needs a fresh MFA. The length (proposed 10 minutes) is a security decision, see the index.</li>
+    <li><span class="pin n">3</span> <b>Plain words.</b> The levels read Single factor, Multi-factor and Hardware-backed multi-factor, with the aal code only in the tooltip. Dates are shown as readable text, not ISO.</li>
+    <li><span class="pin n">4</span> <b>Queue and review.</b> Edits are held in the page and listed in a sticky bar. Review opens a summary of old and new values. Apply sends one request, and the server either applies all of it or none.</li>
+  </ol>
+</div>
+
+<h2 class="sec">3. Review and apply</h2>
+<div class="grid2">
+  <div>
+    <p class="cap">Review dialog</p>
+    <div class="stage">
+      <div class="dialog wide">
+        <div class="dlg-h"><h2>Apply 3 changes to Lakeview Trust</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <table class="t">
+            <thead><tr><th>Change</th><th>From</th><th>To</th></tr></thead>
+            <tbody>
+              <tr><td>Minimum assurance</td><td>Single factor</td><td><b>Multi-factor</b></td></tr>
+              <tr><td>Provider "entra"</td><td>&mdash;</td><td><b>Added</b>, client secret set</td></tr>
+              <tr><td>"entra" on the sign-in page</td><td>Off</td><td><b>On</b>, Multi-factor, example.org only</td></tr>
+            </tbody>
+          </table>
+          <p class="hint">Reason: Customer asked for Microsoft sign-in, ticket 4412. Verification valid for 7:55.</p>
+        </div>
+        <div class="dlg-f"><span class="btn">Back</span><span class="btn primary">Apply 3 changes</span></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">If the window runs out or one change is refused</p>
+    <div class="stage">
+      <div class="dialog">
+        <div class="dlg-h"><h2>Nothing was applied</h2><span class="x">&#10005;</span></div>
+        <div class="dlg-b">
+          <div class="banner err"><span>&#9888;</span><span><b>"entra" was refused:</b> the issuer could not be reached. No change was made. Your edits are still on the page.</span></div>
+          <p class="hint">Verify again to retry. Because changes are applied together, a refused change never leaves the organisation half configured.</p>
+        </div>
+        <div class="dlg-f"><span class="btn">Edit changes</span><span class="btn primary">Verify again</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</body>
+</html>

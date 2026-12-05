@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const app = process.env.APP_BASE_URL;
 if (!app) throw new Error('Set APP_BASE_URL to the deployed app address.');
+// E2E_NO_ARTIFACTS=1 (the deploy repository's public runs) keeps traces and screenshots off.
+const artifacts = !process.env.E2E_NO_ARTIFACTS;
 
 /**
  * Browser checks against a deployed environment. Run with:
@@ -20,8 +22,9 @@ export default defineConfig({
   use: {
     baseURL: app,
     headless: true,
-    trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
+    trace: artifacts ? 'on-first-retry' : 'off',
+    screenshot: artifacts ? 'only-on-failure' : 'off',
+    video: 'off',
     viewport: { width: 1280, height: 900 },
     ...devices['Desktop Chrome'],
   },

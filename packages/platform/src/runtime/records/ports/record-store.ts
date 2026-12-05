@@ -162,6 +162,11 @@ export interface RecordStore {
   idsByHash(tx: Tx, typeKey: string, fieldKey: string, hashes: string[], exceptId: string | null, limit: number): Promise<string[]>;
   /** The ledger codes of the organisation's active money accounts: the values a `choicesFrom: moneyAccounts` field may hold. */
   moneyAccountCodes(tx: Tx): Promise<Set<string>>;
+  /**
+   * Holds, until the transaction ends, one lock per unique value of the type, so two saves of the same value take turns.
+   * Each key is a field key and the value's compared form; the locks are taken in a fixed order.
+   */
+  lockUniqueValues(tx: Tx, typeKey: string, keys: string[]): Promise<void>;
 
   /** The best unexpired share of the record with the person or one of their roles. */
   shareAccess(tx: Tx, recordId: string, person: { id: string; roles: string[] }): Promise<'read' | 'edit' | undefined>;

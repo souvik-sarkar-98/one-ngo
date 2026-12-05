@@ -1,0 +1,17 @@
+{
+  "note": "Proposed targets from docs/plans/performance-test-plan-2026-12.md, section 3. Not agreed SLOs yet. Keys are label prefixes up to the first space, for example OP-07. A longer prefix wins.",
+  "errorRatePct": 1,
+  "defaultP95Ms": 1500,
+  "minSamplesForP95": 10,
+  "informationalPrefixes": ["SETUP-"],
+  "p95Ms": {
+    "AUTH-": 5000,
+    "OP-02": 1000,
+    "OP-03": 1000,
+    "OP-07": 1000,
+    "OP-08": 1000,
+    "OP-09": 1000,
+    "OP-10": 1000,
+    "OP-11": 5000
+  }
+}

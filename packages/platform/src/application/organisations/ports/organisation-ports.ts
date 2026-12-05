@@ -61,7 +61,7 @@ export interface ModuleEnabler {
 export interface OnboardingIdentity {
   upsertRole(ctx: TenantContext, role: RoleInput): Promise<void>;
   addMember(ctx: TenantContext, input: { email: string; displayName: string; roles: string[] }, alongside?: (tx: Tx, userId: string) => Promise<void>): Promise<string>;
-  inviteMember(ctx: TenantContext, userId: string): Promise<void>;
+  issueInviteLink(ctx: TenantContext, userId: string): Promise<{ path: string; expiresInMinutes: number; email: string; displayName: string }>;
 }
 
 export interface FiscalYearOpener {

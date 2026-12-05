@@ -8,6 +8,7 @@ const REFUSED: Record<string, string> = {
   used: 'This temporary login has already been used. A temporary operator can sign in once. Ask the person who manages operators for a new account.',
   reauth: 'Sign in again to confirm this action.',
   provider: 'The identity provider did not complete sign-in. Try again in a moment.',
+  mfa: 'The required operator assurance level was not met. Sign in again with two-step verification.',
   ended: 'Your session has ended. Sign in again.',
 };
 
@@ -32,7 +33,7 @@ export class SignInPage {
   readonly issuer = this.route.snapshot.queryParamMap.get('issuer') ?? '';
   readonly subject = this.route.snapshot.queryParamMap.get('subject') ?? '';
   notice(): string { return REFUSED[this.route.snapshot.queryParamMap.get('refused') ?? ''] ?? ''; }
-  signIn(): void { this.api.signIn(this.route.snapshot.queryParamMap.get('next') ?? '/organisations'); }
+  signIn(): void { this.api.signIn(this.route.snapshot.queryParamMap.get('next') ?? '/home'); }
 }
 
 @Component({ standalone: true, template: `<section class="card"><h1>Completing sign-in</h1><p>The console is checking the identity provider response.</p></section>` })

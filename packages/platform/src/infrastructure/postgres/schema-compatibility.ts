@@ -2,12 +2,19 @@ import { sql } from 'kysely';
 import type { Database } from './db.js';
 import { typed } from './kysely.js';
 
-export const SCHEMA_LEVEL = 7;
+export const SCHEMA_LEVEL = 12;
 
-/** Oldest schema each independently deployed server may safely use. */
+/**
+ * Oldest schema each independently deployed server may safely use. Both need 008, which grants their system
+ * roles the table privileges the owner stores use, 011, whose app_try_numeric() every record query over a
+ * number or location writes, and 012, whose app_refresh_tenant_bind_key() every tenant transaction's key uses
+ * and whose grants and functions their retention runs. The operator also needs 009, the console's own tables,
+ * and 010, which lets a new organisation wait for approval. The main server's minimum follows the schema level,
+ * so the deploy step always migrates before either server starts.
+ */
 export const SERVER_SCHEMA_MINIMUMS = {
-  main: 7,
-  operator: 6,
+  main: 12,
+  operator: 12,
 } as const;
 
 export type ServerKind = keyof typeof SERVER_SCHEMA_MINIMUMS;

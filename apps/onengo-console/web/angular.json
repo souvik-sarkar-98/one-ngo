@@ -34,7 +34,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": { "prebundle": false },
+          "options": { "proxyConfig": "proxy.conf.mjs", "prebundle": false },
           "configurations": {
             "production": { "buildTarget": "operator:build:production" },
             "development": { "buildTarget": "operator:build:development" }

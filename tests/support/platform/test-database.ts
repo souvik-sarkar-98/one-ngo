@@ -4,7 +4,7 @@ import pg from 'pg';
 import { MIGRATION_LOCK_KEY } from '../../../packages/platform/src/infrastructure/postgres/migrate.js';
 import { repoPath } from '../paths.js';
 
-const DEFAULT_APP_URL = 'postgres://postgres@localhost:5432/ngo';
+const DEFAULT_APP_URL = 'postgres://postgres:postgres@localhost:5432/ngo';
 
 /** DATABASE_URL from the environment, else from .env, else the local default. */
 export function appDatabaseUrl(): string {
@@ -125,7 +125,7 @@ export async function waitForNoConnections(url: string, timeoutMs = 10_000): Pro
   const { name, maintenance } = databaseName(url);
   const deadline = Date.now() + timeoutMs;
   await withClient(maintenance, async (c) => {
-    for (;;) {
+    for (; ;) {
       const [row] = (await c.query<{ others: string }>('select count(*)::text as others from pg_stat_activity where datname = $1', [name])).rows;
       if (row?.others === '0' || Date.now() >= deadline) return;
       await new Promise((resolve) => setTimeout(resolve, 100));

@@ -41,6 +41,12 @@ function catalogChecks(db: Database) {
       );
       return !!invalid;
     },
+    async ownsRecord() {
+      const [row] = await db.asSystem((tx) =>
+        tx.query<{ owns: boolean }>(`select pg_has_role(current_user, c.relowner, 'USAGE') as owns from pg_class c where c.oid = 'record'::regclass`),
+      );
+      return !!row?.owns;
+    },
   };
 }
 
@@ -70,7 +76,7 @@ export function ownerCapabilities(db: Database): OwnerCapabilities {
     outbox: pgOutboxRequeue(db),
     retention: pgRetentionScan(db),
     definitionBase: pgDefinitionBase(db),
-    indexes: pgManagedIndexes(db, catalog.indexIsInvalid),
+    indexes: pgManagedIndexes(db, catalog.indexIsInvalid, catalog.ownsRecord),
     identity: pgSystemIdentity(db),
     accounts: pgAccountStore(db),
     signIn: pgSignInStore(db),

@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "build": "ng build",
-    "start": "ng serve"
+    "start": "ng serve",
+    "dev": "node scripts/dev.mjs"
   },
   "dependencies": {
     "@angular/common": "21.2.25",

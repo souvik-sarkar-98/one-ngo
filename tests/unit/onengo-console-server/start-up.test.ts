@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { OperatorProvider } from '../../../apps/onengo-console/server/src/operators/provider.js';
-import { assertConsoleSettings, iapAudience, REQUIRED_SETTINGS } from '../../../apps/onengo-console/server/src/settings.js';
-import { repoPath } from '../../support/paths.js';
+import { assertConsoleSettings, consoleMfaEnabled, consoleMfaPolicy, MFA_REQUIRED_IN_PRODUCTION, REQUIRED_SETTINGS } from '../../../apps/onengo-console/server/src/settings.js';
 
 const complete = Object.fromEntries(REQUIRED_SETTINGS.map((name) => [name, 'set']));
 const ISSUER = 'https://idp.example';
@@ -24,17 +23,33 @@ describe('console start-up settings', () => {
     expect(() => assertConsoleSettings({})).toThrow(new RegExp(REQUIRED_SETTINGS.join(', ')));
   });
 
-  it('refuses to start outside local mode without an IAP audience, and still starts locally without one', () => {
-    expect(iapAudience({ CONSOLE_IAP_AUDIENCE: ' /projects/1/apps/p ' }, false)).toBe('/projects/1/apps/p');
-    expect(() => iapAudience({}, false)).toThrow('Set CONSOLE_IAP_AUDIENCE.');
-    expect(() => iapAudience({ CONSOLE_IAP_AUDIENCE: '  ' }, false)).toThrow('Set CONSOLE_IAP_AUDIENCE.');
-    expect(iapAudience({}, true)).toBeUndefined();
-    expect(() => iapAudience({ CONSOLE_IAP_AUDIENCE: '/projects/1/apps/p' }, true)).toThrow(/CONSOLE_LOCAL_WITHOUT_IAP/);
+  it('refuses to start in production without a second factor, and only warns elsewhere', () => {
+    const production = { ...complete, NODE_ENV: 'production' };
+    expect(() => assertConsoleSettings(production)).toThrow(MFA_REQUIRED_IN_PRODUCTION);
+    expect(() => assertConsoleSettings({ ...production, CONSOLE_OIDC_MFA_AMR: ' , ', CONSOLE_OIDC_MFA_ACR: '' })).toThrow(/CONSOLE_OIDC_MFA_AMR or CONSOLE_OIDC_MFA_ACR/);
+    expect(() => assertConsoleSettings({ ...production, CONSOLE_OIDC_MFA_AMR: 'mfa' })).not.toThrow();
+    expect(() => assertConsoleSettings({ ...production, CONSOLE_OIDC_MFA_ACR: 'http://schemas.openid.net/pape/policies/2007/06/multi-factor' })).not.toThrow();
+    for (const NODE_ENV of [undefined, 'development', 'test']) expect(() => assertConsoleSettings({ ...complete, NODE_ENV })).not.toThrow();
   });
 
-  it('lists the IAP audience as a required console deploy setting', () => {
-    const manifest = readFileSync(repoPath('apps', 'onengo-console', 'server', 'app.yaml'), 'utf8');
-    expect(manifest).toContain('CONSOLE_IAP_AUDIENCE: REPLACE_WITH_CONSOLE_IAP_AUDIENCE');
+  it('names the missing settings and the missing second factor in one error', () => {
+    expect(() => assertConsoleSettings({ ...complete, NODE_ENV: 'production', CONSOLE_OIDC_ISSUER: '' }))
+      .toThrow(`Set CONSOLE_OIDC_ISSUER. ${MFA_REQUIRED_IN_PRODUCTION}`);
+  });
+
+  it('keeps the production app.yaml placeholder for the second factor', async () => {
+    const yaml = await readFile(new URL('../../../apps/onengo-console/server/app.yaml', import.meta.url), 'utf8');
+    expect(yaml).toMatch(/^ {2}NODE_ENV: production$/m);
+    expect(yaml).toMatch(/^ {2}CONSOLE_OIDC_MFA_AMR: REPLACE_WITH_CONSOLE_OIDC_MFA_AMR$/m);
+  });
+
+  it('allows turning operator MFA off with CONSOLE_MFA_ENABLED=false', () => {
+    expect(consoleMfaEnabled(complete)).toBe(true);
+    expect(consoleMfaEnabled({ ...complete, CONSOLE_MFA_ENABLED: 'false' })).toBe(false);
+    expect(consoleMfaEnabled({ ...complete, CONSOLE_MFA_ENABLED: 'off' })).toBe(false);
+    expect(() => assertConsoleSettings({ ...complete, NODE_ENV: 'production', CONSOLE_MFA_ENABLED: 'false' })).not.toThrow();
+    expect(consoleMfaPolicy({ ...complete, CONSOLE_MFA_ENABLED: 'false', CONSOLE_OIDC_MFA_AMR: 'mfa' })).toBeUndefined();
+    expect(() => assertConsoleSettings({ ...complete, CONSOLE_MFA_ENABLED: 'maybe' })).toThrow(/CONSOLE_MFA_ENABLED/);
   });
 });
 

@@ -23,6 +23,8 @@ const managed = () =>
   ));
 const existing = async () =>
   new Set((await w.platform.db.asSystem((tx) => tx.query<{ indexname: string }>(`select indexname from pg_indexes where indexname like 'rx_%' and schemaname = current_schema()`))).map((r) => r.indexname));
+const definitionOf = async (name: string) =>
+  (await w.platform.db.asSystem((tx) => tx.query<{ indexdef: string }>(`select indexdef from pg_indexes where indexname = $1 and schemaname = current_schema()`, [name])))[0]?.indexdef;
 
 describe('managed indexes', () => {
   it('plan references, unique fields, filters and sorts for the Donations module', async () => {
@@ -65,6 +67,36 @@ describe('managed indexes', () => {
     const sizes = (await managed()).filter((r) => r.type_key === 'gadget' && r.field === 'size');
     expect(sizes.map((r) => r.cast_as).sort()).toEqual(['numeric', 'text']);
     expect(new Set(sizes.map((r) => r.name)).size).toBe(2);
+  });
+
+  it('let another organisation keep text in a field one organisation indexes as a number', async () => {
+    await publish(w.ngoA, 'recordType', { key: 'gadget', label: 'Gadget', fields: [{ key: 'size', label: 'Size', type: 'number' }] });
+    await publish(w.ngoA, 'listView', { key: 'gadgets', recordType: 'gadget', filters: ['size'] });
+    await publish(w.ngoB, 'recordType', { key: 'gadget', label: 'Gadget', fields: [{ key: 'size', label: 'Size', type: 'text' }] });
+    expect((await w.platform.indexes.buildPending(w.ngoA, 100)).failed).toEqual([]);
+    const numeric = (await managed()).find((r) => r.type_key === 'gadget' && r.field === 'size' && r.cast_as === 'numeric')!;
+    expect(numeric.status).toBe('ready');
+    expect(await definitionOf(numeric.name)).toMatch(/app_try_numeric/);
+
+    const saved = await w.platform.records.create(w.as(w.ngoB), 'gadget', { size: 'large' });
+    expect(saved.record.data.size).toBe('large');
+    await w.platform.records.create(w.as(w.ngoA), 'gadget', { size: 7 });
+    const { items } = await w.platform.records.query(w.as(w.ngoA), 'gadget', { filters: { size: { from: 5, to: 10 } } });
+    expect(items.map((r) => r.data.size)).toEqual([7]);
+  });
+
+  it('never apply one organisation’s unique field to another organisation', async () => {
+    await publish(w.ngoA, 'recordType', { key: 'badge', label: 'Badge', fields: [{ key: 'code', label: 'Code', type: 'text', unique: true }] });
+    await publish(w.ngoB, 'recordType', { key: 'badge', label: 'Badge', fields: [{ key: 'code', label: 'Code', type: 'text' }] });
+    expect((await w.platform.indexes.buildPending(w.ngoA, 100)).failed).toEqual([]);
+    const code = (await managed()).find((r) => r.type_key === 'badge' && r.field === 'code')!;
+    expect(code).toMatchObject({ kind: 'unique', status: 'ready' });
+    expect(await definitionOf(code.name)).toMatch(/^CREATE INDEX /);
+
+    await w.platform.records.create(w.as(w.ngoB), 'badge', { code: 'B-1' });
+    await expect(w.platform.records.create(w.as(w.ngoB), 'badge', { code: 'b-1' })).resolves.toBeDefined();
+    await w.platform.records.create(w.as(w.ngoA), 'badge', { code: 'B-1' });
+    await expect(w.platform.records.create(w.as(w.ngoA), 'badge', { code: 'b-1' })).rejects.toMatchObject({ code: 'validation_failed' });
   });
 
   it('are capped per record type, with a warning for the Builder', async () => {
@@ -170,8 +202,9 @@ describe('query plans', () => {
     expect(items.map((r) => r.data.donorName).sort()).toEqual(['Donor 3', 'Donor 30', 'Donor 31', 'Donor 32', 'Donor 33', 'Donor 34', 'Donor 35', 'Donor 36', 'Donor 37', 'Donor 38', 'Donor 39']);
   });
 
-  it('use the unique index on the keyed hash for the duplicate check of a sensitive field', async () => {
+  it('use the managed index on the keyed hash for the duplicate check of a sensitive field', async () => {
     const name = await nameOf('donor', 'pan', 'hash');
+    expect(await definitionOf(name)).toMatch(/^CREATE INDEX /);
     const p = await explain(
       `select id from record where tenant_id = app_tenant() and type_key = 'donor' and deleted_at is null and (blind_index->>'pan') = any(array['${'0'.repeat(64)}']::text[]) order by id limit $2 offset $3`,
       [],

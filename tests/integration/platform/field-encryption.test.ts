@@ -225,11 +225,16 @@ describe('unique sensitive fields', () => {
     await expectCode(w.platform.records.resolveReference(as(volunteer), 'client', 'ABCDE1234F'), 'validation_failed');
   });
 
-  it('builds the managed unique index on the keyed hash', async () => {
+  it('builds a plain managed index on the keyed hash, and still lets only one of two racing saves through', async () => {
     const plan = await w.platform.indexes.plan(w.ngoA);
-    expect(plan.needed.find((n) => n.typeKey === 'client' && n.field === 'pan')).toMatchObject({ cast: 'hash', kind: 'unique' });
+    const needed = plan.needed.find((n) => n.typeKey === 'client' && n.field === 'pan');
+    expect(needed).toMatchObject({ cast: 'hash', kind: 'unique' });
     const { failed } = await w.platform.indexes.buildPending(w.ngoA, 100);
     expect(failed).toEqual([]);
+    const [index] = await w.platform.db.asSystem((tx) =>
+      tx.query<{ indexdef: string }>(`select indexdef from pg_indexes where indexname = $1 and schemaname = current_schema()`, [needed!.name]),
+    );
+    expect(index?.indexdef).toMatch(/^CREATE INDEX .*blind_index ->> 'pan'/);
     const results = await Promise.allSettled([
       w.platform.records.create(w.as(w.ngoA), 'client', { name: 'Left', pan: 'RACEC1234D' }),
       w.platform.records.create(w.as(w.ngoA), 'client', { name: 'Right', pan: 'RACEC1234D' }),

@@ -204,12 +204,11 @@ export class PgRecordStore implements RecordStore {
   async linksOf(tx: Tx, id: string): Promise<RecordLinks> {
     const k = pg(tx);
     const one = sql<number>`1`.as('one');
-    const [entry, receipt, payment, approval] = await Promise.all([
-      k.selectFrom('journal_entry').select(one).where('tenant_id', '=', TENANT).where('source_record_id', '=', id).limit(1).executeTakeFirst(),
-      k.selectFrom('receipt').select(one).where('tenant_id', '=', TENANT).where('record_id', '=', id).limit(1).executeTakeFirst(),
-      k.selectFrom('payment_intent').select(one).where('tenant_id', '=', TENANT).where('record_id', '=', id).limit(1).executeTakeFirst(),
-      this.hasPendingApproval(tx, id),
-    ]);
+    // One connection runs one query at a time; the pg driver is dropping support for queuing them.
+    const entry = await k.selectFrom('journal_entry').select(one).where('tenant_id', '=', TENANT).where('source_record_id', '=', id).limit(1).executeTakeFirst();
+    const receipt = await k.selectFrom('receipt').select(one).where('tenant_id', '=', TENANT).where('record_id', '=', id).limit(1).executeTakeFirst();
+    const payment = await k.selectFrom('payment_intent').select(one).where('tenant_id', '=', TENANT).where('record_id', '=', id).limit(1).executeTakeFirst();
+    const approval = await this.hasPendingApproval(tx, id);
     return { journalEntries: !!entry, receipts: !!receipt, payments: !!payment, pendingApproval: approval };
   }
 
@@ -319,6 +318,13 @@ export class PgRecordStore implements RecordStore {
       .where('m.status', '=', 'active')
       .execute();
     return new Set(rows.map((r) => r.code));
+  }
+
+  async lockUniqueValues(tx: Tx, typeKey: string, keys: string[]): Promise<void> {
+    // Sorted, so two saves that share several values cannot each hold one and wait for the other.
+    for (const key of [...new Set(keys)].sort()) {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`unique:${typeKey}:${key}`} || app_tenant()::text, 0))`.execute(pg(tx));
+    }
   }
 
   async idsByHash(tx: Tx, typeKey: string, fieldKey: string, hashes: string[], exceptId: string | null, limit: number): Promise<string[]> {

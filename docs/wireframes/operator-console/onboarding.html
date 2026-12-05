@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Onboard an organisation - operator console wireframe</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="console.css" />
+</head>
+<body>
+<nav class="topnav"><a href="index.html">Operator console wireframes</a><span>/</span><b>Onboard an organisation</b></nav>
+<header class="page">
+  <h1>Onboard an organisation <span class="ws">S6</span></h1>
+  <p>The current form has 25 free-text fields. The request ID defaults to <code>onboard-&lt;date&gt;</code> (which clashes when two organisations are onboarded on one day), modules and registration types are typed from memory, nothing tells the operator whether a code is free until Check, and a half-filled form is lost on refresh. The changes keep the existing Check, Review and Onboard steps and the existing request contract. Figures are made up.</p>
+  <div class="legend">
+    <span class="key"><i class="k-new"></i> New</span>
+    <span class="key"><i class="k-chg"></i> Changed</span>
+    <span class="key"><i class="k-old"></i> Existing, unchanged</span>
+  </div>
+</header>
+
+<main class="page">
+
+<h2 class="sec">1. Form</h2>
+<div class="browser">
+  <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">https://console.onengo.example/organisations/onboard</span></div>
+  <div class="scr console" style="min-height:1100px">
+    <div class="appbar"><span class="brand">NGOOne</span><span class="org">Operator console</span><span class="sp"></span><span class="av">SS</span></div>
+    <div class="body">
+      <div class="rail wide">
+        <div class="nv"><span class="g">&#8962;</span>Home</div>
+        <div class="nv"><span class="g">&#9906;</span>Organisations</div>
+        <div class="nv on"><span class="g">+</span>Onboard</div>
+        <div class="nv"><span class="g">&#10003;</span>Approvals</div>
+        <div class="nv"><span class="g">&#9786;</span>Operators</div>
+        <div class="nv"><span class="g">&#9776;</span>Activity</div>
+      </div>
+      <div class="main">
+        <div class="crumbs">Onboard</div>
+        <div class="pagehead"><h1>Onboard an organisation</h1><span class="pill is-new">Draft saved 10:41 <span class="pin n">1</span></span></div>
+        <div class="stepper"><div class="step on"><b>1</b>Details</div><div class="step"><b>2</b>Review</div><div class="step"><b>3</b>Done</div></div>
+
+        <div class="sect"><span class="n">1</span>Organisation</div>
+        <div class="card">
+          <div class="two">
+            <div class="field is-chg"><label>Code <span class="req">*</span> <span class="pin">2</span></label><div class="inp">lakeview <span class="badge ok">Available</span></div><p class="help">3 to 40 characters: lowercase letters, digits and single dashes.</p></div>
+            <div class="field"><label>Display name <span class="req">*</span></label><div class="inp">Lakeview Trust</div></div>
+            <div class="field"><label>Legal name <span class="req">*</span></label><div class="inp">Lakeview Charitable Trust</div></div>
+            <div class="field is-chg"><label>Request ID <span class="pin">3</span></label><div class="inp ro">onboard-lakeview-20261201-1042 <span class="mini">auto</span></div><p class="help"><a href="#">Change</a>. Used to retry safely without creating the organisation twice.</p></div>
+          </div>
+          <div class="banner err" style="margin-top:6px"><span>&#9888;</span><span><b>Code taken:</b> "riverbank" already belongs to Riverbank Welfare (setup failed). <a href="#">Open that organisation</a>.</span></div>
+          <p class="hint">Shown as an example of the error state when a code is not available.</p>
+        </div>
+
+        <div class="sect"><span class="n">2</span>Contact and address</div>
+        <div class="card">
+          <div class="two">
+            <div class="field"><label>Email</label><div class="inp">office@lakeview.example</div></div>
+            <div class="field"><label>Phone</label><div class="inp">+91 98xxx xx210</div></div>
+            <div class="field is-chg"><label>Country <span class="pin">4</span></label><div class="sel">India (IN)</div></div>
+            <div class="field is-chg"><label>Time zone</label><div class="sel">Asia/Kolkata</div></div>
+            <div class="field is-chg"><label>Region</label><div class="sel">asia-south1 (Mumbai)</div></div>
+            <div class="field"><label>Language</label><div class="sel">English</div></div>
+          </div>
+          <p class="hint">Address lines, city, state, postal code and website stay as text fields. Country, time zone and region become pick-lists, and the time zone and region follow the country by default.</p>
+        </div>
+
+        <div class="sect"><span class="n">3</span>First administrator</div>
+        <div class="card">
+          <div class="two">
+            <div class="field"><label>Name <span class="req">*</span></label><div class="inp">Kavita Menon</div></div>
+            <div class="field"><label>Email <span class="req">*</span></label><div class="inp">kavita@lakeview.example</div></div>
+          </div>
+        </div>
+
+        <div class="sect"><span class="n">4</span>Modules and finance</div>
+        <div class="card is-chg">
+          <label style="display:block;font-size:12.5px;font-weight:600;margin:0 0 6px">Modules <span class="pin">5</span></label>
+          <div class="mod"><div class="chk" style="margin:0"><i class="on"></i></div><div><b>Donations</b><small>Raise, receive and receipt donations</small></div><span class="badge info">default</span></div>
+          <div class="mod"><div class="chk" style="margin:0"><i class="on"></i></div><div><b>Members</b><small>Member records and roles</small></div><span></span></div>
+          <div class="mod"><div class="chk" style="margin:0"><i></i></div><div><b>Expenses</b><small>Claims and approvals</small></div><span></span></div>
+          <div class="mod"><div class="chk" style="margin:0"><i></i></div><div><b>Projects, Beneficiaries, Earnings, Governance, Physical assets</b><small>Show all modules</small></div><span></span></div>
+          <div class="two" style="margin-top:8px">
+            <div class="field"><label>Financial year starts in</label><div class="sel">April</div></div>
+            <div class="field"><label>Year to open</label><div class="inp">2026-27</div></div>
+            <div class="field"><label>Receipt prefix</label><div class="inp">RCPT</div></div>
+          </div>
+        </div>
+
+        <div class="sect"><span class="n">5</span>Registrations <span class="mini">optional</span></div>
+        <div class="card is-chg">
+          <div class="two">
+            <div class="field"><label>Type <span class="pin">6</span></label><div class="sel">12A registration</div></div>
+            <div class="field"><label>Number</label><div class="inp">AAATL1234B/12A/2021</div></div>
+          </div>
+          <span class="btn sm">Add a registration</span>
+        </div>
+
+        <div class="stickybar is-chg">
+          <span class="mini">Nothing is written until you choose Onboard on the review.</span><span class="sp"></span>
+          <span class="btn">Save draft</span><span class="btn primary">Check</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin n">1</span> <b>Draft saved.</b> The form is stored in the browser as the operator types, so a refresh or an expired session does not lose it. Drafts hold no secrets, because this form has none.</li>
+    <li><span class="pin">2</span> <b>Code availability</b> is checked as the operator leaves the field, including the reserved words (<code>admin</code>, <code>api</code>, <code>support</code>&hellip;), so the failure is seen before Check.</li>
+    <li><span class="pin">3</span> <b>Request ID is generated</b> from the code and a timestamp. The field stays editable for retries of an earlier request.</li>
+    <li><span class="pin">4</span> <b>Pick-lists</b> for country, time zone and region replace free text. The server still validates, so an unexpected value is refused as today.</li>
+    <li><span class="pin">5</span> <b>Modules as a checklist</b> with one line of description each, defaulting to Donations as today. The submitted payload is the same list of module keys.</li>
+    <li><span class="pin">6</span> <b>Registration types from a list</b> (for example 12A, 80G, FCRA) with Other for anything else. The list is a stakeholder decision.</li>
+  </ol>
+</div>
+
+<h2 class="sec">2. Result, with invitation status</h2>
+<div class="grid2">
+  <div>
+    <p class="cap">Done: invitation sent</p>
+    <div class="card" style="background:#fff">
+      <div class="banner ok"><span>&#10003;</span><span><b>Lakeview Trust is onboarded.</b></span></div>
+      <dl class="dl">
+        <dt>Code</dt><dd><code>lakeview</code></dd>
+        <dt>Request</dt><dd><code>onboard-lakeview-20261201-1042</code></dd>
+        <dt>Status</dt><dd><span class="badge ok">Active</span></dd>
+        <dt class="is-chg">Invitation</dt><dd class="is-chg"><span class="badge ok">Sent</span> to kavita@lakeview.example <span class="pin">1</span></dd>
+      </dl>
+      <div class="acts" style="margin-top:10px"><span class="btn primary">Open the organisation</span><span class="btn">Onboard another</span></div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">Invitation did not arrive</p>
+    <div class="card" style="background:#fff">
+      <div class="banner warn"><span>&#9888;</span><span><b>Lakeview Trust is active, but the invitation was not delivered.</b> "Email could not be delivered".</span></div>
+      <dl class="dl">
+        <dt>Invitation</dt><dd><span class="badge warn">Not delivered</span> to kavita@lakeview.example</dd>
+      </dl>
+      <div class="acts is-new" style="margin-top:10px"><span class="btn primary">Resend invitation</span><span class="btn">Use a different email</span> <span class="pin n">2</span></div>
+      <p class="hint">Visible on the organisation page and in the Needs attention list on Home.</p>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <ol>
+    <li><span class="pin">1</span> The raw invitation value becomes a readable state: Sent, Accepted, Not delivered or Expired.</li>
+    <li><span class="pin n">2</span> <b>Resend invitation</b> and <b>Use a different email</b> are new actions on the existing onboarding record. They are audited, and fall under the <code>onboard</code> grant.</li>
+  </ol>
+</div>
+
+</main>
+</body>
+</html>

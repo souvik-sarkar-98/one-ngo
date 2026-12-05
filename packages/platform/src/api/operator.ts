@@ -8,6 +8,7 @@ import {
   encryptionKeysFromEnvironment,
   installationOidcSummaryFromEnvironment,
   openOperatorDatabase,
+  operatorRetentionFromEnvironment,
 } from '../composition/entry.js';
 
 export {
@@ -26,6 +27,8 @@ export interface OperatorControlPlaneOptions {
   /** Product schemas, modules and worker entry. Required outside repository tests. */
   paths: Paths;
   signIn?: SignInSettings;
+  /** Require a one-use MFA step-up id on sensitive operator mutations (default true). */
+  requireStepUp?: boolean;
 }
 
 export {
@@ -35,23 +38,27 @@ export {
   encryptionKeysFromEnvironment,
   installationOidcSummaryFromEnvironment,
   openOperatorDatabase,
+  operatorRetentionFromEnvironment,
 };
 export type { Database, Logger } from '../composition/entry.js';
+export { applyOperatorRetention, type OperatorRetentionPolicy, type OperatorRetentionResult } from '../infrastructure/postgres/retention.js';
+export { databaseReady } from '../infrastructure/postgres/readiness.js';
 
 /** Composes the engine for the isolated operator process without exposing the main HTTP host. */
 export async function createOperatorRuntime(
   db: Parameters<typeof createPlatform>[0],
   options: Parameters<typeof createPlatform>[1],
   signIn: SignInSettings = {},
+  runtimeOptions: { requireStepUp?: boolean } = {},
 ): Promise<{ control: OperatorControlPlane; close(): Promise<void> }> {
   const platform = await createPlatform(db, { ...options, autoRunJobs: false });
   return {
-    control: createOperatorControlPlane(platform, { paths: options.paths ?? PATHS, signIn }),
+    control: createOperatorControlPlane(platform, { paths: options.paths ?? PATHS, signIn, requireStepUp: runtimeOptions.requireStepUp }),
     close: () => db.close(),
   };
 }
 
 /** Builds only the operator facade; the NGO HTTP composition never calls or exports this function. */
 export function createOperatorControlPlane(services: OrganisationOperationsDeps, options: OperatorControlPlaneOptions): OperatorControlPlane {
-  return operatorControlPlane(organisationOperations(services, options.paths, options.signIn));
+  return operatorControlPlane(organisationOperations(services, options.paths, options.signIn), { requireStepUp: options.requireStepUp });
 }
