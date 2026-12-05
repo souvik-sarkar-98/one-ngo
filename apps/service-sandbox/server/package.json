@@ -11,7 +11,7 @@
     "check": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "selfsigned": "^5.5.0"
   },
   "devDependencies": {
