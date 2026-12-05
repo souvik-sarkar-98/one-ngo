@@ -1,6 +1,6 @@
 {
   "name": "@onengo/workspace",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -46,7 +46,7 @@
     "demo:integrations": "npm run start --workspace @onengo/service-sandbox"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
