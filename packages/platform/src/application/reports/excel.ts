@@ -1,3 +1,4 @@
+/// <reference path="./excel4node.d.ts" />
 import type { ReportModel } from './model.js';
 import type { ReportColumn, ReportDef } from '../../runtime/definitions/types.js';
 import { MANAGEMENT_REPORT } from './model.js';
@@ -90,48 +91,62 @@ th { background: #f1f5f9; } .more { color: #475569; }
 
 /** An xlsx workbook: a cover sheet, then one sheet per configured dataset. */
 export async function renderWorkbook(def: ReportDef, model: ReportModel): Promise<Buffer> {
-  const ExcelJS = (await import('exceljs')).default;
-  const { PassThrough } = await import('node:stream');
-  const stream = new PassThrough();
-  const chunks: Buffer[] = [];
-  stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<Buffer>((resolve, reject) => {
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-    stream.on('error', reject);
-  });
-  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream, useStyles: true });
-  const cover = workbook.addWorksheet('Cover');
-  cover.addRow([MANAGEMENT_REPORT]).commit();
-  cover.addRow([def.label]).commit();
-  cover.addRow(['Organisation', model.org.name]).commit();
-  for (const signatory of model.signatories ?? []) cover.addRow(['Signatory', [signatory.name, signatory.designation].filter(Boolean).join(', ')]).commit();
-  cover.addRow(['Generated', model.generatedAt]).commit();
-  cover.addRow([]).commit();
-  cover.addRow(['Parameter', 'Value']).commit();
-  for (const [key, value] of Object.entries(model.params)) cover.addRow([key, value === null || value === undefined ? '' : String(value)]).commit();
-  for (const [key, value] of Object.entries(model.calculations)) cover.addRow([key, value === null || value === undefined ? '' : String(value)]).commit();
-  cover.commit();
+  const xl = ((await import('excel4node')) as unknown as { default: typeof import('excel4node') }).default ?? (await import('excel4node'));
+  const wb = new xl.Workbook();
+  const writeRow = (sheet: ReturnType<typeof wb.addWorksheet>, rowNum: number, values: unknown[]) => {
+    values.forEach((v, i) => {
+      if (v === null || v === undefined) return;
+      const target = sheet.cell(rowNum, i + 1);
+      if (typeof v === 'number') target.number(v);
+      else if (v instanceof Date) target.date(v);
+      else if (typeof v === 'boolean') target.bool(v);
+      else target.string(String(v));
+    });
+  };
+
+  const cover = wb.addWorksheet('Cover');
+  let coverRow = 1;
+  writeRow(cover, coverRow++, [MANAGEMENT_REPORT]);
+  writeRow(cover, coverRow++, [def.label]);
+  writeRow(cover, coverRow++, ['Organisation', model.org.name]);
+  for (const signatory of model.signatories ?? []) {
+    writeRow(cover, coverRow++, ['Signatory', [signatory.name, signatory.designation].filter(Boolean).join(', ')]);
+  }
+  writeRow(cover, coverRow++, ['Generated', model.generatedAt]);
+  coverRow++;
+  writeRow(cover, coverRow++, ['Parameter', 'Value']);
+  for (const [key, value] of Object.entries(model.params)) {
+    writeRow(cover, coverRow++, [key, value === null || value === undefined ? '' : String(value)]);
+  }
+  for (const [key, value] of Object.entries(model.calculations)) {
+    writeRow(cover, coverRow++, [key, value === null || value === undefined ? '' : String(value)]);
+  }
 
   for (const { name, columns, rows } of sheetsOf(def, model)) {
-    const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-    if (columns.length) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(rows.length + 1, 1), column: columns.length } };
-    sheet.addRow(columns.map((c) => c.header || c.field)).commit();
-    for (const row of rows) {
-      const line = sheet.addRow(columns.map((c) => cell(row[c.field], c.format)));
+    const sheet = wb.addWorksheet(name, { sheetView: { pane: { state: 'frozen', ySplit: 1 } } });
+    if (columns.length) sheet.row(1).filter();
+    writeRow(sheet, 1, columns.map((c) => c.header || c.field));
+    rows.forEach((row, idx) => {
+      const rowNum = idx + 2;
       columns.forEach((c, i) => {
-        if (c.format && c.format !== 'text') line.getCell(i + 1).numFmt = FORMAT[c.format];
+        const val = cell(row[c.field], c.format);
+        if (val === null || val === undefined) return;
+        const target = sheet.cell(rowNum, i + 1);
+        if (typeof val === 'number') target.number(val);
+        else if (val instanceof Date) target.date(val);
+        else if (typeof val === 'boolean') target.bool(val);
+        else target.string(String(val));
+        if (c.format && c.format !== 'text') target.style({ numberFormat: FORMAT[c.format] });
       });
-      line.commit();
-    }
+    });
     if (columns.some((c) => c.total) && rows.length) {
       const last = rows.length + 1;
-      const total = sheet.addRow(
-        columns.map((c, i) => (c.total ? { formula: `SUM(${columnName(i)}2:${columnName(i)}${last})` } : i === 0 ? 'Total' : null)),
-      );
-      total.commit();
+      const totalRow = last + 1;
+      columns.forEach((c, i) => {
+        if (c.total) sheet.cell(totalRow, i + 1).formula(`SUM(${columnName(i)}2:${columnName(i)}${last})`);
+        else if (i === 0) sheet.cell(totalRow, i + 1).string('Total');
+      });
     }
-    sheet.commit();
   }
-  await workbook.commit();
-  return done;
+  return wb.writeToBuffer();
 }

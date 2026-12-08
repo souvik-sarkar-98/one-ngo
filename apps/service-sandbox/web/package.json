@@ -15,7 +15,6 @@
     "@angular/core": "21.2.25",
     "@angular/platform-browser": "21.2.25",
     "@onengo/web-kit": "1.0.0",
-    "exceljs": "^4.4.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.6.0"
   },

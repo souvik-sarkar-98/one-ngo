@@ -23,7 +23,6 @@
     "@onengo/platform": "1.0.0",
     "@onengo/product": "1.0.0",
     "@onengo/web-kit": "1.0.0",
-    "exceljs": "^4.4.0",
     "material-icons": "^1.13.14",
     "rxjs": "~7.8.0",
     "tslib": "^2.6.0"
