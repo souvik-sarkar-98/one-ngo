@@ -23,8 +23,10 @@ export async function defaults(_tx: Tx, s: SaveContext): Promise<void> {
     const before = s.previous ? suggestion(evalValue(f.defaultFrom, scope(s.ctx, s.previous, s.previousStatus, null), where)) : null;
     if (now === before) continue;
     const current = s.data[f.key];
-    if (!blank(current) && !(before !== null && current === before)) continue;
-    if (now) s.data[f.key] = now;
+    if (!blank(current) && !(before !== null && String(current) === before)) continue;
+    // A number or money field holds the number, not the text of it.
+    const value = now && (f.type === 'number' || f.type === 'money') ? Number(now) : now;
+    if (now && !Number.isNaN(value)) s.data[f.key] = value;
     else delete s.data[f.key];
   }
 }

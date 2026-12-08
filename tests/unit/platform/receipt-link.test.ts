@@ -2,6 +2,46 @@ import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { ReceiptLinkService } from '../../../packages/platform/src/application/actions/receipt-link.js';
 
+describe('link for an automation', () => {
+  function service(existing: { tokenEnc: string; revoked: boolean } | undefined) {
+    const saved: unknown[] = [];
+    const audited: unknown[] = [];
+    const store = {
+      link: async () => existing,
+      saveLink: async (_tx: unknown, link: unknown) => void saved.push(link),
+    };
+    const crypto = {
+      sha256: (s: string) => `h:${s}`,
+      randomToken: () => 'new-token',
+      encryptSecret: (s: string) => `enc:${s}`,
+      decryptSecret: (s: string) => s.replace(/^enc:/, ''),
+    };
+    const audit = { audit: async (_tx: unknown, entry: unknown) => void audited.push(entry) };
+    const links = new ReceiptLinkService({} as never, store as never, {} as never, {} as never, {} as never, {} as never, crypto as never, audit as never);
+    return { links, saved, audited };
+  }
+
+  it('creates a link and audits it under the automation', async () => {
+    const { links, saved, audited } = service(undefined);
+    expect(await links.forAutomation({} as never, 'r1', 'system:automation:thanks')).toBe('/r/new-token');
+    expect(saved).toEqual([{ receiptId: 'r1', exists: false, tokenHash: 'h:new-token', tokenEnc: 'enc:new-token', actorId: 'system:automation:thanks' }]);
+    expect(audited).toEqual([{ actorId: 'system:automation:thanks', action: 'receipt.link.created', entity: 'receipt', entityId: 'r1' }]);
+  });
+
+  it('returns the live link without creating another', async () => {
+    const { links, saved, audited } = service({ tokenEnc: 'enc:kept', revoked: false });
+    expect(await links.forAutomation({} as never, 'r1', 'system:automation:thanks')).toBe('/r/kept');
+    expect(saved).toEqual([]);
+    expect(audited).toEqual([]);
+  });
+
+  it('replaces a revoked link with a new address', async () => {
+    const { links, saved } = service({ tokenEnc: 'enc:old', revoked: true });
+    expect(await links.forAutomation({} as never, 'r1', 'system:automation:thanks')).toBe('/r/new-token');
+    expect(saved).toMatchObject([{ exists: true, tokenEnc: 'enc:new-token' }]);
+  });
+});
+
 describe('public receipt images', () => {
   function service(file: { name: string; mime: string; size: number; storageKey: string; storeRef: string } | undefined) {
     let open = 0;

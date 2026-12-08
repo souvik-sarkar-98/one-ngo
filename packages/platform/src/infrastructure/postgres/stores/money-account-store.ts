@@ -174,6 +174,7 @@ export const pgMoneyAccountStore: MoneyAccountStore = {
       status: string;
       is_reversal: boolean;
       transfer_id: string | null;
+      evidence_file_id: string | null;
       record_id: string | null;
       record_type: string | null;
       record_number: string | null;
@@ -182,6 +183,7 @@ export const pgMoneyAccountStore: MoneyAccountStore = {
              l.debit::numeric(14, 2)::text as debit, l.credit::numeric(14, 2)::text as credit,
              (${opening}::numeric + sum(l.debit - l.credit) over (order by e.entry_date, e.created_at, l.id))::numeric(14, 2)::text as balance,
              e.status, e.reverses_entry_id is not null as is_reversal, t.id as transfer_id,
+             (select fl.file_id from file_link fl where fl.transfer_id = t.id order by fl.created_at limit 1) as evidence_file_id,
              r.id as record_id, r.type_key as record_type, r.number as record_number
         from journal_line l
         join journal_entry e on e.id = l.entry_id
@@ -206,6 +208,8 @@ export const pgMoneyAccountStore: MoneyAccountStore = {
         sourceRecordId: r.record_id,
         sourceRecordType: r.record_type,
         sourceRecordNumber: r.record_number,
+        transferId: r.transfer_id,
+        evidenceFileId: r.evidence_file_id,
       }),
     );
     const closingPaise = Math.round(Number(opening) * 100) + Math.round(Number(total_in) * 100) - Math.round(Number(total_out) * 100);

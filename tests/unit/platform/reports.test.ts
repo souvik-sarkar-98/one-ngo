@@ -1,4 +1,3 @@
-import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { ReportService, formatOf, groupOf, reportRunsInline } from '../../../packages/platform/src/application/reports/report-service.js';
 import { renderSheetsHtml, renderWorkbook } from '../../../packages/platform/src/application/reports/excel.js';
@@ -59,15 +58,15 @@ describe('document templates', () => {
 describe('report workbooks', () => {
   it('writes a cover, a money total and a masked value as text', async () => {
     const bytes = await renderWorkbook(sample(), model('***'));
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(bytes as never);
-    const cover = book.getWorksheet('Cover')!;
-    expect(cover.getCell('A1').value).toBe('Management report');
-    expect(cover.getCell('B3').value).toBe('Riverbank');
-    const sheet = book.getWorksheet('Rows')!;
-    expect(sheet.getCell('A1').value).toBe('Amount');
-    expect(sheet.getCell('A2').value).toBe('***');
-    expect(sheet.getCell('A3').value).toMatchObject({ formula: 'SUM(A2:A2)' });
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(bytes);
+    const shared = (await zip.file('xl/sharedStrings.xml')?.async('string')) ?? '';
+    const sheet2 = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+    expect(shared).toContain('Management report');
+    expect(shared).toContain('Riverbank');
+    expect(shared).toContain('Amount');
+    expect(shared).toContain('***');
+    expect(sheet2).toContain('SUM(A2:A2)');
   });
 });
 

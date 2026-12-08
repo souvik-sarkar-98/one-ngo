@@ -7,11 +7,12 @@
   "titleField": "title",
   "numbering": { "sequence": "earning", "format": "ERN/{fy}/{seq:5}", "reset": "fiscal_year" },
   "fields": [
-    { "key": "title", "label": "Description", "type": "text", "required": true, "maxLength": 200, "searchable": true, "editableWhen": "status == 'expected'" },
+    { "key": "title", "label": "Description", "type": "text", "required": true, "maxLength": 200, "searchable": true, "editableWhen": "status == 'expected'", "placeholder": "Enter description" },
     {
       "key": "category",
       "label": "Category",
       "type": "choice",
+      "placeholder": "Select category",
       "required": true,
       "editableWhen": "status == 'expected'",
       "choices": [
@@ -21,18 +22,19 @@
         { "value": "other", "label": "Other" }
       ]
     },
-    { "key": "source", "label": "Received from", "type": "text", "maxLength": 200, "searchable": true, "help": "Who paid, for example the bank or the buyer", "editableWhen": "status == 'expected'" },
-    { "key": "amount", "label": "Amount", "type": "money", "required": true, "min": 1, "editableWhen": "status == 'expected'" },
-    { "key": "expectedOn", "label": "Expected on", "type": "date", "editableWhen": "status == 'expected'" },
-    { "key": "receivedOn", "label": "Received on", "type": "date", "visibleWhen": "status == 'received'" },
+    { "key": "source", "label": "Received from", "type": "text", "maxLength": 200, "searchable": true, "help": "Who paid, for example the bank or the buyer", "editableWhen": "status == 'expected'", "placeholder": "Enter who the money is from" },
+    { "key": "amount", "label": "Amount", "type": "money", "required": true, "min": 1, "editableWhen": "status == 'expected'", "placeholder": "Enter amount" },
+    { "key": "expectedOn", "label": "Expected on", "type": "date", "editableWhen": "status == 'expected'", "placeholder": "Select expected date" },
+    { "key": "receivedOn", "label": "Received on", "type": "date", "visibleWhen": "status == 'received'", "placeholder": "Select date received" },
     {
       "key": "receivedIn",
       "label": "Received in",
       "type": "choice",
+      "placeholder": "Select account",
       "visibleWhen": "status == 'received'",
       "choicesFrom": "moneyAccounts",
       "help": "The real account the money reached"
     },
-    { "key": "notes", "label": "Notes", "type": "longText" }
+    { "key": "notes", "label": "Notes", "type": "longText", "placeholder": "Enter notes" }
   ]
 }

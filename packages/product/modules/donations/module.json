@@ -1,13 +1,18 @@
 {
   "key": "donations",
-  "version": "0.4.6",
+  "version": "0.15.0",
   "label": "Donations",
-  "description": "Keep donors, record donations from raised to paid, post them to the books, and issue numbered receipts.",
+  "description": "Keep donors (individuals, organisations and members), record donations from pending to paid, post them to the books, and issue numbered receipts. A member becomes a donor automatically and keeps their details from the member profile.",
   "engine": "1.0.0",
+  "dependsOn": [
+    "members"
+  ],
   "definitions": [
     "donor.recordType.json",
     "donation.recordType.json",
     "donation.workflow.json",
+    "regularDonationNoOverlap.script.json",
+    "memberDonorActive.script.json",
     "donation-thanks.template.json",
     "donation-reminder.template.json",
     "donation-paid.postingRule.json",
@@ -25,15 +30,19 @@
     "fundraising.reportGroup.json",
     "donorMonthlyDonation.template.json",
     "donorMonthlyDonation.automation.json",
-    "donorMonthlyEmail.automation.json"
+    "donorMonthlyEmail.automation.json",
+    "donorFromMember.automation.json",
+    "donation-pending-summary.template.json",
+    "donationPendingWeekly.automation.json"
   ],
   "setup": {
     "roles": [
       {
         "key": "finance",
-        "label": "Finance",
+        "label": "Donations Manager",
         "permissions": [
           "record:donor:*",
+          "record:member:read",
           "record:donation:*",
           "record:donation:transition:*",
           "record:donation:action:*",
@@ -49,7 +58,7 @@
       },
       {
         "key": "viewer",
-        "label": "Viewer",
+        "label": "Donations Viewer",
         "permissions": [
           "record:donor:read",
           "record:donation:read",

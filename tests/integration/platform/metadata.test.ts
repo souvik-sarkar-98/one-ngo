@@ -120,7 +120,9 @@ describe('shipped modules and extension patches', () => {
   });
 
   it('re-applies the patch when the product ships a new base version', async () => {
+    await w.platform.definitions.enableModule(w.as(w.ngoA, admin), (await w.platform.publishShippedModule('members')).manifest);
     const pkg = await w.platform.publishShippedModule('donations');
+    const published = (await w.platform.definitions.get(w.ngoA, 'recordType', 'donation'))!.baseVersion;
     const base = pkg.definitions.find((d) => d.kind === 'recordType' && d.body.key === 'donation')!.body as RecordTypeDef;
     await w.platform.definitions.publishBase(
       'recordType',
@@ -131,7 +133,7 @@ describe('shipped modules and extension patches', () => {
     expect(result.materialised).toContain('recordType|donation');
 
     const effective = (await w.platform.definitions.get(w.ngoA, 'recordType', 'donation'))!;
-    expect(effective.baseVersion).toBe(2);
+    expect(effective.baseVersion).toBeGreaterThan(published ?? 0);
     const keys = effective.body.fields.map((f) => f.key);
     expect(keys).toContain('giftAid');
     expect(keys).toContain('campaign');

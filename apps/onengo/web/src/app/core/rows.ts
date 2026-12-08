@@ -11,6 +11,10 @@ export interface RowView {
   badge?: { label: string; tone: Tone };
   /** Dimmed, as a notification already read. */
   muted?: boolean;
+  /** The card's icon tile: a web-kit icon name, or a short monogram; both take `iconTone`. Rows with neither keep the default tile. */
+  icon?: string;
+  monogram?: string;
+  iconTone?: 'orange' | 'blue' | 'green' | 'red' | 'amber' | 'indigo' | 'neutral';
   cells: { key: string; label: string; value: string }[];
   /** Badges an editable table draws in a column instead of its cell value, by column key. */
   cellBadges?: Record<string, { label: string; tone: Tone }[]>;

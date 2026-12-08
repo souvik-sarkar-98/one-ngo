@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { PageFrame } from '@onengo/web-kit';
+import { PageFrame, LoadingState } from '@onengo/web-kit';
 import { translationRows } from '../../../core/builder/translations';
 import { languageName } from '../../../core/i18n/languages';
 import { TranslatePipe } from '../../../services/i18n';
@@ -17,7 +17,7 @@ import { TranslationsStore } from './translations-store';
  */
 @Component({
   selector: 'app-translations-screen',
-  imports: [TranslatePipe, ChipFilterBar, EditorFrame, TranslationsGrid, PageBack, PageFrame],
+  imports: [LoadingState, TranslatePipe, ChipFilterBar, EditorFrame, TranslationsGrid, PageBack, PageFrame],
   providers: [TranslationsStore],
   styleUrl: './translations.css',
   template: `
@@ -46,7 +46,7 @@ import { TranslationsStore } from './translations-store';
               (filterChange)="store.setFilter($event)" />
           </section>
         } @else {
-          <p class="muted">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         }
       }
     </app-page-frame>

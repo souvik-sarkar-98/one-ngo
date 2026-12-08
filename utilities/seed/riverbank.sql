@@ -5,7 +5,7 @@
 -- The block stores the scrypt hash of that password.
 -- Sensitive record values (donor PAN) are stored as plain text. The application reads an unsealed value as it is, and seals it when that record is next saved.
 -- Paid donations also post the donations module's journal and receipt, using the date this script runs as paid on.
--- Keep the donations setup in step with packages/product/modules/donations/module.json (version 0.2.1).
+-- Keep the donations setup in step with packages/product/modules/donations/module.json (version 0.14.0).
 -- @organisation riverbank
 do $seed$
 declare
@@ -57,8 +57,8 @@ begin
   insert into role (tenant_id, key, label, permissions, require_two_step, customised)
   values
     (v_tenant, 'admin', 'Administrator', array['*']::text[], false, true),
-    (v_tenant, 'finance', 'Finance', array['record:donor:*', 'record:donation:*', 'record:donation:transition:*', 'record:donation:action:*', 'payments:create', 'payments:confirm', 'money:accounts:read', 'people:read']::text[], false, true),
-    (v_tenant, 'viewer', 'Viewer', array['record:donor:read', 'record:donation:read', 'people:read']::text[], false, true),
+    (v_tenant, 'finance', 'Donations Manager', array['record:donor:*', 'record:donation:*', 'record:donation:transition:*', 'record:donation:action:*', 'payments:create', 'payments:confirm', 'money:accounts:read', 'people:read']::text[], false, true),
+    (v_tenant, 'viewer', 'Donations Viewer', array['record:donor:read', 'record:donation:read', 'people:read']::text[], false, true),
     (v_tenant, 'people-admin', 'People administrator', array['members:manage']::text[], false, true),
     (v_tenant, 'roles-admin', 'Roles administrator', array['admin:roles']::text[], false, true),
     (v_tenant, 'config', 'Config author', array['config:read', 'config:publish']::text[], false, true),
@@ -102,7 +102,7 @@ begin
   -- Turn on Donations at the version shipped with this seed.
   -- An existing module row is skipped and reported.
   insert into tenant_module (tenant_id, module_key, module_version)
-  values (v_tenant, 'donations', '0.2.1')
+  values (v_tenant, 'donations', '0.14.0')
   on conflict (tenant_id, module_key) do nothing;
   get diagnostics v_count = row_count;
   if v_count = 0 then
@@ -282,15 +282,15 @@ begin
     'signatory', null
   );
 
-  -- Sample donations: raised, paid, and cancelled. An existing donation id is
+  -- Sample donations: pending, paid, and cancelled. An existing donation id is
   -- skipped and reported, and its journal and receipt are left as they are.
   -- A new paid donation posts cash or bank against donation income and issues
   -- a receipt dated today.
   for v_row in
     select * from (values
-      (1, 'a1000000-0000-4000-8000-000000000001'::uuid, 'ravi', 1000::numeric, 10::numeric, 'raised', null::text, null::text),
-      (2, 'a1000000-0000-4000-8000-000000000002'::uuid, 'ravi', 1, 0, 'raised', null, null),
-      (3, 'a1000000-0000-4000-8000-000000000003'::uuid, 'walkin', 99999999.99, 0, 'raised', null, null),
+      (1, 'a1000000-0000-4000-8000-000000000001'::uuid, 'ravi', 1000::numeric, 10::numeric, 'pending', null::text, null::text),
+      (2, 'a1000000-0000-4000-8000-000000000002'::uuid, 'ravi', 1, 0, 'pending', null, null),
+      (3, 'a1000000-0000-4000-8000-000000000003'::uuid, 'walkin', 99999999.99, 0, 'pending', null, null),
       (4, 'a1000000-0000-4000-8000-000000000004'::uuid, 'ravi', 500, 0, 'paid', 'cash', null),
       (5, 'a1000000-0000-4000-8000-000000000005'::uuid, 'ravi', 750, 0, 'paid', 'bank_transfer', 'NEFT1001'),
       (6, 'a1000000-0000-4000-8000-000000000006'::uuid, 'ravi', 250, 0, 'paid', 'upi', 'UPI123456'),

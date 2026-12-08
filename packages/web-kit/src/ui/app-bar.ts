@@ -5,7 +5,7 @@ import { Icon } from './icon.js';
 /**
  * The bar at the top of every screen: the product name, the organisation's logo when it has one, and a
  * context line (the organisation, or the console's name). An inbox bell with its badge shows when it
- * has a link, and the person's initials stay visible. Links are followed by whoever owns the router.
+ * has a link, and the person's initials show when given. A sign-out button sits at the end when it has a label. Links are followed by whoever owns the router.
  */
 @Component({
   selector: 'app-bar',
@@ -31,6 +31,11 @@ import { Icon } from './icon.js';
           }
         </a>
       }
+      @if (signOutLabel(); as label) {
+        <button type="button" class="app-bar__icon" [attr.aria-label]="label" [attr.title]="label" (click)="signOut.emit()">
+          <app-icon name="logout" />
+        </button>
+      }
       @if (initials()) {
         <span class="app-bar__avatar" role="img" [attr.aria-label]="accountLabel()" [attr.title]="accountLabel() || null">{{ initials() }}</span>
       }
@@ -50,7 +55,10 @@ export class AppBar {
   readonly inboxLabel = input('Inbox');
   readonly initials = input('');
   readonly accountLabel = input('Account');
+  /** Shows a sign-out button at the end of the bar when set; the label is its name. */
+  readonly signOutLabel = input<string | null>(null);
   readonly navigate = output<string>();
+  readonly signOut = output<void>();
 
   readonly badge = computed(() => badgeText(this.inboxCount()));
   readonly inboxText = computed(() => (this.badge() ? `${this.inboxLabel()} (${this.badge()})` : this.inboxLabel()));

@@ -43,6 +43,8 @@ export interface ServerOptions {
   trustProxy?: number | string[];
   /** Per client address per minute for the organisation sign-in page lookups (code and logo). */
   organisationLookupLimit?: number;
+  /** Per client address per minute for the install manifest and icons. Larger, because a browser fetches them together. */
+  installAssetLimit?: number;
   /**
    * Browser origins allowed to call this API when the web app is hosted elsewhere.
    * Empty means same-origin only. A matching cross-site sign-in marks the refresh
@@ -166,7 +168,7 @@ export function buildServer(host: HttpDeps | HttpHost, options: ServerOptions = 
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
     reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
     // Chrome drops an install icon it is not allowed to store, and draws a letter instead.
-    const installIcon = /^\/api\/auth\/organisations\/[a-z0-9][a-z0-9-]{0,39}\/icon\/(?:180|192|512)$/.test(path);
+    const installIcon = /^\/api\/auth\/organisations\/[a-z0-9][a-z0-9-]{0,39}\/icon\/(?:180|192|256|384|512)$/.test(path);
     if (installIcon) reply.header('cache-control', 'public, max-age=86400');
     else if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
     return payload;
@@ -175,7 +177,9 @@ export function buildServer(host: HttpDeps | HttpHost, options: ServerOptions = 
   app.register(internalRoutes, { deps: deps.internal, tickSecret: options.tickSecret, trustAppEngineCron: options.trustAppEngineCron });
   app.register(authRoutes, { deps: deps.auth, corsOrigins: options.corsOrigins });
   const organisationLookup = deps.server.rateLimiter(options.organisationLookupLimit ?? 20, 60_000);
-  app.register(publicOrganisationRoutes, { deps: deps.publicOrganisation, limiter: organisationLookup });
+  // The install manifest and icons are fetched in a burst by the browser, so they have a larger budget than code lookups.
+  const installAssets = deps.server.rateLimiter(options.installAssetLimit ?? 120, 60_000);
+  app.register(publicOrganisationRoutes, { deps: deps.publicOrganisation, limiter: organisationLookup, installLimiter: installAssets });
   app.register(publicReceiptRoutes, { deps: deps.publicReceipts, limiter: organisationLookup });
   app.register(publicFormRoutes, { deps: deps.publicForms, limiter: organisationLookup });
   app.register(dataFeedRoutes, { deps: deps.dataFeeds, limiter: organisationLookup });

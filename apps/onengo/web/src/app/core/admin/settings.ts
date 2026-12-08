@@ -63,6 +63,66 @@ export function mailChange(v: FormValues): { change: SettingsChange } | { errors
   return { change: { mailConnector: connector, mailFrom: from } };
 }
 
+/** The tabs of the Settings screen. Sign-in methods is read-only. */
+export type SettingsTab = 'storage' | 'mail' | 'emails' | 'api' | 'books' | 'signIn';
+
+export const SETTINGS_TABS: readonly SettingsTab[] = ['storage', 'mail', 'emails', 'api', 'books', 'signIn'];
+
+const FIELD_TAB: Record<string, SettingsTab> = {
+  quotaGb: 'storage',
+  fileStoreConnector: 'storage',
+  mailConnector: 'mail',
+  mailFrom: 'mail',
+  signInCodeTemplate: 'emails',
+  passwordResetTemplate: 'emails',
+  inviteTemplate: 'emails',
+  apiRequestsPerMinute: 'api',
+  corsOrigins: 'api',
+  financialYearStartMonth: 'books',
+};
+
+const CHANGE_TAB: Record<string, SettingsTab> = {
+  storageQuotaBytes: 'storage',
+  fileStoreConnector: 'storage',
+  mailConnector: 'mail',
+  mailFrom: 'mail',
+  emailTemplates: 'emails',
+  apiRequestsPerMinute: 'api',
+  corsOrigins: 'api',
+  financialYearStartMonth: 'books',
+};
+
+/** The tab a form field is on, or null for a field that is not on the Settings screen. */
+export function settingsTabOfField(key: string): SettingsTab | null {
+  return FIELD_TAB[key] ?? null;
+}
+
+/**
+ * Everything Save sends from the Settings tabs in one request: only the values that changed, or the problems by field.
+ * `changed` names the tabs with an edit, including an edit that is not valid yet.
+ */
+export function allSettingsChange(s: OrganisationSettings, v: FormValues): { change: SettingsChange; errors: Record<string, string>; changed: SettingsTab[] } {
+  const change: SettingsChange = {};
+  const errors: Record<string, string> = {};
+  const parts: ({ change: SettingsChange } | { errors: Record<string, string> })[] = [settingsChange(s, v), emailTemplatesChange(s, v)];
+  const mailEdited = String(v['mailConnector'] ?? '').trim() !== (s.mailConnector ?? '') || String(v['mailFrom'] ?? '').trim() !== (s.mailFrom ?? '');
+  if (mailEdited) parts.push(mailChange(v));
+  for (const part of parts) {
+    if ('errors' in part) Object.assign(errors, part.errors);
+    else Object.assign(change, part.change);
+  }
+  const changed = new Set<SettingsTab>();
+  for (const key of Object.keys(change)) {
+    const tab = CHANGE_TAB[key];
+    if (tab) changed.add(tab);
+  }
+  for (const key of Object.keys(errors)) {
+    const tab = FIELD_TAB[key];
+    if (tab) changed.add(tab);
+  }
+  return { change, errors, changed: SETTINGS_TABS.filter((tab) => changed.has(tab)) };
+}
+
 /** January to December in the app language, as options keyed 1 to 12. */
 export function monthOptions(): { key: string; label: string }[] {
   const names = new Intl.DateTimeFormat(intlLocale(currentTranslator().locale), { month: 'long', timeZone: 'UTC' });

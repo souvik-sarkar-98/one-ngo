@@ -44,6 +44,10 @@ export interface LedgerStatementLine {
   sourceRecordId: string | null;
   sourceRecordType: string | null;
   sourceRecordNumber: string | null;
+  /** The transfer the entry belongs to, when it is one. */
+  transferId: string | null;
+  /** The evidence file of that transfer, when it has one. */
+  evidenceFileId: string | null;
 }
 
 /** A page of an account's ledger between two dates, with the totals of the whole range. */

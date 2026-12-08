@@ -30,7 +30,7 @@
       { "key": "basic", "label": "Basic details", "fields": ["login", "name", "firstName", "middleName", "lastName", "title", "gender", "dateOfBirth"] },
       { "key": "contact", "label": "Contact details", "fields": ["email", "phone"] },
       { "key": "address", "label": "Address details", "fields": ["addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country"] },
-      { "key": "additional", "label": "Additional details", "fields": ["designation", "joinedOn", "joiningFee"] }
+      { "key": "additional", "label": "Additional details", "fields": ["designation", "joinedOn", "joiningFee", "pan", "monthlyDonation", "createDonor"] }
     ]
   },
   "edit": {

@@ -101,6 +101,8 @@ export async function adminRoutes(api: FastifyInstance, { deps }: { deps: AdminA
   api.get<ListQuery>('/api/admin/jobs', async (req) => {
     return deps.jobs.list(contextOf(req), req.query);
   });
+  /** The organisation's background events (emails, webhooks, automations), newest first, without payloads: ?status=pending|processing|done|failed&limit=&offset= */
+  api.get<ListQuery>('/api/admin/outbox', async (req) => deps.outbox.list(contextOf(req), req.query));
 
   /** Every SMS, WhatsApp and webhook connector, with the published actions, automations and workflows that send through it. */
   api.get<{ Reply: ConnectorSummary[] }>('/api/admin/connectors', { schema: { response: { 200: connectorListResponse } } }, async (req) => {

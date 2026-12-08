@@ -15,68 +15,177 @@
       "key": "donor",
       "label": "Donor",
       "type": "reference",
+      "required": true,
+      "placeholder": "Search donor by name",
       "referenceType": "donor",
-      "help": "Choose a donor to fill in their details"
+      "help": "Choose the donor. Their name, email, phone and PAN are filled in from the donor and cannot be typed here. Add a new donor on the Donors screen first."
+    },
+    {
+      "key": "donorType",
+      "label": "Donor type",
+      "type": "choice",
+      "placeholder": "Filled from the selected donor",
+      "help": "Decides which donation types can be chosen.",
+      "choices": [
+        { "value": "individual", "label": "Individual" },
+        { "value": "organisation", "label": "Organisation" },
+        { "value": "member", "label": "Member" }
+      ],
+      "copyFrom": {
+        "reference": "donor",
+        "field": "donorType"
+      },
+      "editableWhen": "false"
     },
     {
       "key": "donorName",
       "label": "Donor name",
       "type": "text",
+      "placeholder": "Filled from the selected donor",
       "required": true,
       "maxLength": 200,
       "searchable": true,
       "copyFrom": {
         "reference": "donor",
-        "field": "name"
+        "field": "name",
+        "autoSync": true
       },
-      "editableWhen": "isEmpty(record.donor)"
+      "editableWhen": "false"
     },
     {
       "key": "donorEmail",
       "label": "Donor email",
       "type": "email",
+      "placeholder": "Filled from the selected donor",
       "copyFrom": {
         "reference": "donor",
-        "field": "email"
+        "field": "email",
+        "autoSync": true
       },
-      "editableWhen": "isEmpty(record.donor)"
+      "editableWhen": "false"
     },
     {
       "key": "donorPhone",
       "label": "Donor phone",
       "type": "phone",
+      "placeholder": "Filled from the selected donor",
       "copyFrom": {
         "reference": "donor",
-        "field": "phone"
+        "field": "phone",
+        "autoSync": true
       },
-      "editableWhen": "isEmpty(record.donor)"
+      "editableWhen": "false"
     },
     {
       "key": "donorPan",
       "label": "Donor PAN",
       "type": "text",
+      "placeholder": "Filled from the selected donor",
       "maxLength": 10,
       "sensitive": true,
       "pattern": "[A-Z]{5}[0-9]{4}[A-Z]",
       "patternMessage": "Enter the PAN as five letters, four digits and a letter, for example ABCDE1234F.",
       "copyFrom": {
         "reference": "donor",
-        "field": "pan"
+        "field": "pan",
+        "autoSync": true
       },
-      "editableWhen": "isEmpty(record.donor)"
+      "editableWhen": "false"
+    },
+    {
+      "key": "donorPerson",
+      "label": "Donor (person)",
+      "type": "person",
+      "help": "The sign-in person of the donor. Filled from the donor's login; used by the Mine list filter.",
+      "follow": {
+        "via": "donor",
+        "field": "login"
+      },
+      "visibleWhen": "false",
+      "editableWhen": "false"
+    },
+    {
+      "key": "donorMember",
+      "label": "Member",
+      "type": "reference",
+      "referenceType": "member",
+      "placeholder": "Filled from the selected donor",
+      "help": "The member the donor is. A member donation is refused while this member is not active.",
+      "visibleWhen": "record.donorType == 'member'",
+      "copyFrom": {
+        "reference": "donor",
+        "field": "member",
+        "autoSync": true
+      },
+      "editableWhen": "false"
+    },
+    {
+      "key": "donorMonthlyDonation",
+      "label": "Donor's monthly donation",
+      "type": "money",
+      "placeholder": "Filled from the selected donor",
+      "help": "The monthly amount on the donor's profile. It starts the donation amount.",
+      "visibleWhen": "record.donorType == 'member'",
+      "copyFrom": {
+        "reference": "donor",
+        "field": "monthlyDonation"
+      },
+      "editableWhen": "false"
+    },
+    {
+      "key": "donationType",
+      "label": "Donation type",
+      "type": "choice",
+      "required": true,
+      "placeholder": "Select donation type",
+      "help": "A member can give a regular donation (for a run of months) or a one-time donation. An individual or organisation gives a one-time donation.",
+      "defaultFrom": "record.donorType == 'member' ? '' : 'onetime'",
+      "choices": [
+        { "value": "regular", "label": "Regular", "visibleWhen": "record.donorType == 'member'" },
+        { "value": "onetime", "label": "One-time" }
+      ]
+    },
+    {
+      "key": "startDate",
+      "label": "Start date",
+      "type": "date",
+      "placeholder": "Select the first day",
+      "help": "Regular donations only. The first day the donation covers.",
+      "visibleWhen": "record.donationType == 'regular'",
+      "editableWhen": "status == 'pending'"
+    },
+    {
+      "key": "endDate",
+      "label": "End date",
+      "type": "date",
+      "placeholder": "Select the last day",
+      "help": "Regular donations only. The last day the donation covers.",
+      "visibleWhen": "record.donationType == 'regular'",
+      "editableWhen": "status == 'pending'"
+    },
+    {
+      "key": "monthsCovered",
+      "label": "Months covered",
+      "type": "text",
+      "placeholder": "Calculated from the start and end dates",
+      "calculated": "record.donationType == 'regular' and not isEmpty(record.startDate) ? monthNames(record.startDate, coalesce(record.endDate, record.startDate)) : null"
     },
     {
       "key": "amount",
       "label": "Amount",
       "type": "money",
+      "placeholder": "Enter amount",
+      "help": "For a member, suggested from the donor's monthly donation, times the months a Regular donation covers. You can change it.",
+      "defaultFrom": "not isEmpty(record.donorMonthlyDonation) ? (record.donationType == 'regular' and not isEmpty(record.startDate) and not isEmpty(record.endDate) and record.endDate >= record.startDate ? round(record.donorMonthlyDonation * monthCount(record.startDate, record.endDate), 2) : record.donorMonthlyDonation) : null",
       "required": true,
       "min": 1,
-      "editableWhen": "status == 'raised'"
+      "editableWhen": "status == 'pending'"
     },
     {
       "key": "method",
       "label": "Payment method",
       "type": "choice",
+      "placeholder": "Select payment method",
       "visibleWhen": "status == 'paid'",
       "choices": [
         {
@@ -105,12 +214,14 @@
       "key": "paidOn",
       "label": "Paid on",
       "type": "date",
+      "placeholder": "Select payment date",
       "visibleWhen": "status == 'paid'"
     },
     {
       "key": "receivedIn",
       "label": "Received in",
       "type": "choice",
+      "placeholder": "Select account",
       "visibleWhen": "status == 'paid'",
       "choicesFrom": "moneyAccounts",
       "help": "The real account the money reached. Leave empty to use the main bank account, or cash for a cash donation"
@@ -119,26 +230,41 @@
       "key": "reference",
       "label": "Payment reference",
       "type": "text",
+      "placeholder": "Enter payment reference",
       "maxLength": 100,
       "visibleWhen": "status == 'paid'"
+    },
+    {
+      "key": "paymentProof",
+      "label": "Payment proof",
+      "type": "file",
+      "multiple": true,
+      "accept": ["image", "pdf"],
+      "maxSizeMb": 5,
+      "visibleWhen": "status == 'paid' and record.method != 'cash'",
+      "requiredWhen": "status == 'paid' and record.method != 'cash'",
+      "help": "Upload the transfer screenshot, cheque image or bank slip. Required unless the payment is cash."
     },
     {
       "key": "fee",
       "label": "Processing fee",
       "type": "money",
+      "placeholder": "Enter processing fee",
       "min": 0,
-      "editableWhen": "status == 'raised'"
+      "editableWhen": "status == 'pending'"
     },
     {
       "key": "netAmount",
       "label": "Net amount",
       "type": "money",
+      "placeholder": "Calculated from amount and fee",
       "calculated": "record.amount == null ? null : record.amount - coalesce(record.fee, 0)"
     },
     {
       "key": "notes",
       "label": "Notes",
-      "type": "longText"
+      "type": "longText",
+      "placeholder": "Enter notes"
     }
   ],
   "rules": [
@@ -154,6 +280,41 @@
       "when": "status == 'paid' and record.method == 'upi'",
       "expression": "not isEmpty(record.reference)",
       "message": "Enter the UPI transaction reference."
+    },
+    {
+      "key": "proofForNonCash",
+      "when": "status == 'paid' and previousStatus != 'paid' and record.method != 'cash' and not contains(user.roles, 'system')",
+      "expression": "not isEmpty(record.paymentProof)",
+      "message": "Upload the payment proof for a payment that is not cash.",
+      "field": "paymentProof"
+    },
+    {
+      "key": "startDateForRegular",
+      "when": "record.donationType == 'regular'",
+      "expression": "not isEmpty(record.startDate)",
+      "message": "Choose the date the regular donation starts.",
+      "field": "startDate"
+    },
+    {
+      "key": "endDateForRegular",
+      "when": "record.donationType == 'regular'",
+      "expression": "not isEmpty(record.endDate)",
+      "message": "Choose the date the regular donation ends.",
+      "field": "endDate"
+    },
+    {
+      "key": "endNotBeforeStart",
+      "when": "record.donationType == 'regular' and not isEmpty(record.startDate) and not isEmpty(record.endDate)",
+      "expression": "record.endDate >= record.startDate",
+      "message": "The end date cannot be before the start date.",
+      "field": "endDate"
+    },
+    {
+      "key": "regularOnlyForMember",
+      "when": "record.donationType == 'regular'",
+      "expression": "record.donorType == 'member'",
+      "message": "Only a member donor can give a regular donation. Choose one-time for this donor.",
+      "field": "donationType"
     }
   ]
 }

@@ -103,4 +103,48 @@ export class PostgresOutboxStore implements OutboxStore {
   recordDoneNow(eventId: string, name: string): Promise<void> {
     return this.db.asSystem((tx) => recordDone(tx, eventId, name));
   }
+
+  /** The organisation's events for Administration, newest first, without payloads. Runs in the organisation's own transaction, so row security applies. */
+  list(tenantId: string, filter: { status?: string[]; limit: number; offset: number }): Promise<{ rows: OutboxEventListRow[]; total: number }> {
+    return this.db.withTenant(tenantId, async (tx) => {
+      const matching = () =>
+        typed(tx)
+          .selectFrom('outbox_event')
+          .$if(!!filter.status?.length, (q) => q.where('status', 'in', filter.status!));
+      const rows = await matching()
+        .select(['id', 'type', 'status', 'attempts', 'last_error', 'created_at', 'available_at', 'processed_at'])
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .limit(filter.limit)
+        .offset(filter.offset)
+        .execute();
+      const count = await matching()
+        .select((eb) => eb.cast<number>(eb.fn.countAll(), 'integer').as('n'))
+        .executeTakeFirst();
+      return {
+        rows: rows.map((r) => ({
+          id: r.id,
+          type: r.type,
+          status: r.status as OutboxEventListRow['status'],
+          attempts: r.attempts,
+          lastError: r.last_error,
+          createdAt: r.created_at,
+          availableAt: r.available_at,
+          processedAt: r.processed_at,
+        })),
+        total: Number(count?.n ?? 0),
+      };
+    });
+  }
+}
+
+interface OutboxEventListRow {
+  id: string;
+  type: string;
+  status: 'pending' | 'processing' | 'done' | 'failed';
+  attempts: number;
+  lastError: string | null;
+  createdAt: Date;
+  availableAt: Date;
+  processedAt: Date | null;
 }

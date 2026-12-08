@@ -3,6 +3,7 @@ import { Btn, PageFrame } from '@onengo/web-kit';
 import { TranslatePipe } from '../services/i18n';
 import { CfForm } from '../ui/cf-form';
 import { CreateButton } from '../ui/create-button';
+import { DateInput } from '../ui/date-input';
 import { FilteredInfiniteList } from '../ui/filtered-infinite-list';
 import { MobileFormSheet } from '../ui/form-panel';
 import { FilteredListPage } from '../ui/list-page';
@@ -13,7 +14,7 @@ import { MoneyStore } from './money-store';
 /** Money accounts (`/accounts`): each account's kind, ledger account, UPI ID and balance. Clicking an account opens it read-only; Edit opens the form. */
 @Component({
   selector: 'app-money',
-  imports: [FilteredListPage, FilteredInfiniteList, ListDetailSheet, MobileFormSheet, CfForm, CreateButton, ScreenHeading, TranslatePipe, PageFrame, Btn],
+  imports: [FilteredListPage, FilteredInfiniteList, ListDetailSheet, MobileFormSheet, CfForm, CreateButton, ScreenHeading, TranslatePipe, PageFrame, Btn, DateInput],
   providers: [MoneyStore],
   styleUrls: ['../ui/styles/na-list-dashboard.css', '../admin/admin.css', './money.css'],
   template: `
@@ -40,7 +41,7 @@ import { MoneyStore } from './money-store';
           <h2 class="money-balances__title">{{ 'ui.money.balancesTitle' | t }}</h2>
           <label class="money-balances__date">
             <span class="visually-hidden">{{ 'ui.money.asOf' | t }}</span>
-            <input type="date" data-testid="money-as-on" [value]="store.asOf()" (change)="store.setAsOf($any($event.target).value)" />
+            <app-date-input testId="money-as-on" [placeholder]="'ui.placeholder.selectDate' | t" [value]="store.asOf()" (valueChange)="store.setAsOf($event)" />
           </label>
           <button appBtn="" type="button" data-testid="money-balances-csv" [disabled]="!store.balances()" (click)="store.exportBalances()">{{ 'ui.money.exportCsv' | t }}</button>
         </div>
@@ -124,6 +125,7 @@ import { MoneyStore } from './money-store';
         [sections]="store.sections()"
         [saving]="store.busy()"
         [primaryActionLabel]="store.canEditOpen() ? ('ui.common.edit' | t) : undefined"
+        [hasFooterActions]="store.detailActions().length > 0"
         [editFields]="store.fields()"
         [editValues]="store.values()"
         [editErrors]="store.errors()"
@@ -133,7 +135,15 @@ import { MoneyStore } from './money-store';
         (primaryAction)="store.beginEdit()"
         (editCancel)="store.cancelEdit()"
         (editSave)="store.save()"
-        (editValuesChange)="store.values.set($event)" />
+        (editValuesChange)="store.values.set($event)">
+        @if (store.detailActions().length) {
+          <div detailFooterActions class="money-account__actions">
+            @for (a of store.detailActions(); track a.id) {
+              <button appBtn="primary" type="button" [attr.data-testid]="'money-account-' + a.id" (click)="store.actOnViewing(a.id)">{{ a.label }}</button>
+            }
+          </div>
+        }
+      </app-list-detail-sheet>
 
       <app-mobile-form-sheet
         [open]="store.opening()"

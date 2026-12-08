@@ -12,6 +12,8 @@ export function criteriaToFilters(specs: FilterSpec[], criteria: Criteria): Reco
     if (kind === 'list' && present(criteria[k])) out[k] = { in: (criteria[k] as string[]).map(String) };
     if (kind === 'flag' && typeof criteria[k] === 'boolean') out[k] = { eq: criteria[k] };
     if (kind === 'text' && present(criteria[k])) out[k] = { in: [String(criteria[k])] };
+    // A reference is stored as the chosen record's id, so the filter matches that id exactly.
+    if (kind === 'reference' && present(criteria[k])) out[k] = { eq: String(criteria[k]) };
     if ((kind === 'range' || kind === 'dateRange') && (present(criteria[`${k}From`]) || present(criteria[`${k}To`]))) {
       const conv = (v: unknown) => (present(v) ? (kind === 'range' ? Number(v) : String(v)) : null);
       out[k] = { from: conv(criteria[`${k}From`]), to: conv(criteria[`${k}To`]) };

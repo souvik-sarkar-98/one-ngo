@@ -26,6 +26,7 @@ let owner: OrganisationLifecycle;
 
 beforeAll(async () => {
   w = await createWorld();
+  for (const key of ['members', 'donations']) await w.platform.publishShippedModule(key);
   ops = organisationOperations(w.platform, PATHS);
   owner = ownerCapabilities(w.platform.db).organisations;
 });
@@ -49,7 +50,7 @@ function request(code: string, over: Record<string, unknown> = {}) {
       ],
     },
     administrator: { name: 'Meera Rao', email: `meera@${code}.org` },
-    modules: ['donations'],
+    modules: ['members', 'donations'],
     financialYear: { startMonth: 4, current: currentFiscalYear() },
     receiptPrefix: 'HH',
     ...over,
@@ -100,7 +101,7 @@ function interruptedAfter(step: string, crash: 'fail' | 'stop') {
   };
   // A stopped process records nothing: the request stays in `provisioning`.
   if (crash === 'stop') wrapped.recordFailure = async () => undefined;
-  const modules = async (key: string) => (key === 'donations' ? (await loadModulePackage(join(MODULES_DIR, key), w.platform.schemas)).manifest : undefined);
+  const modules = async (key: string) => (key === 'donations' || key === 'members' ? (await loadModulePackage(join(MODULES_DIR, key), w.platform.schemas)).manifest : undefined);
   return new OrganisationOnboardingService(transactions(w.platform.db), postgresOnboardingStore(wireSequences()), wrapped, w.platform.definitions, w.platform.identity, w.platform.ledger, modules, new MemoryLogger());
 }
 
@@ -123,7 +124,7 @@ describe('onboarding input', () => {
           { type: '12A', number: 'x9' },
         ],
       },
-      modules: ['donations', 'payroll', '../etc'],
+      modules: ['members', 'payroll', '../etc'],
       financialYear: { startMonth: 4, current: '2026' },
       receiptPrefix: 'HH/26',
     };
@@ -195,7 +196,7 @@ describe('provisioning', () => {
       ['80g', 'AAATC1234F/80G/2024', '2024-04-01'],
     ]);
     const facts = await w.platform.db.withTenant(tenantId, async (tx) => ({
-      modules: await tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled`),
+      modules: await tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled order by module_key`),
       roles: (await tx.query<{ key: string }>(`select key from role order by key`)).map((r) => r.key),
       accounts: (await tx.query<{ code: string }>(`select code from ledger_account order by code`)).map((r) => r.code),
       series: await tx.query<{ key: string; prefix: string }>(`select key, prefix from receipt_series`),
@@ -203,12 +204,12 @@ describe('provisioning', () => {
       startMonth: await tx.query<{ value: unknown }>(`select value from tenant_setting where key = 'finance.financialYearStartMonth'`),
       definitions: await tx.query<{ n: number }>(`select count(*)::int as n from definition where tenant_id = app_tenant() and module_key = 'donations' and status = 'published'`),
     }));
-    expect(facts.modules).toEqual([{ module_key: 'donations' }]);
-    expect(facts.roles).toEqual(['admin', 'finance', 'viewer']);
+    expect(facts.modules).toEqual([{ module_key: 'donations' }, { module_key: 'members' }]);
+    expect(facts.roles).toEqual(['admin', 'finance', 'membership-manager', 'membership-viewer', 'viewer']);
     const accounts = await moduleAccounts(input.modules);
     expect(accounts).not.toEqual([]);
     expect([...facts.accounts].sort()).toEqual(accounts);
-    expect(facts.series).toEqual([{ key: 'donation-receipt', prefix: 'HH' }]);
+    expect([...facts.series].sort((a, b) => a.key.localeCompare(b.key))).toEqual([{ key: 'donation-receipt', prefix: 'HH' }, { key: 'membership-receipt', prefix: 'HH' }]);
     expect(facts.years).toEqual([{ key: currentFiscalYear(), status: 'open', starts_on: `${currentFiscalYear().slice(0, 4)}-04-01` }]);
     expect(facts.startMonth).toEqual([{ value: 4 }]);
     expect(facts.definitions[0]!.n).toBeGreaterThan(5);
@@ -277,7 +278,7 @@ describe('resuming interrupted provisioning', () => {
   it.each(steps.map((s, i) => [s, i]))('after %s, whether the run failed or the process stopped', async (step, i) => {
     for (const crash of ['fail', 'stop'] as const) {
       const code = `resume-${i}-${crash}`;
-      const input = request(code, { modules: ['donations'] });
+      const input = request(code, { modules: ['members', 'donations'] });
       const first = await interruptedAfter(step, crash).onboard(OPERATOR, input);
       expect(first.status, `${step} ${crash}`).not.toBe('active');
       expect(await w.platform.identity.loginWithPassword({ tenantKey: code, email: `meera@${code}.org`, password: 'x' }).catch((e: Error) => e.name)).toBe('AuthError');
@@ -433,7 +434,7 @@ describe('after onboarding', () => {
 
   it('offers the modules and languages an onboarding form can choose from', async () => {
     const options = await ops.onboarding.options();
-    expect(options.modules.find((m) => m.key === 'donations')).toMatchObject({ key: 'donations', dependsOn: [] });
+    expect(options.modules.find((m) => m.key === 'donations')).toMatchObject({ key: 'donations', dependsOn: ['members'] });
     expect(options.modules.every((m) => typeof m.label === 'string' && m.label)).toBe(true);
     expect(options.languages).toContain('en');
   });
@@ -472,17 +473,17 @@ describe('after onboarding', () => {
   });
 
   it('turns on more modules after their dependencies, once each, and refuses unknown ones', async () => {
-    const before = await w.platform.db.withTenant(tenantId, (tx) => tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled`));
+    const before = await w.platform.db.withTenant(tenantId, (tx) => tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled order by module_key`));
     expect(before).toEqual([]);
     await expect(ops.onboarding.addModules(OPERATOR, code, ['no-such-module'], 'Try')).rejects.toMatchObject({ code: 'validation_failed' });
     await expect(ops.onboarding.addModules(OPERATOR, code, [], 'Try')).rejects.toMatchObject({ code: 'validation_failed' });
-    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations'], '')).rejects.toMatchObject({ code: 'validation_failed' });
-    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations'], 'The trust now takes donations')).resolves.toEqual({ added: ['donations'] });
-    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations'], 'Again')).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['members', 'donations'], '')).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['donations', 'members'], 'The trust now takes donations')).resolves.toEqual({ added: ['members', 'donations'] });
+    await expect(ops.onboarding.addModules(OPERATOR, code, ['members', 'donations'], 'Again')).rejects.toMatchObject({ code: 'validation_failed' });
     const after = await w.platform.db.withTenant(tenantId, (tx) => tx.query<{ module_key: string }>(`select module_key from tenant_module where enabled order by module_key`));
-    expect(after.map((r) => r.module_key)).toEqual(['donations']);
+    expect(after.map((r) => r.module_key)).toEqual(['donations', 'members']);
     const entry = (await owner.audit({ tenantId }, 30)).find((row) => row.action === 'organisation.modules.added');
-    expect(entry?.detail).toMatchObject({ modules: ['donations'], reason: 'The trust now takes donations' });
+    expect(entry?.detail).toMatchObject({ modules: ['members', 'donations'], reason: 'The trust now takes donations' });
   });
 
   it('makes the administrator a set-password link, only for an open organisation, and never keeps or audits the link itself', async () => {

@@ -83,6 +83,9 @@ const fileOf = async (profileId: string, path: string) =>
     `select f.id, f.record_id, f.field_key, f.deleted_at, f.storage_key from migration_attachment a join file_object f on f.id = a.file_id where a.profile_id = $1 and lower(a.path) = lower($2)`,
     [profileId, path],
   ))[0]!;
+/** The record fields a file is linked to, from `file_link` (links made by a save never set the legacy columns). */
+const recordLinks = (fileId: string) =>
+  sql<{ record_id: string; field_key: string }>(`select record_id, field_key from file_link where file_id = $1 and record_id is not null order by field_key`, [fileId]);
 const onDisk = (key: string) => existsSync(join(w.filesDir!, ...key.split('/')));
 
 beforeAll(async () => {
@@ -322,7 +325,7 @@ describe('running with files', () => {
     const file = await fileOf(view.id, 'photos/Asha.png');
     const rec = (await record('C-1'))!;
     expect(rec.data.photo).toBe(file.id);
-    expect(file).toMatchObject({ record_id: rec.id, field_key: 'photo' });
+    expect(await recordLinks(file.id)).toEqual([{ record_id: rec.id, field_key: 'photo' }]);
     expect(done.attachments.count).toBe(1);
     expect((await call(migrator, 'GET', `/api/migrations/${view.id}/attachments`)).json().items[0].usedBy).toBe(1);
   });
@@ -334,7 +337,7 @@ describe('running with files', () => {
     await run(view.id);
     const rec = (await record('C-1'))!;
     expect(rec.data.papers).toEqual([(await fileOf(view.id, 'a.pdf')).id, (await fileOf(view.id, 'b.pdf')).id]);
-    expect((await fileOf(view.id, 'b.pdf')).record_id).toBe(rec.id);
+    expect(await recordLinks((await fileOf(view.id, 'b.pdf')).id)).toEqual([{ record_id: rec.id, field_key: 'papers' }]);
   });
 
   it('changes nothing when run again with the same file, and replaces it when the column names another', async () => {
@@ -348,8 +351,9 @@ describe('running with files', () => {
     // A done migration is read-only: it is not checked or run again, and its record keeps the file.
     expect((await call(migrator, 'POST', `/api/migrations/${view.id}/check`)).statusCode).toBe(409);
     expect((await record('C-1'))!.data.photo).toBe(a.id);
-    expect(await fileOf(view.id, 'a.png')).toMatchObject({ record_id: first.id, field_key: 'photo', deleted_at: null });
-    expect(await count(`select count(*)::int as n from file_object where record_id = $1`, [first.id])).toBe(1);
+    expect(await recordLinks(a.id)).toEqual([{ record_id: first.id, field_key: 'photo' }]);
+    expect((await fileOf(view.id, 'a.png')).deleted_at).toBeNull();
+    expect(await count(`select count(*)::int as n from file_link where record_id = $1`, [first.id])).toBe(1);
 
     // A later migration that names b.png for the same record: the old file is unlinked, the new one linked.
     const next = await setup('Rerun2', csv('C-1,Asha,b.png,,'), PHOTO, [['b.png', png(2)]]);
@@ -358,8 +362,8 @@ describe('running with files', () => {
     expect(replaced.sources[0]!.counts).toMatchObject({ created: 0, updated: 1, failed: 0 });
     const b = await fileOf(next.id, 'b.png');
     expect((await record('C-1'))!.data.photo).toBe(b.id);
-    expect(b).toMatchObject({ record_id: first.id, field_key: 'photo' });
-    expect((await fileOf(view.id, 'a.png')).record_id).toBeNull();
+    expect(await recordLinks(b.id)).toEqual([{ record_id: first.id, field_key: 'photo' }]);
+    expect(await recordLinks(a.id)).toEqual([]);
     expect(await count(`select count(*)::int as n from migration_attachment where profile_id = $1`, [next.id])).toBe(1);
   });
 
@@ -378,19 +382,19 @@ describe('running with files', () => {
     expect(await record('C-1')).toBeUndefined();
     expect(await record('C-2')).toBeUndefined();
     // Failed rows leave their attachments unlinked.
-    expect((await fileOf(view.id, 'big.png')).record_id).toBeNull();
+    expect(await recordLinks((await fileOf(view.id, 'big.png')).id)).toEqual([]);
   });
 
-  it('refuses an attachment used by two rows, in the check and in the run', async () => {
+  it('links one attachment to every row that names it', async () => {
     const view = await setup('Twice', csv('C-1,First,shared.png,,', 'C-2,Second,SHARED.png,,'), PHOTO, [['shared.png', png(4)]]);
     const checked = await check(view.id);
-    expect(checked.check!.problems.map((p) => [p.row, p.message])).toEqual([[3, "File 'SHARED.png' is used by another row"]]);
+    expect(checked.check).toMatchObject({ ready: 2, invalid: 0, problems: [] });
     const done = await run(view.id);
-    expect(done.sources[0]!.counts).toMatchObject({ created: 1, failed: 1 });
-    expect(await failures(done)).toEqual(["File 'SHARED.png' is used by another row"]);
-    const rec = (await record('C-1'))!;
-    expect((await fileOf(view.id, 'shared.png')).record_id).toBe(rec.id);
-    expect(await record('C-2')).toBeUndefined();
+    expect(done.sources[0]!.counts).toMatchObject({ created: 2, failed: 0 });
+    const file = await fileOf(view.id, 'shared.png');
+    const linked = (await recordLinks(file.id)).map((l) => l.record_id).sort();
+    expect(linked).toEqual([(await record('C-1'))!.id, (await record('C-2'))!.id].sort());
+    expect(done.attachments.count).toBe(1);
   });
 
   it('reports a file uploaded by another person at check time, and links nothing', async () => {
@@ -404,8 +408,8 @@ describe('running with files', () => {
     expect(checked.check).toMatchObject({ ready: 1, invalid: 1 });
     const done = await run(id);
     expect(await failures(done)).toEqual(["File 'theirs.png' was uploaded by another person; upload again"]);
-    expect((await fileOf(id, 'theirs.png')).record_id).toBeNull();
-    expect((await fileOf(id, 'mine.png')).record_id).not.toBeNull();
+    expect(await recordLinks((await fileOf(id, 'theirs.png')).id)).toEqual([]);
+    expect(await recordLinks((await fileOf(id, 'mine.png')).id)).toHaveLength(1);
   });
 
   it('fails a row whose file was not uploaded (the default) and skips it with a warning on request', async () => {
@@ -455,7 +459,7 @@ describe('clean-up', () => {
     await check(view.id);
     await run(view.id);
     const linked = await fileOf(view.id, 'linked.png');
-    expect(linked.record_id).not.toBeNull();
+    expect(await recordLinks(linked.id)).toHaveLength(1);
     await age([waiting.id, linked.id, stray]);
 
     await w.platform.files.cleanup(w.ngoA, 100);

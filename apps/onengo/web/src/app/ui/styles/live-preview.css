@@ -13,6 +13,7 @@
 .live-preview__frame--tablet { max-width: 560px; }
 .live-preview__frame--panel, .live-preview__frame--create { max-width: 420px; padding: 10px 12px; background: var(--card, #fff); }
 .live-preview__bar { background: var(--brand, #1f5f8b); color: var(--brand-fg, #fff); font-weight: 600; padding: 10px 12px; }
+.live-preview app-chip-filter-bar { display: block; padding: 10px 12px 0; box-sizing: border-box; }
 .live-preview__cards { display: flex; flex-direction: column; }
 .live-preview__card { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: start; font: inherit; color: inherit; cursor: pointer; }
 .live-preview__card:focus-visible { outline: 2px solid var(--brand, #1f5f8b); outline-offset: -2px; }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isIconName } from '@onengo/platform/icons';
 import { safeNext } from '@onengo/web-kit';
-import { changesApprovals } from '../../../../../../apps/onengo/web/src/app/core/http/http-shell';
+import { changesApprovals, changesNotifications } from '../../../../../../apps/onengo/web/src/app/core/http/http-shell';
 import { ENGLISH, useMessages } from '../../../../../../apps/onengo/web/src/app/core/i18n/i18n';
 import { LANGUAGES, languageName } from '../../../../../../apps/onengo/web/src/app/core/i18n/languages';
 import type { Me, RuntimeDefinitions } from '../../../../../../apps/onengo/web/src/app/core/models';
@@ -15,7 +15,6 @@ import {
   navFor,
   navigationLayout,
   railCapacity,
-  signOutOnPhone,
   appTitle,
   organisationLogo,
   hasAdministration,
@@ -58,15 +57,14 @@ describe('shell navigation', () => {
       ['reports', 'Reports', '/reports', undefined],
       ['guide', 'User guide', '/guide', undefined],
       ['settings', 'Settings', '/settings', undefined],
-      ['signout', 'Sign out', '', undefined],
     ]);
     expect(navEntries(4).filter((d) => d.badge).map((d) => [d.key, d.badge])).toEqual([['inbox', 4]]);
   });
 
   it('labels the destinations in the person’s language', () => {
     useMessages('hi', { 'ui.nav.home': 'होम', 'ui.nav.more': 'और' });
-    expect(navEntries(0).map((d) => d.label)).toEqual(['होम', 'Records', 'Inbox', 'Reports', 'User guide', 'Settings', 'Sign out']);
-    expect(navFor(navigationLayout(me(), null, 0), PHONE_SLOTS + 3).items.at(-1)?.label).toBe('Sign out');
+    expect(navEntries(0).map((d) => d.label)).toEqual(['होम', 'Records', 'Inbox', 'Reports', 'User guide', 'Settings']);
+    expect(navFor(navigationLayout(me(), null, 0), PHONE_SLOTS + 3).items.at(-1)?.label).toBe('Settings');
     expect(navFor(navigationLayout(me(), null, 0), PHONE_SLOTS).items.at(-1)?.label).toBe('और');
   });
 
@@ -102,20 +100,19 @@ describe('shell navigation', () => {
       ['page:fundraising', '/pages/fundraising'],
       ['guide', '/guide'],
       ['settings', '/settings'],
-      ['signout', ''],
     ]);
     expect(layout.items.find((item) => item.key === 'inbox')?.badge).toBe(2);
     const phone = navFor(layout, PHONE_SLOTS);
     expect(phone.items.map((item) => item.key)).toEqual(['home', 'record:donor', 'record:donation', 'more']);
-    expect(phone.more.map((item) => item.key)).toEqual(['inbox', 'records', 'page:fundraising', 'guide', 'settings', 'signout']);
+    expect(phone.more.map((item) => item.key)).toEqual(['inbox', 'records', 'page:fundraising', 'guide', 'settings']);
     expect(phone.items.find((item) => item.key === 'more')?.link).toBe('');
     const tall = navFor(layout, railCapacity(900));
-    expect(tall.items.map((item) => item.key)).toEqual(['home', 'record:donor', 'record:donation', 'inbox', 'records', 'page:fundraising', 'guide', 'settings', 'signout']);
+    expect(tall.items.map((item) => item.key)).toEqual(['home', 'record:donor', 'record:donation', 'inbox', 'records', 'page:fundraising', 'guide', 'settings']);
     expect(tall.more).toEqual([]);
     expect(railCapacity(340)).toBe(4);
     expect(navFor(layout, railCapacity(340)).items.map((item) => item.key)).toEqual(['home', 'record:donor', 'record:donation', 'more']);
     expect(navFor(navigationLayout(me(), null, 0), PHONE_SLOTS + 3).items.some((item) => item.key === 'more')).toBe(false);
-    expect(signOutOnPhone({ items: [{ key: 'home', label: 'Home', icon: 'home', link: '/' }, { key: 'signout', label: 'Sign out', icon: 'logout', link: '', command: 'sign-out' }], more: [] }).more.map((item) => item.key)).toEqual(['signout']);
+    expect(navigationLayout(me(), { ...defs(), navigation: { items: ['home', 'signout', 'settings'] } }, 0).items.map((item) => item.key)).toEqual(['home', 'guide', 'settings']);
     expect(navFor(navigationLayout(me({ peopleDirectory: true }), null, 0), PHONE_SLOTS).more.some((item) => item.key === 'people')).toBe(false);
     expect(activeNavItem('records/donation', phone.items, phone.more)).toBe('record:donation');
     expect(activeNavItem('records', phone.items, phone.more)).toBe('more');
@@ -216,10 +213,10 @@ describe('Reports destinations', () => {
   it('leaves People out of the bar, including for the directory permission and a published people item', () => {
     expect(keys(me())).not.toContain('people');
     expect(keys(me({ people: true }))).not.toContain('people');
-    expect(keys(me({ peopleDirectory: true, audit: true }))).toEqual(['home', 'records', 'inbox', 'admin', 'guide', 'settings', 'signout']);
+    expect(keys(me({ peopleDirectory: true, audit: true }))).toEqual(['home', 'records', 'inbox', 'admin', 'guide', 'settings']);
     const d = defs();
     d.navigation = { items: ['home', 'people'] };
-    expect(navigationLayout(me({ peopleDirectory: true }), d, 0).items.map((item) => item.key)).toEqual(['home', 'guide', 'signout']);
+    expect(navigationLayout(me({ peopleDirectory: true }), d, 0).items.map((item) => item.key)).toEqual(['home', 'guide']);
     expect(isTopLevel('people')).toBe(false);
     expect(activeNavItem('people', navigationLayout(me({ peopleDirectory: true }), null, 0).items)).toBe('');
   });
@@ -237,8 +234,8 @@ describe('Reports destinations', () => {
   it('hides Reports from a published order when no report can be run', () => {
     const d = defs();
     d.navigation = { items: ['home', 'reports'] };
-    expect(navigationLayout(withPermissions([]), d, 0).items.map((item) => item.key)).toEqual(['home', 'guide', 'signout']);
-    expect(navigationLayout(withPermissions(['report:x:run']), d, 0).items.map((item) => item.key)).toEqual(['home', 'reports', 'guide', 'signout']);
+    expect(navigationLayout(withPermissions([]), d, 0).items.map((item) => item.key)).toEqual(['home', 'guide']);
+    expect(navigationLayout(withPermissions(['report:x:run']), d, 0).items.map((item) => item.key)).toEqual(['home', 'reports', 'guide']);
   });
 
   it('reads a grant that cannot run reports as no reports', () => {
@@ -332,5 +329,9 @@ describe('approvals badge', () => {
     expect(changesApprovals('POST', '/api/approvals/query')).toBe(false);
     expect(changesApprovals('GET', '/api/approvals/count')).toBe(false);
     expect(changesApprovals('PATCH', '/api/records/donation/d1')).toBe(false);
+    expect(changesNotifications('POST', '/api/notifications/n1/read')).toBe(true);
+    expect(changesNotifications('POST', '/api/notifications/read-all')).toBe(true);
+    expect(changesNotifications('GET', '/api/notifications?unread=true')).toBe(false);
+    expect(changesNotifications('POST', '/api/approvals/a1/decision')).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
 import type { JobsPort } from '../files/http-api.js';
-import type { AccessReports, ApiKeyAdmin, AuditAndSettings, ConnectorAdmin, ConnectorCatalogue, MemberLookup, MemberRoleAssignment, PeopleAdmin, PublishedDefinitions, RoleAdmin } from './ports/admin-ports.js';
+import type { TenantContext } from '../../domain/ports/tenant-context.js';
+import { demand } from '../../domain/permissions.js';
+import type { AccessReports, ApiKeyAdmin, AuditAndSettings, ConnectorAdmin, ConnectorCatalogue, MemberLookup, MemberRoleAssignment, OutboxEvents, PeopleAdmin, PublishedDefinitions, RoleAdmin } from './ports/admin-ports.js';
 import { allOf, dateOf, listOf, pageOf } from '../../runtime/definitions/list-params.js';
 import type { RequestContext } from '../shared/http-api.js';
 import type { OpenApiDocument } from './openapi-document.js';
@@ -18,6 +20,7 @@ export interface AdminApi {
   connectorOauth: Pick<OAuthCredentials, 'start'>;
   memberRoles: MemberRoles;
   jobs: AdminJobs;
+  outbox: AdminOutbox;
   connectorOverview: ConnectorOverview;
   openApi: OpenApiDocument;
 }
@@ -48,6 +51,35 @@ export class AdminJobs {
       to: dateOf(q.to, 'to'),
       ...pageOf(q.limit, q.offset),
     });
+  }
+}
+
+const OUTBOX_STATUSES = ['pending', 'processing', 'done', 'failed'] as const;
+
+/** The organisation's background events (emails, webhooks, automations), for people who see jobs (`admin:jobs`). */
+export class AdminOutbox {
+  constructor(private readonly events: OutboxEvents) {}
+
+  async list(ctx: TenantContext, q: Record<string, unknown>) {
+    demand(ctx.actor, 'admin:jobs');
+    const page = pageOf(q.limit, q.offset);
+    const status = allOf(listOf(q.status ?? q['status[]']), OUTBOX_STATUSES, 'status');
+    const { rows, total } = await this.events.list(ctx.tenantId, { status, ...page });
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        type: r.type,
+        status: r.status,
+        attempts: r.attempts,
+        lastError: r.lastError,
+        createdAt: r.createdAt.toISOString(),
+        availableAt: r.availableAt.toISOString(),
+        processedAt: r.processedAt?.toISOString() ?? null,
+      })),
+      total,
+      limit: page.limit,
+      offset: page.offset,
+    };
   }
 }
 

@@ -17,7 +17,7 @@ import { RowMenu } from '../ui/row-menu';
 import { ListStore } from './list-store';
 import { RecordStore } from './record-store';
 import { RecordShare } from './share-panel';
-import { Btn } from '@onengo/web-kit';
+import { Btn, ConfirmDialog } from '@onengo/web-kit';
 
 /**
  * The record panel on ui/panel, one column on every size: a bottom sheet on
@@ -28,7 +28,7 @@ import { Btn } from '@onengo/web-kit';
  */
 @Component({
   selector: 'app-record-panel',
-  imports: [Btn, ListDetailSheet, ListCreateSheet, ListCreateStepperSheet, MobileFormSheet, CfForm, RowMenu, RecordShare, TranslatePipe],
+  imports: [Btn, ConfirmDialog, ListDetailSheet, ListCreateSheet, ListCreateStepperSheet, MobileFormSheet, CfForm, RowMenu, RecordShare, TranslatePipe],
   styleUrl: '../ui/styles/na-list-dashboard.css',
   styles: `
     .record-panel__workflows {
@@ -96,6 +96,15 @@ import { Btn } from '@onengo/web-kit';
       font-weight: 600;
       color: var(--secondary-700);
     }
+    .record-panel__approval {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0 0;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--secondary-800);
+    }
     .record-panel__confirm {
       margin: 0 0 12px;
       font-size: 0.85rem;
@@ -161,7 +170,7 @@ import { Btn } from '@onengo/web-kit';
           }
           @if (r.pending; as p) {
             <div detailViewExtras>
-              <article class="list-detail-sections__item" role="status">
+              <article class="record-panel__approval" role="status">
                 <div>{{ approvalSummary(spec, p) }}</div>
                 @if (p.canDecide) {
                   <div class="app-btn-group">
@@ -193,7 +202,7 @@ import { Btn } from '@onengo/web-kit';
                 }
               }
               @for (a of configured(); track a.key) {
-                <button appBtn type="button" [disabled]="r.busy" (click)="start(a)">
+                <button [appBtn]="a.primary ? 'primary' : ''" type="button" [disabled]="r.busy" (click)="start(a)">
                   {{ a.label }}
                 </button>
               }
@@ -205,17 +214,17 @@ import { Btn } from '@onengo/web-kit';
           <app-record-share />
         }
 
-        <app-mobile-form-sheet
-          [open]="deleting()"
-          [title]="'ui.records.deleteTitle' | t: { name: r.record ? recordTitle(spec, r.record) : '' }"
-          [error]="deleteError()"
-          [saving]="deleteBusy()"
-          [showDefaultFooter]="false"
-          (dismissed)="cancelDelete()">
-          <p class="record-panel__confirm">{{ 'ui.records.deleteNote' | t }}</p>
-          <button appBtn sheetFooterActions type="button" [disabled]="deleteBusy()" (click)="cancelDelete()">{{ 'ui.common.cancel' | t }}</button>
-          <button appBtn="primary" sheetFooterActions type="button" [disabled]="deleteBusy()" (click)="confirmDelete()">{{ (deleteBusy() ? 'ui.common.submitting' : 'ui.records.delete') | t }}</button>
-        </app-mobile-form-sheet>
+        @if (deleting()) {
+          <app-confirm-dialog
+            [title]="'ui.records.deleteTitle' | t: { name: r.record ? recordTitle(spec, r.record) : '' }"
+            [text]="'ui.records.deleteNote' | t"
+            [confirmLabel]="(deleteBusy() ? 'ui.common.submitting' : 'ui.records.delete') | t"
+            [cancelLabel]="'ui.common.cancel' | t"
+            [busy]="deleteBusy()"
+            [error]="deleteError()"
+            (confirm)="confirmDelete()"
+            (cancel)="cancelDelete()" />
+        }
 
         @if (step(); as s) {
           <app-list-create-sheet
@@ -282,10 +291,10 @@ import { Btn } from '@onengo/web-kit';
               [title]="'ui.records.createTitle' | t: { type: spec.type.label.toLocaleLowerCase() }"
               [saving]="r.busy"
               [stepLabel]="spec.createSteps[state.createStep]!.label"
-              [stepIndex]="state.createStep"
+              [stepIndex]="shownStepPosition()"
               [columns]="layout().columns"
               [fullWidth]="layout().fullWidth"
-              [stepCount]="spec.createSteps.length"
+              [stepCount]="shownSteps().length"
               [fields]="formFields()"
               [values]="r.values"
               [errors]="r.errors"
@@ -369,6 +378,10 @@ export class RecordPanel {
   readonly models = computed<FieldModel[]>(() => (this.rec.snapshot() ? this.rec.session.fields() : []));
   /** The wide-screen layout of whichever form is open; phones draw one column regardless. */
   readonly layout = computed<FormLayout>(() => (this.rec.snapshot() ? this.rec.session.formLayout() : { columns: 1, fullWidth: [] }));
+  /** The create steps still to go through, as indexes into the list view's steps; a step with a false `visibleWhen` is left out. */
+  readonly shownSteps = computed(() => (this.rec.snapshot() ? this.rec.session.shownCreateSteps() : []));
+  /** Where the open create step sits among the shown ones, from 0. */
+  readonly shownStepPosition = computed(() => Math.max(0, this.shownSteps().indexOf(this.store.state()?.createStep ?? 0)));
   readonly formFields = computed(() =>
     this.models().map((m): CfFieldDef => {
       const p = this.rec.session.picker(m);
@@ -392,9 +405,13 @@ export class RecordPanel {
         if (message) this.noticeTimer = setTimeout(() => this.notice.set(''), 5000);
       });
     });
+    // The snapshot is replaced on every keystroke in a form, so depend on the id and type through computeds;
+    // those only notify when the value changes, which keeps the link from being re-fetched while editing.
+    const openId = computed(() => this.rec.snapshot()?.record?.id);
+    const openType = computed(() => this.store.spec()?.type.key);
     effect(() => {
-      const id = this.rec.snapshot()?.record?.id;
-      const type = this.store.spec()?.type.key;
+      const id = openId();
+      const type = openType();
       untracked(() => void this.loadPublicLink(type, id));
     });
     effect(() => {
@@ -488,15 +505,17 @@ export class RecordPanel {
 
   createBack(): void {
     const s = this.store.state()!;
-    if (s.createStep === 0) this.store.intents.closeCreate();
-    else this.store.intents.setCreateStep(s.createStep - 1);
+    const before = this.shownSteps().filter((i) => i < s.createStep).at(-1);
+    if (before === undefined) this.store.intents.closeCreate();
+    else this.store.intents.setCreateStep(before);
   }
 
   createNext(): void {
     const spec = this.store.spec()!;
     const s = this.store.state()!;
-    if (spec.createSteps.length && s.createStep < spec.createSteps.length - 1) {
-      if (this.rec.session.check(this.models())) this.store.intents.setCreateStep(s.createStep + 1);
+    const after = this.shownSteps().find((i) => i > s.createStep);
+    if (spec.createSteps.length && after !== undefined) {
+      if (this.rec.session.check(this.models())) this.store.intents.setCreateStep(after);
     } else void this.rec.session.create(this.models());
   }
 }

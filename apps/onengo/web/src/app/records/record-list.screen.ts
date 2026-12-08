@@ -97,6 +97,7 @@ import { RecordStore } from './record-store';
               [title]="spec.filterSheetTitle"
               [fields]="filterFieldDefs()"
               [initialValues]="filterValues()"
+              [titles]="store.titles()"
               (closed)="store.intents.closeFilters()"
               (applied)="applyFilters($event)"
               (reset)="store.intents.clearFilters()">
@@ -159,7 +160,7 @@ export class RecordListScreen {
     const spec = this.store.spec()!;
     return spec.sortable.map((key) => ({ key, label: labelOf(spec.type, key) }));
   });
-  readonly filterFieldDefs = computed(() => filterFields(this.store.spec()!.filters));
+  readonly filterFieldDefs = computed(() => filterFields(this.store.spec()!.filters, (s) => this.store.pickerSource(s)));
   readonly filterValues = computed(() => criteriaToSheetValues(this.store.spec()!.filters, this.store.state()!.criteria));
   /** The list's ⋮: Select first, then import and export. */
   readonly menu = computed(() => [...this.bulk.menu(), ...this.store.listMenu()]);

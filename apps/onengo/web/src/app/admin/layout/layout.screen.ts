@@ -205,7 +205,7 @@ import { LayoutStore } from './layout-store';
             <label class="layout__add">
               {{ 'ui.admin.layout.addRecord' | t }}
               <select (change)="addRecord($event)">
-                <option value=""></option>
+                <option value="" disabled selected>{{ 'ui.placeholder.selectRecordType' | t }}</option>
                 @for (choice of store.recordChoices(); track choice.key) {
                   <option [value]="choice.key">{{ choice.label }}</option>
                 }

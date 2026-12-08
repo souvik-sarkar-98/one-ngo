@@ -347,13 +347,14 @@ export class PgMigrationStore implements MigrationStore {
     const like = `%${page.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const where = sql<boolean>`a.profile_id = ${profileId} and (${page.q} = '' or lower(a.path) like lower(${like}) escape '\\')`;
     const total = await sql<{ n: number }>`select count(*)::int as n from migration_attachment a where ${where}`.execute(pg(tx));
-    const rows = await sql<{ id: string; path: string; size: string; mime: string; used: boolean }>`
-      select a.id, a.path, a.size, f.mime, (f.record_id is not null) as used
+    const rows = await sql<{ id: string; path: string; size: string; mime: string; used: number }>`
+      select a.id, a.path, a.size, f.mime,
+             ((select count(*) from file_link l where l.file_id = f.id) + (case when f.record_id is null then 0 else 1 end))::int as used
         from migration_attachment a join file_object f on f.id = a.file_id
        where ${where}
        order by lower(a.path), a.id
        limit ${page.limit} offset ${page.offset}`.execute(pg(tx));
-    return { total: total.rows[0]?.n ?? 0, items: rows.rows.map((r) => ({ id: r.id, path: r.path, size: Number(r.size), mime: r.mime, usedBy: r.used ? 1 : 0 })) };
+    return { total: total.rows[0]?.n ?? 0, items: rows.rows.map((r) => ({ id: r.id, path: r.path, size: Number(r.size), mime: r.mime, usedBy: r.used })) };
   }
 
   async attachmentsByPath(tx: Tx, profileId: string, lowerPaths: string[]): Promise<Map<string, AttachmentInfo>> {
@@ -361,7 +362,15 @@ export class PgMigrationStore implements MigrationStore {
     const rows = await pg(tx)
       .selectFrom('migration_attachment as a')
       .innerJoin('file_object as f', 'f.id', 'a.file_id')
-      .select(['a.id', 'a.path', 'a.file_id', 'a.size', 'a.uploaded_by', 'f.mime', 'f.record_id'])
+      .select([
+        'a.id',
+        'a.path',
+        'a.file_id',
+        'a.size',
+        'a.uploaded_by',
+        'f.mime',
+        sql<boolean>`(f.record_id is not null or exists (select 1 from file_link l where l.file_id = f.id))`.as('linked'),
+      ])
       .where('a.profile_id', '=', profileId)
       .where('f.deleted_at', 'is', null)
       .where(sql<boolean>`lower(a.path) = any(${lowerPaths}::text[])`)
@@ -369,7 +378,7 @@ export class PgMigrationStore implements MigrationStore {
     return new Map(
       rows.map((r) => [
         r.path.toLowerCase(),
-        { id: r.id, path: r.path, fileId: r.file_id, size: Number(r.size), mime: r.mime, uploadedBy: r.uploaded_by, recordId: r.record_id },
+        { id: r.id, path: r.path, fileId: r.file_id, size: Number(r.size), mime: r.mime, uploadedBy: r.uploaded_by, linked: r.linked },
       ]),
     );
   }

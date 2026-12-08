@@ -147,6 +147,23 @@ export function kindPageCopy(kind: DefinitionKind): { titleKey: string; hintKey:
   };
 }
 
+/** The Home page's key. It is always a page: it is listed first, and no one can add it, delete it or turn it off. */
+export const HOME_PAGE_KEY = 'home';
+
+/** Whether this entry is the Home page, the page the app shows first. */
+export const isHomePage = (item: Pick<CatalogueItem, 'kind' | 'key'>): boolean => item.kind === 'page' && item.key === HOME_PAGE_KEY;
+
+/** Home before it has been saved: the app shows its built-in widgets until someone starts it. */
+export const isUnstartedHome = (item: Pick<CatalogueItem, 'kind' | 'key' | 'publishedVersion' | 'draftVersion'>): boolean =>
+  isHomePage(item) && !item.publishedVersion && !item.draftVersion;
+
+/** The catalogue with Home always in the pages, even before it is saved. */
+export function withHomePage(items: CatalogueItem[]): CatalogueItem[] {
+  if (items.some(isHomePage)) return items;
+  const home: CatalogueItem = { kind: 'page', key: HOME_PAGE_KEY, label: t('ui.nav.home'), publishedVersion: null, draftVersion: null, owner: 'tenant', moduleKey: null };
+  return [...items, home];
+}
+
 export const originOf = (item: CatalogueItem): Origin => (item.owner === 'base' ? 'module' : 'organisation');
 
 export function originLabel(item: CatalogueItem): string {
@@ -155,6 +172,7 @@ export function originLabel(item: CatalogueItem): string {
 
 export function stateLabel(item: CatalogueItem): string {
   if (item.disabled) return t('ui.builder.catalogue.turnedOff');
+  if (isUnstartedHome(item)) return t('ui.builder.catalogue.notStarted');
   const parts: string[] = [];
   if (item.publishedVersion) parts.push(t('ui.common.version', { version: item.publishedVersion }));
   if (item.draftVersion) parts.push(t('ui.builder.draftVersion', { version: item.draftVersion }));
@@ -185,6 +203,7 @@ const stateRank = (i: CatalogueItem) => (i.draftVersion ? 0 : 1);
 /** The definitions the chip, search and filters keep, sorted; by kind then name when no sort is chosen. */
 export function filterCatalogue(items: CatalogueItem[], a: CatalogueAddress): CatalogueItem[] {
   const q = a.q.toLowerCase();
+  const homeFirst = (x: CatalogueItem, y: CatalogueItem) => Number(isHomePage(y)) - Number(isHomePage(x));
   const kept = items.filter(
     (i) =>
       (!a.kind || i.kind === a.kind) &&
@@ -195,7 +214,7 @@ export function filterCatalogue(items: CatalogueItem[], a: CatalogueAddress): Ca
   const byName = (x: CatalogueItem, y: CatalogueItem) => labelOf(x).localeCompare(labelOf(y));
   const compare: Record<string, (x: CatalogueItem, y: CatalogueItem) => number> = {
     label: byName,
-    kind: (x, y) => rank(x.kind) - rank(y.kind) || byName(x, y),
+    kind: (x, y) => rank(x.kind) - rank(y.kind) || homeFirst(x, y) || byName(x, y),
     key: (x, y) => x.key.localeCompare(y.key),
     state: (x, y) => stateRank(x) - stateRank(y) || byName(x, y),
   };
@@ -212,7 +231,7 @@ export const DELETABLE_KINDS: readonly DefinitionKind[] = ['page', 'template', '
 
 /** Whether the organisation may delete this published definition: its own, of a deletable kind, and not the home page. */
 export const canDelete = (item: Pick<CatalogueItem, 'kind' | 'key' | 'owner' | 'publishedVersion'>): boolean =>
-  DELETABLE_KINDS.includes(item.kind) && item.owner !== 'base' && !!item.publishedVersion && !(item.kind === 'page' && item.key === 'home');
+  DELETABLE_KINDS.includes(item.kind) && item.owner !== 'base' && !!item.publishedVersion && !isHomePage(item);
 
 /** The base layer's own definitions are part of the app; only a module's definitions can be turned off. */
 const PLATFORM_MODULE = 'platform';
@@ -226,6 +245,8 @@ export const canTurnOff = (item: Pick<CatalogueItem, 'owner' | 'moduleKey'>): bo
  */
 export function rowActions(item: CatalogueItem, canPublish: boolean): { id: CatalogueAction; label: string }[] {
   const out: { id: CatalogueAction; label: string }[] = [{ id: 'open', label: t('ui.builder.catalogue.open') }];
+  // Unsaved Home has no history, and nothing to copy or delete; opening it starts it.
+  if (isUnstartedHome(item)) return out;
   if (item.disabled) {
     if (canPublish) out.push({ id: 'enable', label: t('ui.builder.catalogue.turnOn') });
     return out;
@@ -250,7 +271,7 @@ export function catalogueRow(item: CatalogueItem, canPublish: boolean): RowView 
     title: labelOf(item),
     subtitle: `${kindName(item.kind)} · ${item.key}`,
     meta: originLabel(item),
-    ...(state && { badge: { label: state, tone: item.disabled ? 'neutral' : item.draftVersion ? 'warning' : 'success' } }),
+    ...(state && { badge: { label: state, tone: item.disabled || isUnstartedHome(item) ? 'neutral' : item.draftVersion ? 'warning' : 'success' } }),
     cells: [
       { key: 'label', label: t('ui.builder.name'), value: labelOf(item) },
       { key: 'kind', label: t('ui.builder.kindLabel'), value: kindName(item.kind) },

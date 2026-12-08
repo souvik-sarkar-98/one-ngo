@@ -59,6 +59,7 @@ export class PgFileCatalog implements FileCatalog {
       .where('tenant_id', '=', APP_TENANT)
       .where('id', 'in', ids)
       .where('record_id', 'is', null)
+      .where(sql<boolean>`not exists (select 1 from file_link l where l.file_id = file_object.id)`)
       .where('deleted_at', 'is', null)
       .returning(['id', 'storage_key', 'store_ref'])
       .execute();
@@ -78,7 +79,8 @@ export class PgFileCatalog implements FileCatalog {
           .where('f.created_at', '<', sql<Date>`now() - make_interval(hours => ${unlinkedHours})`)
           .where(({ not, or, exists, selectFrom, lit }) =>
             not(
-              or([
+              or(              [
+                exists(selectFrom('file_link as l').select(lit(1).as('one')).whereRef('l.file_id', '=', 'f.id')),
                 exists(
                   selectFrom('record_import as i')
                     .select(lit(1).as('one'))

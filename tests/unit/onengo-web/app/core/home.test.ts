@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupCard } from '../../../../../apps/onengo/web/src/app/core/groups';
-import { filterGroups, filterTasks, taskAreas, taskCards } from '../../../../../apps/onengo/web/src/app/core/home';
-import { planWidget, type PlannedWidget } from '../../../../../apps/onengo/web/src/app/core/pages';
+import { filterGroups, filterTasks, isMoney, metricSections, numberIcon, taskAreas, taskCards } from '../../../../../apps/onengo/web/src/app/core/home';
+import { formatMoney } from '../../../../../apps/onengo/web/src/app/core/i18n/i18n';
+import { formatWholeMoney, planWidget, type PlannedWidget } from '../../../../../apps/onengo/web/src/app/core/pages';
 
 const widgets: PlannedWidget[] = [
   { id: 'w0', kind: 'groups' },
@@ -46,6 +47,65 @@ describe('task-card widgets in a page plan', () => {
     const w = { type: 'wizards' as const, label: 'Spending', items: [{ label: 'Claim', to: '/records/expenseClaim?create=new' }, { label: 'Away', to: 'https://example.org' }] };
     expect(planWidget(null, 'fundraising', w, 2)).toEqual({ id: 'w2', kind: 'wizards', label: 'Spending', items: [{ label: 'Claim', to: '/records/expenseClaim?create=new' }] });
     expect(planWidget(null, 'fundraising', { ...w, items: [w.items[1]!] }, 0)).toBeNull();
+  });
+});
+
+describe('Home metric groups', () => {
+  const n = (label: string, group?: string) => ({ label, group });
+
+  it('put the numbers of one group together under its heading, where the first of them is', () => {
+    const items = [n('A'), n('B', 'Org metrics'), n('C'), n('D', 'Org metrics'), n('E')];
+    expect(metricSections(items)).toEqual([
+      { heading: '', items: [n('A')] },
+      { heading: 'Org metrics', items: [n('B', 'Org metrics'), n('D', 'Org metrics')] },
+      { heading: '', items: [n('C'), n('E')] },
+    ]);
+  });
+
+  it('keep numbers with no group as one run in page order, without a heading', () => {
+    expect(metricSections([n('A'), n('B')])).toEqual([{ heading: '', items: [n('A'), n('B')] }]);
+    expect(metricSections([])).toEqual([]);
+  });
+
+  it('keep two groups apart', () => {
+    expect(metricSections([n('A', 'X'), n('B', 'Y'), n('C', 'X')])).toEqual([
+      { heading: 'X', items: [n('A', 'X'), n('C', 'X')] },
+      { heading: 'Y', items: [n('B', 'Y')] },
+    ]);
+  });
+
+  it('reach the plan of a balance, with its group when it has one', () => {
+    expect(planWidget(null, 'home', { type: 'balance', label: 'Available balance', group: 'Org metrics' }, 0)).toEqual({ id: 'w0', kind: 'balance', label: 'Available balance', group: 'Org metrics' });
+    expect(planWidget(null, 'home', { type: 'balance', label: 'Available balance' }, 1)).toEqual({ id: 'w1', kind: 'balance', label: 'Available balance' });
+  });
+});
+
+describe('Home numbers', () => {
+  type Stat = Extract<PlannedWidget, { kind: 'stat' }>;
+  const count = { id: 'c', kind: 'stat', label: 'Donations', recordType: 'donation', money: false } as unknown as Stat;
+  const total = { id: 'm', kind: 'stat', label: 'Pending', recordType: 'donation', money: true } as unknown as Stat;
+  const balance: PlannedWidget = { id: 'b', kind: 'balance', label: 'Available balance' };
+
+  it('are money for the balance and money totals, and counts otherwise', () => {
+    expect([isMoney(balance), isMoney(total), isMoney(count)]).toEqual([true, true, false]);
+  });
+
+  it('get the wallet for money, the records mark for counts and the pending clock for approvals', () => {
+    expect(numberIcon(balance)).toBe('wallet');
+    expect(numberIcon(total)).toBe('wallet');
+    expect(numberIcon(count)).toBe('records');
+    expect(numberIcon({ id: 'a', kind: 'approvals', label: 'Waiting approvals' })).toBe('pending');
+  });
+
+  it('take the icon chosen for a number over the automatic one, and fall back to it when none is chosen', () => {
+    expect(numberIcon({ ...count, icon: 'volunteer_activism' })).toBe('volunteer_activism');
+    expect(numberIcon({ ...total, icon: 'savings' })).toBe('savings');
+    expect(numberIcon(count)).toBe('records');
+  });
+
+  it('drop the paise of whole rupees and keep them when there are some', () => {
+    expect(formatWholeMoney(54037)).toBe(formatMoney(54037).slice(0, -3));
+    expect(formatWholeMoney(342.5)).toBe(formatMoney(342.5));
   });
 });
 

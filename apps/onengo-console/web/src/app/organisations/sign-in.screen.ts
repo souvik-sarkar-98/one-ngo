@@ -108,6 +108,7 @@ export const formatRemaining = (ms: number): string => {
         <label class="check"><input type="checkbox" [(ngModel)]="policy.passwordEnabled">Password sign-in</label>
         <label class="check"><input type="checkbox" [(ngModel)]="policy.emailCodeEnabled">Email code sign-in</label>
         <label>Minimum assurance<select [(ngModel)]="policy.minimumAssurance">
+          <option value="" disabled [selected]="!policy.minimumAssurance">Select minimum assurance</option>
           @for (level of levels; track level.value) { <option [value]="level.value">{{level.label}}</option> }
         </select></label>
         <p class="muted">Passwords can be switched off only while two administrators can still sign in another way.
@@ -142,13 +143,13 @@ export const formatRemaining = (ms: number): string => {
       <section class="card"><h2>{{form.existing ? 'Edit provider ' + form.id : "Add the organisation's own provider"}}</h2>
         <p class="muted">An OpenID Connect provider the organisation runs, such as Microsoft Entra ID, Okta or its own Google Workspace.
           Register the redirect address the main app shows in its settings. A new provider starts switched off.</p>
-        <label>Id (lowercase letters, digits or -)<input [(ngModel)]="form.id" [disabled]="form.existing"></label>
-        <label>Label on the sign-in page<input [(ngModel)]="form.label"></label>
-        <label>Issuer<input [(ngModel)]="form.issuer"></label>
-        <label>Client id<input [(ngModel)]="form.clientId"></label>
+        <label>Id (lowercase letters, digits or -)<input placeholder="Enter id, such as okta" [(ngModel)]="form.id" [disabled]="form.existing"></label>
+        <label>Label on the sign-in page<input placeholder="Enter label, such as Staff sign-in" [(ngModel)]="form.label"></label>
+        <label>Issuer<input placeholder="Enter issuer address" [(ngModel)]="form.issuer"></label>
+        <label>Client id<input placeholder="Enter client id" [(ngModel)]="form.clientId"></label>
         <label>Client secret<input type="password" autocomplete="new-password" [(ngModel)]="form.clientSecret"
           [placeholder]="form.existing ? 'Stored. Leave empty to keep it.' : ''"></label>
-        <label>Email domains it may sign in (comma separated)<input [(ngModel)]="form.domains"></label>
+        <label>Email domains it may sign in (comma separated)<input placeholder="Enter domains, separated by commas" [(ngModel)]="form.domains"></label>
         <button appBtn="primary" [disabled]="!canStage()" (click)="saveProvider()">Add provider change</button>
         @if (form.existing) { <button appBtn (click)="form = blank()">Cancel</button> }
       </section>
@@ -164,7 +165,7 @@ export const formatRemaining = (ms: number): string => {
               <tr><td>{{item.label}}</td><td>{{item.from}}</td><td><b>{{item.to}}</b></td></tr>
             }</tbody>
           </table>
-          <label>One reason for all changes (kept in the audit)<textarea rows="2" [(ngModel)]="reason"></textarea></label>
+          <label>One reason for all changes (kept in the audit)<textarea placeholder="Enter a reason" rows="2" [(ngModel)]="reason"></textarea></label>
           @if (windowOpen()) {
             <p class="muted" role="status">Verified. Valid for {{remaining()}}. The server applies all of these together or none.</p>
           } @else {
@@ -184,9 +185,10 @@ export const formatRemaining = (ms: number): string => {
       @if (optIns[id]; as o) {
         <label class="check"><input type="checkbox" [(ngModel)]="o.enabled">Offered on the sign-in page</label>
         <label>Assurance it gives<select [(ngModel)]="o.assurance">
+          <option value="" disabled [selected]="!o.assurance">Select assurance</option>
           @for (level of levels; track level.value) { <option [value]="level.value">{{level.label}}</option> }
         </select></label>
-        <label>Only these email domains (comma separated, empty for no extra limit)<input [(ngModel)]="o.domains"></label>
+        <label>Only these email domains (comma separated, empty for no extra limit)<input placeholder="Enter domains, or leave empty for no limit" [(ngModel)]="o.domains"></label>
         <button appBtn="primary" [disabled]="!canStage()" (click)="saveOptIn(id)">Add opt-in change</button>
       }
     </ng-template>

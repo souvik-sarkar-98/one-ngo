@@ -24,7 +24,10 @@ export interface FieldDef {
   label: string;
   type: FieldType;
   required?: boolean;
-  choices?: { value: string; label: string }[];
+  /** Required on the move that makes this hold; the form asks for it then. The server's rules enforce it. */
+  requiredWhen?: string;
+  /** `visibleWhen` offers the option only while it holds for the record being filled in. */
+  choices?: { value: string; label: string; visibleWhen?: string }[];
   referenceType?: string;
   min?: number;
   max?: number;
@@ -38,8 +41,8 @@ export interface FieldDef {
   visibleWhen?: string;
   editableWhen?: string;
   /** Filled from the record chosen in a reference field of this record type whenever that choice changes. */
-  copyFrom?: { reference: string; field: string };
-  /** A suggestion for an editable text field from other fields; the form fills it until the person types their own value. */
+  copyFrom?: { reference: string; field: string; autoSync?: boolean };
+  /** A suggestion for an editable text or choice field from other fields; the form fills it until the person types their own value. */
   defaultFrom?: string;
   /** A boolean field's starting value on a new record, for example true for a box that starts ticked. */
   defaultValue?: boolean;
@@ -111,6 +114,8 @@ export interface ListViewDef {
     shared?: boolean;
     /** Fixed field condition for this chip, for example `{ donorType: { eq: 'guest' } }`. */
     filters?: Record<string, FieldFilter>;
+    /** Table columns while this chip is active, in place of the list's columns (wide screens). */
+    columns?: string[];
     permission?: string;
   }[];
   defaultChip?: string;
@@ -119,7 +124,7 @@ export interface ListViewDef {
   detail?: { sections: ListViewSection[] };
   create?: {
     fields?: string[];
-    steps?: { key: string; label: string; fields: string[] }[];
+    steps?: { key: string; label: string; fields: string[]; visibleWhen?: string }[];
     columns?: FormColumns;
     fullWidth?: string[];
     presets?: { param: string; field: string }[];
@@ -247,6 +252,7 @@ export interface RuntimeAction {
   key: string;
   recordType: string;
   label: string;
+  primary?: boolean;
   placement: ActionPlacement[];
   when?: string;
   permission?: string;
@@ -258,6 +264,8 @@ export interface RuntimeAction {
 
 export interface WidgetView {
   chip?: string;
+  /** Only records in any of these statuses; narrows the chip's statuses when it has them. */
+  statusIn?: string[];
   filters?: Record<string, FieldFilter>;
   owner?: 'me';
 }
@@ -265,7 +273,7 @@ export interface WidgetView {
 /** `index` is the widget's place in the published page, sent back when asking for its counts. */
 export type PageWidget = { index?: number; permission?: string } & (
   | { type: 'groups' }
-  | { type: 'stat'; label: string; recordType: string; view?: WidgetView; measure: 'count' | 'sum'; field?: string }
+  | { type: 'stat'; label: string; recordType: string; view?: WidgetView; measure: 'count' | 'sum'; field?: string; group?: string; icon?: string }
   | {
       type: 'chart';
       label: string;
@@ -279,6 +287,8 @@ export type PageWidget = { index?: number; permission?: string } & (
   | { type: 'list'; label: string; listView: string; view?: WidgetView; limit: number }
   | { type: 'links'; label: string; items: { label: string; to: string; permission?: string }[] }
   | { type: 'wizards'; label: string; items: { label: string; to: string; permission?: string }[] }
+  | { type: 'approvals'; label: string }
+  | { type: 'balance'; label: string; group?: string }
 );
 
 export interface PageDef {

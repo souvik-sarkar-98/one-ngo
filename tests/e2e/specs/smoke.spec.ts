@@ -59,7 +59,7 @@ test('MT-DON-02 Viewer can read donors and donations and cannot change them', as
   await expect(newRecord(page, 'Donation')).toHaveCount(0);
   await page.getByText('Ravi Kumar').first().click();
   const donation = page.getByRole('dialog');
-  for (const action of ['Mark as paid', 'Cancel', 'Send reminder', label('ui.common.edit')]) {
+  for (const action of ['Mark as paid', 'Mark Cancelled', 'Send reminder', label('ui.common.edit')]) {
     await expect(donation.getByRole('button', { name: action, exact: true })).toHaveCount(0);
   }
 });
@@ -85,7 +85,7 @@ test('MT-DON-08 and MT-DON-12 Finance marks a donation paid and a receipt is iss
   await page.goto('/records/donation');
   const donorName = `Smoke donor ${Date.now()}`;
 
-  await test.step('MT-DON-08 mark a raised donation paid', async () => {
+  await test.step('MT-DON-08 mark a pending donation paid', async () => {
     const dialog = page.getByRole('dialog', { name: label('ui.records.createTitle', { type: 'donation' }) });
     await newRecord(page, 'Donation').click();
     await dialog.getByLabel('Donor name').fill(donorName);
@@ -117,7 +117,7 @@ test('MT-KEY-01 an API key secret works once, then revoke refuses it', async ({ 
   const create = page.getByRole('dialog', { name: label('ui.crumbs.newApiKey') });
   await create.getByLabel(label('ui.admin.keys.col.name')).fill(keyName);
   await create.getByRole('combobox', { name: label('ui.admin.keys.role') }).click();
-  await page.getByRole('option', { name: 'Viewer', exact: true }).click();
+  await page.getByRole('option', { name: 'Donations Viewer', exact: true }).click();
   await create.getByRole('button', { name: label('ui.admin.keys.create'), exact: true }).click();
 
   const created = page.getByRole('dialog', { name: label('ui.admin.keys.created') });

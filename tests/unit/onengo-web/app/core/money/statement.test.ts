@@ -15,6 +15,8 @@ const line = (c: Partial<StatementLine> = {}): StatementLine => ({
   sourceRecordId: 'r1',
   sourceRecordType: 'donation',
   sourceRecordNumber: 'DON/26-27/00001',
+  transferId: null,
+  evidenceFileId: null,
   ...c,
 });
 
@@ -58,6 +60,11 @@ describe('a statement line', () => {
     expect(sourceLink(line())).toEqual({ type: 'donation', id: 'r1' });
     expect(sourceLink(line({ sourceRecordId: null, sourceRecordType: null, kind: 'manual' }))).toBeNull();
     expect(statementRow(line()).reference).toBe('DON/26-27/00001');
+  });
+
+  it('offers the evidence of a transfer, and nothing for a line without one', () => {
+    expect(statementRow(line({ kind: 'transfer', transferId: 't1', evidenceFileId: 'f1' })).evidenceFileId).toBe('f1');
+    expect(statementRow(line({ kind: 'transfer', transferId: 't1' })).evidenceFileId).toBeNull();
   });
 
   it('says what it is when it has no memo', () => {

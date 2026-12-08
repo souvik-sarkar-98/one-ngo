@@ -1,0 +1,9 @@
+{
+  "key": "printMembershipReceipt",
+  "hidden": false,
+  "recordType": "membershipFee",
+  "label": "Print receipt",
+  "placement": ["panel", "row"],
+  "when": "status == 'paid'",
+  "steps": [{ "type": "openReceipt" }]
+}

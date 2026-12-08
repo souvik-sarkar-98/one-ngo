@@ -119,6 +119,7 @@ describe('Donations module 0.4.4', () => {
     await w.platform.db.withTenant(w.ngoA, (tx) =>
       tx.query(`update role set permissions = '{record:donation:read}', customised = true where key = 'viewer'`),
     );
+    await w.platform.definitions.enableModule(w.as(w.ngoA), (await w.platform.publishShippedModule('members')).manifest);
     await w.platform.definitions.enableModule(w.as(w.ngoA), (await w.platform.publishShippedModule('donations')).manifest);
     const [viewer] = await w.platform.db.withTenant(w.ngoA, (tx) => tx.query<{ permissions: string[] }>(`select permissions from role where key = 'viewer'`));
     expect(viewer!.permissions).toEqual(['record:donation:read']);

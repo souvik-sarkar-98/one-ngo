@@ -1,4 +1,5 @@
 import { formatMoney, t } from '../i18n/i18n';
+import { isUploading } from '../fields/files';
 import type { DetailSection } from '../records/record/present';
 import type { RowView, Tone } from '../rows';
 
@@ -237,6 +238,7 @@ export interface TransferBody {
   date: string;
   reference?: string;
   overrideReason?: string;
+  evidenceFileIds?: string[];
 }
 
 /** The transfer form's starting values: the date today, and the first two accounts when there are two. */
@@ -281,6 +283,8 @@ export function validateTransfer(
   const date = text('date');
   const reference = text('reference');
   const reason = text('overrideReason');
+  const evidence = Array.isArray(values['evidence']) ? values['evidence'].filter((id): id is string => typeof id === 'string') : [];
+  if (evidence.some(isUploading)) issues['evidence'] = t('ui.fields.files.waitForUploads');
   if (!from) issues['from'] = t('ui.records.required', { field: t('ui.money.transferFrom') });
   if (!to) issues['to'] = t('ui.records.required', { field: t('ui.money.transferTo') });
   else if (to === from) issues['to'] = t('ui.money.sameAccount');
@@ -291,5 +295,17 @@ export function validateTransfer(
   if ((askReason || wouldOverdraw(values, accounts)) && !reason) issues['overrideReason'] = t('ui.money.reasonNeeded');
   if (Object.keys(issues).length) return { ok: false, issues };
   const needsReason = askReason || wouldOverdraw(values, accounts);
-  return { ok: true, body: { from, to, amount: decimalOf(paise(amount)), date, ...(reference ? { reference } : {}), ...(needsReason && reason ? { overrideReason: reason } : {}) } };
+  const evidenceFileIds = evidence.filter((id) => !isUploading(id));
+  return {
+    ok: true,
+    body: {
+      from,
+      to,
+      amount: decimalOf(paise(amount)),
+      date,
+      ...(reference ? { reference } : {}),
+      ...(needsReason && reason ? { overrideReason: reason } : {}),
+      ...(evidenceFileIds.length ? { evidenceFileIds } : {}),
+    },
+  };
 }

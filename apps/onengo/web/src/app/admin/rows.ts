@@ -1,4 +1,4 @@
-import type { ApiKey, AuditEntry, ConnectorSummary, DeletedRecord, Delivery, JobRow, RoleSummary } from '../core/admin/admin';
+import type { ApiKey, AuditEntry, ConnectorSummary, DeletedRecord, Delivery, JobRow, OutboxRow, OutboxStatus, RoleSummary } from '../core/admin/admin';
 import { deliveryLabel, kindLabel, summaryState } from '../core/admin/connectors';
 import { binName } from '../core/admin/recycle-bin';
 import { currentTranslator, formatDate, formatNumber, t } from '../core/i18n/i18n';
@@ -260,6 +260,40 @@ export function auditRow(e: AuditEntry, typeLabel: (key: string) => string, now:
     subtitle: `${when} · ${who}`,
     badge: { label: area, tone: 'primary' },
     cells: [cell('when', t('ui.admin.audit.col.when'), when), cell('who', t('ui.admin.audit.col.who'), who), cell('what', t('ui.admin.audit.col.what'), what), cell('area', t('ui.admin.audit.col.area'), area)],
+    actions: [],
+  };
+}
+
+// --------------------------------------------------------------- outbox
+
+export const outboxColumns = (): AdminColumn[] => [
+  col('event', t('ui.admin.outbox.col.event')),
+  col('when', t('ui.admin.outbox.col.when')),
+  col('state', t('ui.admin.outbox.col.state')),
+  col('attempts', t('ui.admin.outbox.col.attempts')),
+  col('error', t('ui.admin.outbox.col.error')),
+];
+
+const OUTBOX_TONE: Record<OutboxStatus, Tone> = { pending: 'warning', processing: 'primary', done: 'success', failed: 'danger' };
+
+/** One background event. Its last error is shown in full on the row; the payload is never sent to this screen. */
+export function outboxRow(e: OutboxRow, now: Date): RowView {
+  const when = noticeTime(e.createdAt, now);
+  const state = t(`ui.admin.outbox.status.${e.status}`);
+  const error = e.lastError ?? '—';
+  return {
+    id: e.id,
+    title: e.type,
+    subtitle: when,
+    lines: e.lastError ? [e.lastError] : [],
+    badge: { label: state, tone: OUTBOX_TONE[e.status] },
+    cells: [
+      cell('event', t('ui.admin.outbox.col.event'), e.type),
+      cell('when', t('ui.admin.outbox.col.when'), when),
+      cell('state', t('ui.admin.outbox.col.state'), state),
+      cell('attempts', t('ui.admin.outbox.col.attempts'), formatNumber(e.attempts)),
+      cell('error', t('ui.admin.outbox.col.error'), error),
+    ],
     actions: [],
   };
 }

@@ -9,7 +9,7 @@
     { "key": "resigned", "label": "Resigned", "final": true }
   ],
   "transitions": [
-    { "key": "deactivate", "label": "Mark inactive", "from": ["active"], "to": "inactive" },
+    { "key": "deactivate", "label": "Mark inactive", "from": ["active"], "to": "inactive", "requiredFields": ["continueDonations"] },
     { "key": "reactivate", "label": "Reactivate", "from": ["inactive"], "to": "active" },
     { "key": "resign", "label": "Record resignation", "from": ["active", "inactive"], "to": "resigned", "requiredFields": ["notes"] }
   ]

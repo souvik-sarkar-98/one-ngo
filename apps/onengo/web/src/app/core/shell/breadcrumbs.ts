@@ -32,6 +32,7 @@ const ADMIN_AREAS: Record<string, string> = {
   connectors: 'connectors',
   'api-keys': 'apiKeys',
   jobs: 'jobs',
+  outbox: 'outbox',
   audit: 'audit',
   settings: 'settings',
   theme: 'theme',
@@ -118,9 +119,15 @@ function settingsCrumb(params: Params): Crumb[] {
   return directoryTrail({ label: t('ui.nav.settings'), href: panel ? '/settings' : undefined }, null, panel ? [{ label: panel }] : []);
 }
 
+/** Home is a destination like Records: its name alone, the same as the heading under the bar. */
+function home(): Crumb[] {
+  return directoryTrail({ label: t('ui.nav.home') }, null, []);
+}
+
 function page(key: string | undefined, defs: RuntimeDefinitions | null): Crumb[] {
+  if (key === 'home') return home();
   const p = defs?.pages?.find((x) => x.key === key);
-  return directoryTrail(p?.key === 'home' ? { label: t('ui.nav.home'), href: '/' } : { label: p?.label ?? key ?? '' }, null, []);
+  return directoryTrail({ label: p?.label ?? key ?? '' }, null, []);
 }
 
 function admin(parts: string[], params: Params, named: Named): Crumb[] {
@@ -207,7 +214,7 @@ export function trail(path: string, params: Params, defs: RuntimeDefinitions | n
   let screenSetsLast = true;
   switch (parts[0]) {
     case undefined:
-      out = directoryTrail({ label: t('ui.nav.home') }, null, []);
+      out = home();
       break;
     case 'records':
       out = records(parts, params, defs, named);

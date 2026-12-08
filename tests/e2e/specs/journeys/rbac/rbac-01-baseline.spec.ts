@@ -64,7 +64,7 @@ test.describe.serial('Role matrix 1: note what the current permission shows', ()
     open = await createRecord(admin, T, { name: `Open ${tag}`, secret: `S-${tag}`, score: 7, locked: `L-${tag}` });
     done = await createRecord(admin, T, { name: `Done ${tag}`, secret: `D-${tag}` });
     await ok(await admin.post(`/api/records/${T}/${done.id}/transitions/finish`, { data: { expectedVersion: done.version } }), 'finish the done record');
-    raised = (await query(admin, 'donation', { statusIn: ['raised'], limit: 1 })).items[0];
+    raised = (await query(admin, 'donation', { statusIn: ['pending'], limit: 1 })).items[0];
     paid = (await query(admin, 'donation', { statusIn: ['paid'], limit: 1 })).items[0];
     ravi = (await query(admin, 'donor', { search: 'Ravi Kumar', limit: 20 })).items.find((d) => d.data['pan'] === 'ABCDE1234F');
   });
@@ -402,7 +402,7 @@ test.describe.serial('Role matrix 1: note what the current permission shows', ()
   });
 
   test('FT-DON-040 Viewer permissions read donations, offer no change, and every change is refused by API', { tag: ['@e2e', '@rbac', '@P0', '@smoke'] }, async () => {
-    test.skip(!raised, 'No Raised donation is loaded.');
+    test.skip(!raised, 'No Pending donation is loaded.');
     const { page, api, allow } = world;
     await allow(viewerLike);
     const donation = (await ok(await api.get(`/api/records/donation/${raised!.id}`), 'read a donation')) as RecordView;

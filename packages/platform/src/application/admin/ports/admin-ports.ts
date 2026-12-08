@@ -61,6 +61,25 @@ export interface AuditAndSettings {
   saveLayout(ctx: TenantContext, body: unknown): Promise<AppearanceLayout>;
 }
 
+export type OutboxStatus = 'pending' | 'processing' | 'done' | 'failed';
+
+/** An outbox event as Administration shows it: no payload, which can hold personal data. */
+export interface OutboxEventRow {
+  id: string;
+  type: string;
+  status: OutboxStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: Date;
+  availableAt: Date;
+  processedAt: Date | null;
+}
+
+/** The organisation's outbox events, newest first. */
+export interface OutboxEvents {
+  list(tenantId: string, filter: { status?: OutboxStatus[]; limit: number; offset: number }): Promise<{ rows: OutboxEventRow[]; total: number }>;
+}
+
 /** API keys: list, create (the token shows once) and revoke. */
 export interface ApiKeyAdmin {
   list(ctx: TenantContext): Promise<ApiKeyView[]>;

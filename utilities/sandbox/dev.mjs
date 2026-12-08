@@ -1,5 +1,5 @@
 /**
- * Starts the sandbox, then the API, web app, user guide, and operator console, with one command.
+ * Starts the sandbox and its inbox web app, then the API, web app, and operator console, with one command.
  *
  *   npm run dev
  *   npm run dev -- --no-sandbox
@@ -21,11 +21,15 @@ import { ensureLocalPostgres } from './local-postgres.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const args = process.argv.slice(2);
-const known = new Set(['--no-console', '--no-sandbox', '--app-port', '--app-web-port', '--console-port', '--console-web-port', '--sandbox-port']);
-const unknown = args.find((arg) => !known.has(arg));
-if (unknown) {
-  console.error(`Unknown option ${unknown}. Use --no-sandbox or --no-console.`);
-  process.exit(1);
+const known = new Set(['--no-console', '--no-sandbox', '--app-port', '--app-web-port', '--console-port', '--console-web-port', '--sandbox-port', '--sandbox-web-port']);
+const valued = new Set(['--app-port', '--app-web-port', '--console-port', '--console-web-port', '--sandbox-port', '--sandbox-web-port']);
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (!known.has(arg)) {
+    console.error(`Unknown option ${arg}. Use --no-sandbox or --no-console.`);
+    process.exit(1);
+  }
+  if (valued.has(arg)) i += 1;
 }
 const noConsole = args.includes('--no-console');
 const noSandbox = args.includes('--no-sandbox');
@@ -35,7 +39,8 @@ const appWebPort = args.includes('--app-web-port') ? args[args.indexOf('--app-we
 const consolePort = args.includes('--console-port') ? args[args.indexOf('--console-port') + 1] : 9090;
 const consoleWebPort = args.includes('--console-web-port') ? args[args.indexOf('--console-web-port') + 1] : 4400;
 const sandboxPort = args.includes('--sandbox-port') ? args[args.indexOf('--sandbox-port') + 1] : 8095;
-console.log(`[dev] Starting with app port ${appPort}, app web port ${appWebPort}, console port ${consolePort}, console web port ${consoleWebPort}, sandbox port ${sandboxPort}.`);
+const sandboxWebPort = args.includes('--sandbox-web-port') ? args[args.indexOf('--sandbox-web-port') + 1] : 4310;
+console.log(`[dev] Starting with app port ${appPort}, app web port ${appWebPort}, console port ${consolePort}, console web port ${consoleWebPort}, sandbox port ${sandboxPort}, sandbox web port ${sandboxWebPort}.`);
 
 const children = [];
 let stopping = false;
@@ -138,6 +143,7 @@ try {
 
 if (!noSandbox) {
   bootApp('one-ngo-sandbox', 'apps/service-sandbox/server', ['--import', 'tsx', 'src/main.ts', '--https-port', String(sandboxPort)], sandboxPort);
+  bootApp('one-ngo-sandbox-web', 'apps/service-sandbox/web', ['scripts/dev.mjs', '--port', String(sandboxWebPort), '--api-port', String(sandboxPort)], sandboxWebPort, 60_000, false);
 }
 
 //-------------------- Start the app and web app. -------------------

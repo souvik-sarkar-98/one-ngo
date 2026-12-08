@@ -3,7 +3,7 @@
   "hidden": false,
   "label": "Membership request",
   "pluralLabel": "Membership requests",
-  "description": "An application to join. Applicants submit it themselves or staff enter it. Once approved and completed, it creates the member and donor profiles for the same person.",
+  "description": "An application to join. Applicants submit it themselves or staff enter it. Once approved and completed, it creates the member profile, and with it a donor profile when donations are on.",
   "titleField": "name",
   "numbering": { "sequence": "membershipRequest", "format": "MREQ/{fy}/{seq:5}", "reset": "fiscal_year" },
   "public": {
@@ -39,6 +39,7 @@
       "key": "name",
       "label": "Full name",
       "type": "text",
+      "placeholder": "Filled from first and last name",
       "calculated": "trim(record.firstName + ' ' + text(record.lastName))",
       "help": "Worked out from the first and last name when saved"
     },
@@ -141,29 +142,31 @@
       "help": "Staff only. Asked for when you click Onboard, after a second manager approves. Choose Add a new person, add the applicant, then select them here."
     },
     {
-      "key": "existingDonor",
-      "label": "Existing donor",
-      "type": "reference",
-      "referenceType": "donor",
-      "help": "Staff only. Set when this person already gives. No new donor profile is created then; update that donor's Person and Monthly donation by hand."
+      "key": "createDonor",
+      "label": "Create a donor profile",
+      "type": "boolean",
+      "defaultValue": true,
+      "help": "Staff only. Ticked by default, so the new member also becomes a donor. Untick if this person already gives, then link them from that donor's page."
     },
     {
       "key": "pan",
       "label": "PAN",
       "type": "text",
+      "placeholder": "ABCDE1234F",
       "maxLength": 10,
       "sensitive": true,
       "pattern": "[A-Z]{5}[0-9]{4}[A-Z]",
       "patternMessage": "Enter the PAN as five letters, four digits and a letter, for example ABCDE1234F.",
-      "help": "Staff only. Copied to the donor profile."
+      "help": "Staff only. Passed to the member and from there to the donor profile."
     },
     {
       "key": "rejectionReason",
       "label": "Reason for dismissing",
       "type": "longText",
+      "placeholder": "Enter reason for dismissing",
       "visibleWhen": "status == 'rejected'",
       "help": "Sent to the applicant by email, so write it for them."
     },
-    { "key": "notes", "label": "Internal notes", "type": "longText", "help": "Staff only. Never sent to the applicant." }
+    { "key": "notes", "label": "Internal notes", "type": "longText", "help": "Staff only. Never sent to the applicant.", "placeholder": "Enter internal notes" }
   ]
 }

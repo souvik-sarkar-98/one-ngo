@@ -5,7 +5,7 @@ import { ApiError } from '../services/api';
 import { I18n, TranslatePipe } from '../services/i18n';
 import { Passkeys, type PasskeyInfo } from '../services/passkeys';
 import { MobileFormSheet } from '../ui/form-panel';
-import { Btn } from '@onengo/web-kit';
+import { Btn, LoadingState } from '@onengo/web-kit';
 
 /**
  * The person's passkeys, opened from the Preferences row: list, save on this
@@ -13,7 +13,7 @@ import { Btn } from '@onengo/web-kit';
  */
 @Component({
   selector: 'app-passkey-manager',
-  imports: [Btn, TranslatePipe, MobileFormSheet],
+  imports: [LoadingState, Btn, TranslatePipe, MobileFormSheet],
   host: { '[class.passkeys--open]': 'open()' },
   styles: `
     :host {
@@ -57,7 +57,7 @@ import { Btn } from '@onengo/web-kit';
       @if (info()) { <div class="notice info" role="status">{{ info() }}</div> }
 
       @if (loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (!list().length) {
         <p class="muted">{{ 'ui.passkeys.none' | t }}</p>
       } @else {
@@ -83,11 +83,11 @@ import { Btn } from '@onengo/web-kit';
           @if (twoStep()) {
             <div class="field">
               <label for="passkey-password">{{ 'ui.auth.password' | t }}</label>
-              <input id="passkey-password" name="passkeyPassword" type="password" autocomplete="current-password" [value]="password()" (input)="password.set(value($event))" required />
+              <input [placeholder]="'ui.auth.passwordPlaceholder' | t" id="passkey-password" name="passkeyPassword" type="password" autocomplete="current-password" [value]="password()" (input)="password.set(value($event))" required />
             </div>
             <div class="field">
               <label for="passkey-code">{{ 'ui.auth.totp' | t }}</label>
-              <input id="passkey-code" name="passkeyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [value]="code()" (input)="code.set(value($event))" required />
+              <input [placeholder]="'ui.auth.totpPlaceholder' | t" id="passkey-code" name="passkeyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [value]="code()" (input)="code.set(value($event))" required />
             </div>
             <p class="muted passkeys__note">{{ 'ui.passkeys.reauthHint' | t }}</p>
           }

@@ -32,6 +32,27 @@ export function jobsParams(a: JobsAddress): Params {
 /** Opening a job pushes; closing it, and the chip and depth, replace. */
 export const jobsPushes = (a: JobsAddress, b: JobsAddress) => !a.job && !!b.job;
 
+/** `/admin/outbox?status=`: Waiting (not yet delivered), Failed or All, with a depth like the other lists. */
+export const OUTBOX_CHIPS = ['waiting', 'failed', 'all'] as const;
+export type OutboxChip = (typeof OUTBOX_CHIPS)[number];
+
+export interface OutboxAddress {
+  status: OutboxChip;
+  show: number;
+}
+
+const OUTBOX_CHIP = oneOf(OUTBOX_CHIPS);
+
+export function parseOutboxAddress(get: ParamReader): OutboxAddress {
+  return { status: OUTBOX_CHIP.read(get, 'status') ?? 'all', show: SHOW.read(get, 'show') ?? ADMIN_PAGE };
+}
+
+export function outboxParams(a: OutboxAddress): Params {
+  return { status: a.status === 'all' ? null : a.status, ...SHOW.write('show', a.show) };
+}
+
+export const outboxKey = (a: OutboxAddress) => a.status;
+
 export const AUDIT_AREAS = ['records', 'people', 'roles', 'setup', 'connectors', 'apiKeys', 'money', 'files', 'organisation'] as const;
 
 /** `/admin/audit` plus filter parameters: person (a user id or api:<name>), area, record type and date. */

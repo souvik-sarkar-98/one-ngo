@@ -2,9 +2,9 @@
   "key": "donation",
   "hidden": false,
   "recordType": "donation",
-  "initial": "raised",
+  "initial": "pending",
   "states": [
-    { "key": "raised", "label": "Raised" },
+    { "key": "pending", "label": "Pending" },
     { "key": "paid", "label": "Paid", "final": true },
     { "key": "cancelled", "label": "Cancelled", "final": true }
   ],
@@ -12,12 +12,12 @@
     {
       "key": "markPaid",
       "label": "Mark as paid",
-      "from": ["raised"],
+      "from": ["pending"],
       "to": "paid",
       "requiredFields": ["method", "paidOn"],
       "guard": "record.paidOn <= today()",
       "guardMessage": "The payment date cannot be in the future."
     },
-    { "key": "cancel", "label": "Cancel", "from": ["raised"], "to": "cancelled" }
+    { "key": "cancel", "label": "Mark as cancelled", "from": ["pending"], "to": "cancelled" }
   ]
 }

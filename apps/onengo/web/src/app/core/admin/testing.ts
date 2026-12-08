@@ -11,8 +11,8 @@ export function memoryAdmin() {
   const log = (op: string, ...args: unknown[]) => calls.push({ op, args });
   const roles: Omit<RoleSummary, 'members'>[] = [
     { key: 'admin', label: 'Admin', requireTwoStep: true },
-    { key: 'finance', label: 'Finance', requireTwoStep: true },
-    { key: 'viewer', label: 'Viewer', requireTwoStep: false },
+    { key: 'finance', label: 'Donations Manager', requireTwoStep: true },
+    { key: 'viewer', label: 'Donations Viewer', requireTwoStep: false },
   ];
   const keys: ApiKey[] = [{ id: 'k1', name: 'Website form', role: 'finance', feed: null, createdBy: 'u-asha', createdAt: '2026-09-02T00:00:00.000Z', lastUsedAt: null, revokedAt: null }];
   const connectors: ConnectorView[] = [{ key: 'crm', kind: 'webhook', enabled: true, archived: false, configured: true, config: { url: 'https://crm.test/in' }, secrets: ['signingSecret'], oauth: null, updatedBy: 'u-asha', updatedAt: '2026-10-01T00:00:00.000Z' }];
@@ -136,6 +136,10 @@ export function memoryAdmin() {
     async revokeApiKey(id) {
       log('revokeApiKey', id);
       keys.find((k) => k.id === id)!.revokedAt = '2026-10-24T00:00:00.000Z';
+    },
+    async outbox(q) {
+      log('outbox', q);
+      return { items: [], total: 0 };
     },
     async jobs(q) {
       log('jobs', q);

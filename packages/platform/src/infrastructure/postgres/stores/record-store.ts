@@ -19,6 +19,7 @@ import type {
   StoredFile,
 } from '../../../runtime/records/ports/record-store.js';
 import { executorOf, pg } from '../tx.js';
+import { linkFilesTo, linksOfFiles, unlinkFilesFrom } from './file-link-store.js';
 
 export const RECORD_COLUMNS = [
   'id',
@@ -399,30 +400,25 @@ export class PgRecordStore implements RecordStore {
     return req.id;
   }
 
-  files(tx: Tx, ids: string[]): Promise<StoredFile[]> {
-    return pg(tx)
+  async files(tx: Tx, ids: string[]): Promise<StoredFile[]> {
+    if (!ids.length) return [];
+    const rows = await pg(tx)
       .selectFrom('file_object')
-      .select(['id', 'mime', 'size', 'record_id', 'field_key', 'created_by'])
+      .select(['id', 'mime', 'size', 'created_by'])
       .where('tenant_id', '=', TENANT)
       .where('id', '=', anyUuid(ids))
       .where('deleted_at', 'is', null)
       .execute();
+    const links = await linksOfFiles(tx, rows.map((r) => r.id));
+    return rows.map((r) => ({ ...r, links: links.get(r.id) ?? [] }));
   }
 
   async unlinkFiles(tx: Tx, recordId: string, fieldKeys: string[], keep: string[]): Promise<void> {
-    await pg(tx)
-      .updateTable('file_object')
-      .set({ record_id: null, field_key: null })
-      .where('tenant_id', '=', TENANT)
-      .where('record_id', '=', recordId)
-      .where('deleted_at', 'is', null)
-      .where('field_key', '=', sql<string>`any(${fieldKeys}::text[])`)
-      .where(sql<boolean>`not (id = any(${keep}::uuid[]))`)
-      .execute();
+    await unlinkFilesFrom(tx, { kind: 'record', id: recordId }, fieldKeys, keep);
   }
 
-  async linkFiles(tx: Tx, recordId: string, fieldKey: string, ids: string[]): Promise<void> {
-    await pg(tx).updateTable('file_object').set({ record_id: recordId, field_key: fieldKey }).where('tenant_id', '=', TENANT).where('id', '=', anyUuid(ids)).execute();
+  async linkFiles(tx: Tx, recordId: string, fieldKey: string, ids: string[], actorId: string): Promise<void> {
+    await linkFilesTo(tx, { kind: 'record', id: recordId }, fieldKey, ids, actorId);
   }
 
   async userName(tx: Tx, userId: string): Promise<string | undefined> {

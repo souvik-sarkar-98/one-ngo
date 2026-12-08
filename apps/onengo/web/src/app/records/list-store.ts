@@ -1,8 +1,8 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, type ParamMap } from '@angular/router';
 import type { ListLayout, RecordView, RuntimeAction } from '../core/models';
-import type { Viewer } from '../core/records/record/forms';
+import type { FormValues, Viewer } from '../core/records/record/forms';
 import { httpGateway } from '../core/records/gateway/http-gateway';
 import { listLayout, preferredLayout, rememberLayout } from '../core/records/list/layout';
 import type { ListSnapshot } from '../core/records/list/list-controller';
@@ -10,12 +10,14 @@ import { ListSession } from '../core/records/list/list-session';
 import { hasRowActions, openTarget } from '../core/records/record/actions';
 import { transferMenu } from '../core/records/import/import-session';
 import { filterPills } from '../core/records/record/present';
+import { recordSource, referenceTitles } from '../core/records/record/references';
 import { panelRow, rowIntent, tableColumns } from '../core/records/list/rows';
-import { canCreateOn, type ListSpec } from '../core/records/spec';
-import { parseListUrl, type ListState } from '../core/records/list/url';
+import { canCreateOn, type FilterSpec, type ListSpec } from '../core/records/spec';
+import { parseListUrl, type Criteria, type ListState } from '../core/records/list/url';
 import { httpPages } from '../core/http/http-pages';
 import { t } from '../core/i18n/i18n';
-import { pinEntries, pinList } from '../core/pages';
+import { listSpecFor, pinEntries, pinList } from '../core/pages';
+import type { SuggestionSource } from '../core/ui-logic/autocomplete';
 import { Api, ApiError } from '../services/api';
 import type { Notice } from './notice';
 import { Session } from '../services/session';
@@ -58,7 +60,7 @@ export class ListStore {
   });
   readonly columns = computed(() => {
     const spec = this.spec();
-    return spec ? tableColumns(spec, this.wide()) : [];
+    return spec ? tableColumns(spec, this.wide(), this.state()?.chip) : [];
   });
   /** Entries of the list's ⋮ menu: pins, then import and export with their permissions (Select comes from the bulk store). */
   readonly listMenu = computed<{ id: string; label: string }[]>(() => {
@@ -76,10 +78,12 @@ export class ListStore {
     const viewer = this.viewer();
     return spec ? this.rows().items.map((r) => panelRow(spec, r, viewer, chip)) : [];
   });
+  /** Names of the records chosen in reference filters, by id. */
+  readonly titles = signal<Record<string, string>>({});
   readonly pills = computed(() => {
     const spec = this.spec();
     const state = this.state();
-    return spec && state ? filterPills(spec.filters, state.criteria) : [];
+    return spec && state ? filterPills(spec.filters, state.criteria, this.titles()) : [];
   });
 
   /** Search text as typed; both layouts bind their search box to it. */
@@ -99,10 +103,41 @@ export class ListStore {
       void this.list?.fromUrl((n) => p.get(n));
     });
     effect(() => this.search.sync(this.state()?.q ?? ''));
+    effect(() => {
+      const spec = this.spec();
+      const state = this.state();
+      if (spec && state) untracked(() => void this.loadTitles(spec, state.criteria));
+    });
     inject(DestroyRef).onDestroy(() => {
       this.detach.forEach((d) => d());
       this.search.dispose();
     });
+  }
+
+  /** The records a reference filter can pick: those of the referenced type that the person can read. */
+  pickerSource(filter: FilterSpec): SuggestionSource {
+    const target = filter.field.referenceType ? listSpecFor(this.session.defs(), filter.field.referenceType) : null;
+    return target ? recordSource(this.gateway, target, { offerCreate: false }) : { search: async () => [] };
+  }
+
+  /** Names for the records the reference filters of `criteria` choose, the ones not known yet. */
+  private async loadTitles(spec: ListSpec, criteria: Criteria): Promise<void> {
+    const refs = spec.filters.filter((f) => f.kind === 'reference');
+    const values: FormValues = {};
+    for (const f of refs) {
+      const id = criteria[f.field.key];
+      if (typeof id === 'string' && id) values[f.field.key] = id;
+    }
+    if (!Object.keys(values).length) return;
+    const known = this.titles();
+    const { titles } = await referenceTitles(
+      this.gateway,
+      refs.map((f) => f.field),
+      values,
+      (id) => Object.hasOwn(known, id),
+      (type) => listSpecFor(this.session.defs(), type),
+    );
+    this.titles.update((all) => ({ ...all, ...titles }));
   }
 
   /** Runs an action that needs no panel on a listed record; the record store fills this in. */
@@ -124,7 +159,7 @@ export class ListStore {
     const state = this.state();
     if (!spec || !state) return;
     try {
-      this.pinNotice.set({ level: 'success', message: await pinList(this.pages, spec, state, this.listViewKey(spec), everyone) });
+      this.pinNotice.set({ level: 'success', message: await pinList(this.pages, spec, state, this.listViewKey(spec), everyone, this.titles()) });
     } catch (e) {
       this.pinNotice.set({ level: 'error', message: e instanceof ApiError ? e.message : t('ui.pins.failed') });
     }

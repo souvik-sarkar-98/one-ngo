@@ -36,20 +36,20 @@ import { UsedByTab } from './used-by-tab';
               <div class="rt-box">
                 <div class="field">
                   <label for="rt-label">{{ 'ui.builder.name' | t }}</label>
-                  <input id="rt-label" required [value]="b.label" (input)="general({ label: text($event) })" />
+                  <input [placeholder]="'ui.placeholder.enterName' | t" id="rt-label" required [value]="b.label" (input)="general({ label: text($event) })" />
                 </div>
                 <div class="field">
                   <label for="rt-plural">{{ 'ui.builder.recordType.plural' | t }}</label>
-                  <input id="rt-plural" [value]="b.pluralLabel ?? ''" (input)="general({ pluralLabel: text($event) })" />
+                  <input [placeholder]="'ui.placeholder.enterPluralNameSuchAsDonors' | t" id="rt-plural" [value]="b.pluralLabel ?? ''" (input)="general({ pluralLabel: text($event) })" />
                 </div>
                 <div class="field">
                   <label for="rt-desc">{{ 'ui.builder.recordType.description' | t }}</label>
-                  <input id="rt-desc" [value]="b.description ?? ''" (input)="general({ description: text($event) })" />
+                  <input [placeholder]="'ui.placeholder.enterDescription' | t" id="rt-desc" [value]="b.description ?? ''" (input)="general({ description: text($event) })" />
                 </div>
                 <div class="field">
                   <label for="rt-title">{{ 'ui.builder.recordType.titleField' | t }}</label>
                   <select id="rt-title" (change)="general({ titleField: text($event) })">
-                    <option value="" [selected]="!b.titleField">—</option>
+                    <option value="" disabled [selected]="!b.titleField">{{ 'ui.placeholder.selectTitleField' | t }}</option>
                     @for (f of store.fields(); track f.key) { <option [value]="f.key" [selected]="f.key === b.titleField">{{ f.label || f.key }}</option> }
                   </select>
                   <div class="help">{{ 'ui.builder.recordType.titleHint' | t }}</div>
@@ -57,6 +57,7 @@ import { UsedByTab } from './used-by-tab';
                 <div class="field">
                   <label for="rt-visibility">{{ 'ui.builder.recordType.visibility' | t }}</label>
                   <select id="rt-visibility" (change)="general({ visibility: $any(text($event)) })">
+                    <option value="" disabled [selected]="!b.visibility">{{ 'ui.placeholder.selectVisibility' | t }}</option>
                     <option value="organisation" [selected]="b.visibility !== 'restricted'">{{ 'ui.builder.schema.enum.organisation' | t }}</option>
                     <option value="restricted" [selected]="b.visibility === 'restricted'">{{ 'ui.builder.recordType.restricted' | t }}</option>
                   </select>
@@ -74,7 +75,7 @@ import { UsedByTab } from './used-by-tab';
                 }
                 <div class="field">
                   <label for="rt-thanks">{{ 'ui.builder.recordType.publicThanks' | t }}</label>
-                  <input id="rt-thanks" [value]="publicOf().thanks ?? ''" (input)="publicThanks(text($event))" />
+                  <input [placeholder]="'ui.placeholder.enterThankYouMessage' | t" id="rt-thanks" [value]="publicOf().thanks ?? ''" (input)="publicThanks(text($event))" />
                 </div>
                 <label class="rt-switch"><input type="checkbox" role="switch" [checked]="!!publicOf().catalogue" (change)="toggleCatalogue(checked($event))" /> {{ 'ui.builder.recordType.publicCatalogue' | t }}</label>
                 @if (publicOf().catalogue; as catalogue) {
@@ -83,13 +84,13 @@ import { UsedByTab } from './used-by-tab';
                   }
                   <div class="field">
                     <label for="rt-status">{{ 'ui.builder.recordType.publicStatus' | t }}</label>
-                    <input id="rt-status" [value]="catalogue.statusIn.join(', ')" (input)="catalogueStatus(text($event))" />
+                    <input [placeholder]="'ui.placeholder.enterStatusesSeparatedByCommas' | t" id="rt-status" [value]="catalogue.statusIn.join(', ')" (input)="catalogueStatus(text($event))" />
                     <div class="help">{{ 'ui.builder.recordType.publicStatusHint' | t }}</div>
                   </div>
                   <div class="field">
                     <label for="rt-request-type">{{ 'ui.builder.recordType.publicRequest' | t }}</label>
-                    <input id="rt-request-type" [value]="catalogue.request?.recordType ?? ''" (input)="catalogueRequestType(text($event))" />
-                    <input id="rt-request-field" [value]="catalogue.request?.field ?? ''" (input)="catalogueRequestField(text($event))" [attr.aria-label]="'ui.builder.recordType.publicRequestField' | t" />
+                    <input [placeholder]="'ui.placeholder.enterRecordTypeKey' | t" id="rt-request-type" [value]="catalogue.request?.recordType ?? ''" (input)="catalogueRequestType(text($event))" />
+                    <input [placeholder]="'ui.placeholder.enterFieldKey' | t" id="rt-request-field" [value]="catalogue.request?.field ?? ''" (input)="catalogueRequestField(text($event))" [attr.aria-label]="'ui.builder.recordType.publicRequestField' | t" />
                   </div>
                 }
               </div>
@@ -101,7 +102,7 @@ import { UsedByTab } from './used-by-tab';
                   @if (b.numbering; as n) {
                     <div class="field">
                       <label for="rt-format">{{ 'ui.builder.recordType.numberFormat' | t }}</label>
-                      <input id="rt-format" class="rt-code" [value]="n.format" [attr.aria-invalid]="!!formatProblem()" (input)="numbering({ format: text($event) })" />
+                      <input [placeholder]="'ui.placeholder.enterFormatForExampleDNRSeq5' | t" id="rt-format" class="rt-code" [value]="n.format" [attr.aria-invalid]="!!formatProblem()" (input)="numbering({ format: text($event) })" />
                       @if (formatProblem(); as p) {
                         <div class="error" role="alert">{{ p }}</div>
                       } @else if (store.nextNumber(); as next) {
@@ -112,6 +113,7 @@ import { UsedByTab } from './used-by-tab';
                     <div class="field">
                       <label for="rt-reset">{{ 'ui.builder.schema.prop.reset' | t }}</label>
                       <select id="rt-reset" (change)="numbering({ reset: $any(text($event)) })">
+                        <option value="" disabled [selected]="!n.reset">{{ 'ui.placeholder.selectWhenToReset' | t }}</option>
                         <option value="fiscal_year" [selected]="n.reset !== 'never'">{{ 'ui.builder.schema.enum.fiscal_year' | t }}</option>
                         <option value="never" [selected]="n.reset === 'never'">{{ 'ui.builder.schema.enum.never' | t }}</option>
                       </select>

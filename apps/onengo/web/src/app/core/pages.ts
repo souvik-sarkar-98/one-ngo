@@ -1,4 +1,6 @@
+import { shownRecordTypes } from './hidden';
 import { formatMoney, formatNumber, t } from './i18n/i18n';
+import { plural } from './shell/shell';
 import type { FieldFilter, PageDef, PageWidget, RecordQueryBody, RuntimeDefinitions, RuntimeRecordType, WidgetView } from './models';
 import type { RecordsGateway } from './records/gateway/gateway';
 import { criteriaToFilters, mergeFieldFilters, queryBody } from './records/list/query';
@@ -63,11 +65,13 @@ export interface PagesGateway {
 /** One widget of a page, resolved for the person: what to draw and what to ask for. */
 export type PlannedWidget =
   | { id: string; kind: 'groups' }
-  | { id: string; kind: 'stat'; label: string; recordType: string; request: AggregateRequest; money: boolean }
+  | { id: string; kind: 'stat'; label: string; recordType: string; request: AggregateRequest; money: boolean; group?: string; icon?: string }
   | { id: string; kind: 'chart'; label: string; chart: 'bar' | 'line'; recordType: string; request: AggregateRequest; money: boolean }
   | { id: string; kind: 'list'; label: string; spec: ListSpec; query: RecordQueryBody; link: string; pin?: Pin }
   | { id: string; kind: 'links'; label: string; items: { label: string; to: string }[] }
-  | { id: string; kind: 'wizards'; label: string; items: { label: string; to: string }[] };
+  | { id: string; kind: 'wizards'; label: string; items: { label: string; to: string }[] }
+  | { id: string; kind: 'approvals'; label: string }
+  | { id: string; kind: 'balance'; label: string; group?: string };
 
 export interface PagePlan {
   key: string;
@@ -77,7 +81,7 @@ export interface PagePlan {
 
 /** What one widget shows once loaded; the same shape `ui/widget` draws. */
 export type WidgetContent =
-  | { kind: 'stat'; label: string; value: string }
+  | { kind: 'stat'; label: string; value: string; link?: string; icon?: string }
   | { kind: 'chart'; label: string; chart: 'bar' | 'line'; buckets: Bucket[] }
   | { kind: 'list'; label: string; rows: RowView[]; link: string }
   | { kind: 'links'; label: string; items: { label: string; to: string }[] }
@@ -110,7 +114,7 @@ function filtersToCriteria(specs: FilterSpec[], filters: Record<string, FieldFil
     const k = field.key;
     if (kind === 'list' && f.in?.length) c[k] = f.in.map(String);
     else if (kind === 'flag' && typeof f.eq === 'boolean') c[k] = f.eq;
-    else if (kind === 'text' && (f.in?.length || (f.eq !== undefined && f.eq !== null))) c[k] = String(f.in?.[0] ?? f.eq);
+    else if ((kind === 'text' || kind === 'reference') && (f.in?.length || (f.eq !== undefined && f.eq !== null))) c[k] = String(f.in?.[0] ?? f.eq);
     else if (kind === 'range' || kind === 'dateRange') {
       if (f.from !== undefined && f.from !== null) c[`${k}From`] = String(f.from);
       if (f.to !== undefined && f.to !== null) c[`${k}To`] = String(f.to);
@@ -148,21 +152,35 @@ function chipQuery(spec: ListSpec, chipId: string | undefined): Pick<AggregateRe
   };
 }
 
+/** The conditions that name a value; one just added in the Builder, still empty, matches everything. */
+function withValues(filters: Record<string, FieldFilter> | undefined): Record<string, FieldFilter> | undefined {
+  const set = (v: unknown) => v !== undefined && v !== null && v !== '';
+  const kept = Object.entries(filters ?? {}).filter(([, f]) => f.in?.length || set(f.eq) || set(f.from) || set(f.to));
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
+/** The statuses both name; either one alone when the other names none. An empty result matches nothing, which is what a chip and a widget that cannot agree show. */
+export function narrowStatuses(chip: string[] | undefined, view: string[] | undefined): string[] | undefined {
+  if (!view?.length) return chip;
+  return chip ? chip.filter((s) => view.includes(s)) : view;
+}
+
 function viewRequest(spec: ListSpec, view: WidgetView | undefined): Pick<AggregateRequest, 'statusIn' | 'owner' | 'sharedWithMe' | 'filters'> {
-  const out = chipQuery(spec, view?.chip);
-  const filters = mergeFieldFilters(out.filters, view?.filters);
-  return { ...out, ...(view?.owner ? { owner: view.owner } : {}), ...(Object.keys(filters).length ? { filters } : {}) };
+  const { statusIn: chipStatuses, ...out } = chipQuery(spec, view?.chip);
+  const statusIn = narrowStatuses(chipStatuses, view?.statusIn);
+  const filters = mergeFieldFilters(out.filters, withValues(view?.filters));
+  return { ...out, ...(statusIn ? { statusIn } : {}), ...(view?.owner ? { owner: view.owner } : {}), ...(Object.keys(filters).length ? { filters } : {}) };
 }
 
 function planList(id: string, label: string, spec: ListSpec, state: ListState, limit: number, extra: { view?: WidgetView; pin?: Pin; link?: string } = {}): PlannedWidget {
   const query = queryBody(spec, state, 0, limit);
-  const filters = { ...extra.view?.filters, ...query.filters };
+  const filters = { ...withValues(extra.view?.filters), ...query.filters };
   return {
     id,
     kind: 'list',
     label,
     spec,
-    query: { ...query, filters, ...(extra.view?.owner ? { owner: extra.view.owner } : {}) },
+    query: { ...query, ...(extra.view?.statusIn?.length ? { statusIn: narrowStatuses(query.statusIn, extra.view.statusIn) } : {}), filters, ...(extra.view?.owner ? { owner: extra.view.owner } : {}) },
     link: extra.link ?? listAddress(spec, state),
     ...(extra.pin ? { pin: extra.pin } : {}),
   };
@@ -188,9 +206,8 @@ export function planWidget(defs: RuntimeDefinitions | null, page: string, w: Pag
         ...(widget ? { widget } : {}),
       };
       const money = w.measure === 'sum' && isMoney(spec.type, w.field);
-      return w.type === 'stat'
-        ? { id, kind: 'stat', label: w.label, recordType: w.recordType, request, money }
-        : { id, kind: 'chart', label: w.label, chart: w.chart, recordType: w.recordType, request, money };
+      if (w.type === 'chart') return { id, kind: 'chart', label: w.label, chart: w.chart, recordType: w.recordType, request, money };
+      return { id, kind: 'stat', label: w.label, recordType: w.recordType, request, money, ...(w.group ? { group: w.group } : {}), ...(w.icon ? { icon: w.icon } : {}) };
     }
     case 'list': {
       const type = typeOfListView(defs, w.listView);
@@ -208,7 +225,35 @@ export function planWidget(defs: RuntimeDefinitions | null, page: string, w: Pag
       const items = w.items.filter((i) => inApp(i.to));
       return items.length ? { id, kind: 'wizards', label: w.label, items } : null;
     }
+    case 'approvals':
+      return { id, kind: 'approvals', label: w.label };
+    case 'balance':
+      return { id, kind: 'balance', label: w.label, ...(w.group ? { group: w.group } : {}) };
   }
+}
+
+/** Where the approvals and balance summary cards lead. */
+export const APPROVALS_LINK = '/inbox';
+export const BALANCE_LINK = '/accounts';
+/** How many record types the default Home counts: four fill a phone's two-by-two grid. */
+export const DEFAULT_COUNTS = 4;
+
+/**
+ * What Home shows for an organisation that has not published its own Home page: a count of the first few
+ * record types the person can read, the approvals waiting for them, the money balance for people who may see
+ * it, then the record groups. Only the page widgets that exist already; nothing is invented, and a published
+ * Home page replaces all of it.
+ */
+export function defaultHomeWidgets(defs: RuntimeDefinitions | null, money: boolean): PageWidget[] {
+  const counts = shownRecordTypes(defs)
+    .slice(0, DEFAULT_COUNTS)
+    .map((x): PageWidget => ({ type: 'stat', label: plural(x), recordType: x.key, measure: 'count' }));
+  return [
+    ...counts,
+    { type: 'approvals', label: t('ui.home.approvals') },
+    ...(money ? [{ type: 'balance', label: t('ui.home.balance') } as PageWidget] : []),
+    { type: 'groups' },
+  ];
 }
 
 /**
@@ -216,7 +261,13 @@ export function planWidget(defs: RuntimeDefinitions | null, page: string, w: Pag
  * out, and on Home their own pins first. Without a published Home page, Home
  * shows the record groups. Other pages outside the person's audience are null.
  */
-export function planPage(defs: RuntimeDefinitions | null, key: string, roles: readonly string[], pins: readonly Pin[] = []): PagePlan | null {
+export function planPage(
+  defs: RuntimeDefinitions | null,
+  key: string,
+  roles: readonly string[],
+  pins: readonly Pin[] = [],
+  options: { money?: boolean } = {},
+): PagePlan | null {
   const found = defs?.pages?.find((p) => p.key === key);
   const page = found && inAudience(found, roles) ? found : undefined;
   if (key !== HOME_PAGE && !page) return null;
@@ -229,7 +280,8 @@ export function planPage(defs: RuntimeDefinitions | null, key: string, roles: re
             return read ? [planList(`pin:${p.id}`, p.label, read.spec, read.state, PIN_ROWS, { pin: p, link: p.address })] : [];
           })
       : [];
-  const widgets = page ? page.widgets.flatMap((w, i) => planWidget(defs, key, w, i) ?? []) : [{ id: 'groups', kind: 'groups' as const }];
+  const own = page ?? (key === HOME_PAGE && defs ? { widgets: defaultHomeWidgets(defs, !!options.money) } : undefined);
+  const widgets = own ? own.widgets.flatMap((w, i) => planWidget(defs, key, w, i) ?? []) : [{ id: 'groups', kind: 'groups' as const }];
   return { key, label: page?.label ?? '', widgets: [...pinned, ...widgets] };
 }
 
@@ -238,9 +290,15 @@ export function aggregateRequests(plan: PagePlan): { id: string; recordType: str
   return plan.widgets.flatMap((w) => (w.kind === 'stat' || w.kind === 'chart' ? [{ id: w.id, recordType: w.recordType, request: w.request }] : []));
 }
 
+/**
+ * Money on a Home number: whole rupees without the paise (₹54,037), paise only when there are some (₹342.50).
+ * The chart and the statement keep the two decimals of `formatMoney`.
+ */
+export const formatWholeMoney = (n: number): string => formatMoney(n).replace(/[.,]00$/, '');
+
 /** How a widget's numbers are written: money with its symbol, counts plainly. */
 export function widgetFormat(w: PlannedWidget): (n: number) => string {
-  return (w.kind === 'stat' || w.kind === 'chart') && w.money ? formatMoney : (n) => formatNumber(n);
+  return (w.kind === 'stat' || w.kind === 'chart') && w.money ? formatWholeMoney : (n) => formatNumber(n);
 }
 
 /** Chart axes and bar labels, short enough for the axis. */
@@ -261,15 +319,29 @@ export function emptyContent(w: PlannedWidget, defs: RuntimeDefinitions | null):
       return { kind: 'links', label: w.label, items: w.items };
     case 'wizards':
       return { kind: 'wizards', label: w.label, items: w.items };
+    case 'approvals':
+      return { kind: 'stat', label: w.label, value: '', link: APPROVALS_LINK };
+    case 'balance':
+      return { kind: 'stat', label: w.label, value: '', link: BALANCE_LINK };
   }
 }
 
-/** Loads one widget's figures or rows. Groups and links need nothing from the server. */
+/** The organisation's money balance today, as one number; null when the person may not see it. */
+export interface MoneySource {
+  total(): Promise<number | null>;
+}
+
+/** Loads one widget's figures or rows. Groups, links and the approvals count need nothing from the server. */
 export async function loadWidget(
   w: PlannedWidget,
-  gateways: { pages: Pick<PagesGateway, 'aggregate'>; records: Pick<RecordsGateway, 'query'> },
+  gateways: { pages: Pick<PagesGateway, 'aggregate'>; records: Pick<RecordsGateway, 'query'>; money?: MoneySource },
   defs: RuntimeDefinitions | null,
 ): Promise<WidgetContent> {
+  if (w.kind === 'balance') {
+    const total = await gateways.money?.total();
+    if (total === null || total === undefined) throw new Error('The balance is not available.');
+    return { kind: 'stat', label: w.label, value: formatWholeMoney(total), link: BALANCE_LINK };
+  }
   if (w.kind === 'stat' || w.kind === 'chart') {
     const result = await gateways.pages.aggregate(w.recordType, w.request);
     if (w.kind === 'chart') return { kind: 'chart', label: w.label, chart: w.chart, buckets: 'buckets' in result ? result.buckets : [] };
@@ -284,26 +356,26 @@ export async function loadWidget(
 }
 
 /** A name for a pin, from the list's title, chip, search and filters. */
-export function pinLabel(spec: ListSpec, state: ListState): string {
+export function pinLabel(spec: ListSpec, state: ListState, titles: Record<string, string> = {}): string {
   const chip = spec.chips.find((c) => c.id === state.chip);
-  const parts = [spec.title, ...(chip && chip.id !== 'all' ? [chip.label] : []), ...(state.q.trim() ? [`“${state.q.trim()}”`] : []), ...filterPills(spec.filters, state.criteria).map((p) => p.label)];
+  const parts = [spec.title, ...(chip && chip.id !== 'all' ? [chip.label] : []), ...(state.q.trim() ? [`“${state.q.trim()}”`] : []), ...filterPills(spec.filters, state.criteria, titles).map((p) => p.label)];
   const label = parts.join(' · ');
   return label.length > MAX_PIN_LABEL ? `${label.slice(0, MAX_PIN_LABEL - 1)}…` : label;
 }
 
 /** A personal pin for the list as it is shown. */
-export function pinInput(spec: ListSpec, state: ListState, listView: string | undefined): PinInput {
-  return { label: pinLabel(spec, state), listView: listView ?? spec.type.key, address: listAddress(spec, state) };
+export function pinInput(spec: ListSpec, state: ListState, listView: string | undefined, titles: Record<string, string> = {}): PinInput {
+  return { label: pinLabel(spec, state, titles), listView: listView ?? spec.type.key, address: listAddress(spec, state) };
 }
 
 /**
  * The Home page with the list added for everyone, before the record groups,
  * ready to save as a draft. Search and sort are not part of a page widget.
  */
-export function homeWithList(home: PageDef | null, spec: ListSpec, state: ListState, listView: string): PageDef {
+export function homeWithList(home: PageDef | null, spec: ListSpec, state: ListState, listView: string, titles: Record<string, string> = {}): PageDef {
   const filters = criteriaToFilters(spec.filters, state.criteria);
   const view: WidgetView = { ...(state.chip !== spec.defaultChip ? { chip: state.chip } : {}), ...(Object.keys(filters).length ? { filters } : {}) };
-  const widget: PageWidget = { type: 'list', label: pinLabel(spec, state), listView, ...(Object.keys(view).length ? { view } : {}), limit: SHARED_PIN_ROWS };
+  const widget: PageWidget = { type: 'list', label: pinLabel(spec, state, titles), listView, ...(Object.keys(view).length ? { view } : {}), limit: SHARED_PIN_ROWS };
   const page: PageDef = home ?? { key: HOME_PAGE, label: t('ui.nav.home'), widgets: [{ type: 'groups' }] };
   const widgets = page.widgets.map(({ index: _, ...w }) => w as PageWidget);
   const at = widgets.findIndex((w) => w.type === 'groups');
@@ -323,12 +395,13 @@ export async function pinList(
   state: ListState,
   listView: string | undefined,
   everyone: boolean,
+  titles: Record<string, string> = {},
 ): Promise<string> {
   if (everyone && listView) {
-    await gateway.saveHomeDraft(homeWithList(await gateway.homePage(), spec, state, listView));
+    await gateway.saveHomeDraft(homeWithList(await gateway.homePage(), spec, state, listView, titles));
     return t('ui.pins.drafted');
   }
-  const pin = await gateway.addPin(pinInput(spec, state, listView));
+  const pin = await gateway.addPin(pinInput(spec, state, listView, titles));
   return t('ui.pins.pinned', { label: pin.label });
 }
 

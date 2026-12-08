@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Btn, Icon, PageFrame } from '@onengo/web-kit';
+import { Btn, Icon, PageFrame, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { PRODUCT as PRODUCT_NAME } from '../../core/organisation/organisation';
 import { CfForm } from '../../ui/cf-form';
@@ -10,7 +10,7 @@ import { SettingsStore } from './settings-store';
 /** Identity: the logo beside the display name, then the names and default language. The logo is saved on its own; the names are saved to the organisation. */
 @Component({
   selector: 'app-admin-identity',
-  imports: [Btn, CfForm, Icon, PageFrame, ScreenHeading, TranslatePipe],
+  imports: [LoadingState, Btn, CfForm, Icon, PageFrame, ScreenHeading, TranslatePipe],
   providers: [OrganisationStore, SettingsStore],
   styleUrl: '../admin.css',
   styles: `
@@ -207,7 +207,7 @@ import { SettingsStore } from './settings-store';
         <div class="notice error" role="alert">{{ org.error() || settings.error() }}</div>
       }
       @if (org.loading() || settings.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (org.view(); as o) {
         <section class="card" aria-labelledby="org-identity-title">
           <h2 id="org-identity-title">{{ 'ui.admin.organisation.identityTitle' | t }}</h2>
@@ -272,7 +272,7 @@ import { SettingsStore } from './settings-store';
           </div>
           <div class="admin__line">
             <span class="admin__grow"></span>
-            <button appBtn="primary" type="button" [disabled]="settings.saving()" (click)="settings.save('identity')">
+            <button appBtn="primary" type="button" [disabled]="settings.saving()" (click)="settings.saveIdentity()">
               {{ (settings.saving() ? 'ui.common.saving' : 'ui.common.save') | t }}
             </button>
           </div>

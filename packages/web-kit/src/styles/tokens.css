@@ -127,9 +127,36 @@
 
   /* The content column and the shell's breakpoint (760px; media queries cannot read a token). */
   --content-max: 1100px;
+
+  /* Spacing scale, in multiples of 4px. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --page-padding: 16px;
+  --section-gap: 20px;
+
+  /* Touch targets and the phone bottom bar. */
+  --touch-target: 44px;
+  --nav-height: 64px;
+
+  /* Icon sizes. */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+
+  /* Loading spinner. */
+  --spinner-size: 16px;
+  --spinner-track: rgba(148, 163, 184, .35);
 }
 
-/* Phone touch targets are at least 44px. */
+/* Phone: touch targets are at least 44px, and field text is 16px so iOS does not zoom in on focus. */
 @media (max-width: 759.98px) {
-  :root { --field-height: 44px; }
+  :root {
+    --field-height: 44px;
+    --field-size: 1rem;
+    --search-height: 44px;
+  }
 }

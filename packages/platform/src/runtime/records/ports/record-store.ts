@@ -1,5 +1,6 @@
 import type { AuditInput } from './audit-input.js';
 import type { Tx } from '../../../domain/ports/transaction.js';
+import type { FileLinkRef } from '../../../domain/files/link-access.js';
 
 /** A stored record as read, under row-level security. */
 export interface RecordRow {
@@ -97,9 +98,9 @@ export interface StoredFile {
   id: string;
   mime: string;
   size: string | number;
-  record_id: string | null;
-  field_key: string | null;
   created_by: string;
+  /** Every link of the file, to records, login accounts and money accounts. */
+  links: FileLinkRef[];
 }
 
 export interface ApprovalRequestInput {
@@ -176,11 +177,12 @@ export interface RecordStore {
   /** The new approval request's id. */
   addApprovalRequest(tx: Tx, input: ApprovalRequestInput): Promise<string>;
 
-  /** The stored files among `ids` that are not deleted. */
+  /** The stored files among `ids` that are not deleted, with their links. */
   files(tx: Tx, ids: string[]): Promise<StoredFile[]>;
-  /** Unlinks from the record's `fieldKeys` the files not among `keep`. */
+  /** Unlinks the record's `fieldKeys` from the files not among `keep`. */
   unlinkFiles(tx: Tx, recordId: string, fieldKeys: string[], keep: string[]): Promise<void>;
-  linkFiles(tx: Tx, recordId: string, fieldKey: string, ids: string[]): Promise<void>;
+  /** Links the files to the record's field; `actorId` made the links. */
+  linkFiles(tx: Tx, recordId: string, fieldKey: string, ids: string[], actorId: string): Promise<void>;
 
   /** The display name of user `userId`. */
   userName(tx: Tx, userId: string): Promise<string | undefined>;

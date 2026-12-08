@@ -75,7 +75,7 @@ import { TranslatePipe } from '../services/i18n';
       </button>
 
       @if (menuActions().length) {
-        <button type="button" class="list-filter-toolbar__filters-btn" [matMenuTriggerFor]="listMenu" [attr.aria-label]="'ui.common.moreActions' | t">
+        <button type="button" class="list-filter-toolbar__filters-btn list-filter-toolbar__more" [matMenuTriggerFor]="listMenu" [attr.aria-label]="'ui.common.moreActions' | t">
           <mat-icon>more_vert</mat-icon>
         </button>
         <mat-menu #listMenu="matMenu" xPosition="before">

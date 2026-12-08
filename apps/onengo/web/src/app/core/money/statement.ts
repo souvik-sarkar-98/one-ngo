@@ -20,6 +20,10 @@ export interface StatementLine {
   sourceRecordId: string | null;
   sourceRecordType: string | null;
   sourceRecordNumber: string | null;
+  /** The transfer the entry belongs to, when it is one. */
+  transferId: string | null;
+  /** The evidence file of that transfer, when it has one. */
+  evidenceFileId: string | null;
 }
 
 /** One page of an account's ledger between two days, with the totals of the whole range. */
@@ -82,6 +86,7 @@ export function statementRow(line: StatementLine) {
     details: lineDetails(line),
     kind: lineKindLabel(line.kind),
     link: sourceLink(line),
+    evidenceFileId: line.evidenceFileId,
     reference: line.sourceRecordNumber,
     reversed: line.reversed,
     moneyIn: amountText(line.debit),

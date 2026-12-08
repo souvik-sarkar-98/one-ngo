@@ -16,6 +16,7 @@ export function pgRetentionScan(db: Database): RetentionScan {
           .select('f.tenant_id')
           .distinct()
           .where('f.record_id', 'is', null)
+          .where(sql<boolean>`not exists (select 1 from file_link l where l.file_id = f.id)`)
           .where('f.deleted_at', 'is', null)
           .where('f.created_at', '<', sql<Date>`now() - make_interval(hours => ${unlinkedHours})`)
           .where((eb) =>

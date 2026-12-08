@@ -10,7 +10,7 @@ interface ManifestIcon {
   purpose?: string;
 }
 
-/** The shared heart, used when the organisation has no logo the browser can install. */
+/** The OneNGO mark, used when the organisation has no logo the browser can install. */
 const DEFAULT_ICONS: ManifestIcon[] = [
   { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
   { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -21,8 +21,10 @@ const DEFAULT_ICONS: ManifestIcon[] = [
 /** Image types an organisation may store as its logo. */
 const ICON_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 // Changes whenever the generated icon format changes, forcing Chromium to
-// discard a previously generated fallback monogram for the same logo version.
-const INSTALL_ICON_REVISION = 2;
+// discard a previously generated icon for the same logo version. Revision 3
+// draws WebP logos and the OneNGO mark instead of the shared heart. Revision 4
+// adds 256 and 384 sizes and a separate full-bleed maskable icon.
+const INSTALL_ICON_REVISION = 4;
 
 /** What the install page knows about an organisation. Private profile fields stay out. */
 export interface InstallManifestInput {
@@ -59,11 +61,15 @@ const LOGO = /^\/api\/auth\/organisations\/([a-z0-9][a-z0-9-]{0,39})\/logo\?v=(\
     const match = LOGO.exec(logoUrl?.trim() ?? '');
     const type = logoMime?.trim().toLowerCase() ?? '';
     if (!match || !ICON_TYPES.has(type)) return DEFAULT_ICONS;
-    const src = (size: number) => `/api/auth/organisations/${match[1]}/icon/${size}?v=${match[2]}&i=${INSTALL_ICON_REVISION}`;
+    const src = (size: number, purpose?: 'maskable') =>
+      `/api/auth/organisations/${match[1]}/icon/${size}?v=${match[2]}&i=${INSTALL_ICON_REVISION}${purpose ? `&p=${purpose}` : ''}`;
+    // The maskable icon has its own address: it is a different image, not the same file under another purpose.
     return [
       { src: src(192), sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: src(256), sizes: '256x256', type: 'image/png', purpose: 'any' },
+      { src: src(384), sizes: '384x384', type: 'image/png', purpose: 'any' },
       { src: src(512), sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: src(512), sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: src(512, 'maskable'), sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       { src: src(180), sizes: '180x180', type: 'image/png' },
     ];
   }
@@ -74,7 +80,7 @@ const LOGO = /^\/api\/auth\/organisations\/([a-z0-9][a-z0-9-]{0,39})\/logo\?v=(\
    * `scope` stays the whole site so the signed-in app remains in the same window.
    * Icon and start addresses are root-absolute because this document is served
    * from the API, not from the site root. The intended home-screen icon is the
-   * organisation logo, or the shared heart when it has none. Windows Chrome
+   * organisation logo, or the OneNGO mark when it has none. Windows Chrome
    * still installs a letter; that is a known bug (docs/documents.html#ui-design).
    */
   export function organisationManifest(org: InstallManifestInput): Record<string, unknown> {
@@ -82,10 +88,13 @@ const LOGO = /^\/api\/auth\/organisations\/([a-z0-9][a-z0-9-]{0,39})\/logo\?v=(\
     return {
       name,
       short_name: shortName(name, org.code),
+      description: `${name} on OneNGO`,
+      lang: 'en',
       id: `/o/${org.code}/`,
       start_url: `/o/${org.code}/sign-in`,
       scope: '/',
       display: 'standalone',
+      display_override: ['standalone'],
       theme_color: colour(org.theme?.brand, BRAND),
       background_color: colour(org.theme?.background, BACKGROUND),
       icons: icons(org.logoUrl, org.logoMime),

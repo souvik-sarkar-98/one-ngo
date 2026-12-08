@@ -70,6 +70,8 @@ export function approvalRow(a: ApprovalRow, now: Date): RowView {
     lines: [`${v.type} · ${v.step}`, v.change],
     meta: t('ui.inbox.requestedLine', { name: v.requestedBy, waited: v.waiting }),
     badge: { label: v.approvals, tone: 'primary' },
+    icon: 'pending',
+    iconTone: 'amber',
     cells: APPROVAL_FIELDS.map((key) => ({ key, label: t(LABELS[key]), value: v[key] })),
     actions: [
       { id: 'approve', label: t('ui.common.approve'), tone: 'primary' },
@@ -92,6 +94,8 @@ export function notificationRow(n: InboxNotification, now: Date): RowView {
     title: n.subject,
     subtitle: n.body,
     meta: noticeTime(n.createdAt, now),
+    icon: 'bell',
+    iconTone: n.readAt ? 'neutral' : 'blue',
     ...(n.readAt ? { muted: true } : { badge: { label: t('ui.inbox.new'), tone: 'primary' as const } }),
     cells: [],
     actions: [],

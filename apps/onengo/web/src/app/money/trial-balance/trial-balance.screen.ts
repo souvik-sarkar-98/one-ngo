@@ -1,14 +1,15 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
+import { DateInput } from '../../ui/date-input';
 import { ScreenHeading } from '../../ui/screen-heading';
 import { TrialBalanceStore } from './trial-balance-store';
 
 /** The trial balance (`/accounts/trial-balance`): every ledger account's balance on a day, in a Debit or a Credit column. */
 @Component({
   selector: 'app-trial-balance',
-  imports: [PageFrame, ScreenHeading, TranslatePipe, Btn, RouterLink],
+  imports: [LoadingState, PageFrame, ScreenHeading, TranslatePipe, Btn, RouterLink, DateInput],
   providers: [TrialBalanceStore],
   styleUrls: ['../../admin/admin.css', '../statement/statement.css', './trial-balance.css'],
   template: `
@@ -26,7 +27,7 @@ import { TrialBalanceStore } from './trial-balance-store';
       <form class="statement__range tb__noprint" (submit)="$event.preventDefault(); store.load()">
         <label>
           <span>{{ 'ui.money.asOf' | t }}</span>
-          <input type="date" name="asOf" data-testid="tb-as-on" [value]="store.asOf()" (input)="store.asOf.set($any($event.target).value)" />
+          <app-date-input name="asOf" testId="tb-as-on" [placeholder]="'ui.placeholder.selectDate' | t" [value]="store.asOf()" (valueChange)="store.asOf.set($event)" />
         </label>
         <button appBtn="" type="button" (click)="store.today()">{{ 'ui.money.tb.today' | t }}</button>
         <button appBtn="" type="button" (click)="store.lastMonthEnd()">{{ 'ui.money.tb.lastMonth' | t }}</button>
@@ -108,7 +109,7 @@ import { TrialBalanceStore } from './trial-balance-store';
           <p class="notice" role="status">{{ 'ui.money.tb.balancedNote' | t }}</p>
         }
       } @else if (store.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       }
     </app-page-frame>
   `,

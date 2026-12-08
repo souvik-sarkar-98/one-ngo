@@ -6,11 +6,12 @@
   "description": "What a beneficiary agreed to, and when they agreed or withdrew. Each purpose is recorded separately.",
   "titleField": "beneficiaryName",
   "fields": [
-    { "key": "beneficiary", "label": "Beneficiary", "type": "reference", "referenceType": "beneficiary", "required": true, "help": "Choose a beneficiary to fill in their name" },
+    { "key": "beneficiary", "label": "Beneficiary", "type": "reference", "referenceType": "beneficiary", "required": true, "help": "Choose a beneficiary to fill in their name", "placeholder": "Search beneficiary by name" },
     {
       "key": "beneficiaryName",
       "label": "Beneficiary name",
       "type": "text",
+      "placeholder": "Filled from the selected beneficiary",
       "maxLength": 200,
       "searchable": true,
       "copyFrom": { "reference": "beneficiary", "field": "name" }
@@ -19,6 +20,7 @@
       "key": "purpose",
       "label": "Purpose",
       "type": "choice",
+      "placeholder": "Select purpose",
       "required": true,
       "choices": [
         { "value": "programme", "label": "Taking part in programmes" },
@@ -27,8 +29,8 @@
         { "value": "data", "label": "Sharing details with partners" }
       ]
     },
-    { "key": "grantedOn", "label": "Agreed on", "type": "date", "required": true },
-    { "key": "withdrawnOn", "label": "Withdrawn on", "type": "date", "visibleWhen": "status == 'withdrawn'" },
-    { "key": "notes", "label": "Notes", "type": "longText" }
+    { "key": "grantedOn", "label": "Agreed on", "type": "date", "required": true, "placeholder": "Select date agreed" },
+    { "key": "withdrawnOn", "label": "Withdrawn on", "type": "date", "visibleWhen": "status == 'withdrawn'", "placeholder": "Select date withdrawn" },
+    { "key": "notes", "label": "Notes", "type": "longText", "placeholder": "Enter notes" }
   ]
 }

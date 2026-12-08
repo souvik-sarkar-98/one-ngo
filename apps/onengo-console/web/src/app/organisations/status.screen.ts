@@ -21,6 +21,16 @@ const detailText = (detail: unknown): string => {
   return typeof reason === 'string' ? reason : '';
 };
 
+/** A typed `YYYY-MM-DD HH:mm` (a `T` also works) read as the operator's local time; undefined when it is not a real time. */
+function parseRunAt(text: string): Date | undefined {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/.exec(text.trim());
+  if (!parts) return undefined;
+  const [year, month, day, hour, minute] = parts.slice(1).map(Number) as [number, number, number, number, number];
+  const date = new Date(year, month - 1, day, hour, minute);
+  const real = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day && date.getHours() === hour && date.getMinutes() === minute;
+  return real ? date : undefined;
+}
+
 type Sheet = '' | 'suspend' | 'reactivate' | 'close' | 'request-close' | 'schedule' | 'approve-onboarding' | 'reject-onboarding';
 
 const EXPORT_LABELS: Record<OperatorCloseExportChoice, string> = {
@@ -184,18 +194,22 @@ const EXPORT_LABELS: Record<OperatorCloseExportChoice, string> = {
         @if (action === 'request-close') {
           <label>What became of the organisation’s data?
             <select name="exportChoice" [(ngModel)]="exportChoice">
+              <option value="" disabled [selected]="!exportChoice">Select what happens to the data</option>
               @for (choice of exportChoices; track choice) { <option [value]="choice">{{ exportLabel(choice) }}</option> }
             </select>
           </label>
         }
         @if (action === 'schedule') {
-          <label>Run at (your local time)<input name="runAt" type="datetime-local" [(ngModel)]="runAt"></label>
+          <label>Run at (your local time)<input name="runAt" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter date and time, for example 2026-12-31 18:30" [(ngModel)]="runAt"></label>
+          @if (runAt.trim() && !runAtDate()) {
+            <p class="notice error" role="alert">Write the date and time as YYYY-MM-DD HH:mm, for example 2026-12-31 18:30.</p>
+          }
         }
         @if (action === 'approve-onboarding') {
           <p class="notice info">Approving creates {{ status()?.onboarding?.code }} now, as you. It needs a fresh two-factor check.</p>
         }
-        <label>{{ action === 'approve-onboarding' ? 'Note (optional)' : 'Reason' }}<textarea name="reason" [(ngModel)]="reason"></textarea></label>
-        @if (action === 'close' || action === 'request-close') { <label>Type {{ code() }} to confirm<input name="confirm" [(ngModel)]="confirmCode" autocomplete="off"></label> }
+        <label>{{ action === 'approve-onboarding' ? 'Note (optional)' : 'Reason' }}<textarea placeholder="Enter a note or reason" name="reason" [(ngModel)]="reason"></textarea></label>
+        @if (action === 'close' || action === 'request-close') { <label>Type {{ code() }} to confirm<input placeholder="Enter the code to confirm" name="confirm" [(ngModel)]="confirmCode" autocomplete="off"></label> }
         <div class="row">
           <button appBtn type="button" (click)="cancelSheet()">Cancel</button>
           <button type="button" [appBtn]="action === 'reactivate' || action === 'schedule' || action === 'approve-onboarding' ? 'primary' : 'destructive'" [disabled]="!canConfirm()" (click)="commit()">{{ action === 'request-close' ? 'Ask for approval' : 'Confirm' }}</button>
@@ -281,11 +295,13 @@ export class StatusScreen {
   open(sheet: Exclude<Sheet, ''>): void { this.sheet.set(sheet); this.stepUpReady.set(false); this.reason = ''; this.confirmCode = ''; this.runAt = ''; }
   cancelSheet(): void { this.sheet.set(''); this.stepUpReady.set(false); clearPending(); }
 
+  runAtDate(): Date | undefined { return parseRunAt(this.runAt); }
+
   canConfirm(): boolean {
     const sheet = this.sheet();
     if (sheet === 'approve-onboarding') return true;
     if ((sheet === 'close' || sheet === 'request-close') && this.confirmCode.trim().toLowerCase() !== this.code()) return false;
-    if (sheet === 'schedule' && !this.runAt) return false;
+    if (sheet === 'schedule' && !this.runAtDate()) return false;
     return !!this.reason.trim();
   }
 
@@ -383,7 +399,7 @@ export class StatusScreen {
       }
       const stepUp = stepUpId ? { stepUpId } : {};
       if (sheet === 'schedule') {
-        await this.api.schedule(target, { action: stepAction as OperatorScheduleAction, runAt: new Date(this.runAt).toISOString(), reason: this.reason.trim(), ...stepUp });
+        await this.api.schedule(target, { action: stepAction as OperatorScheduleAction, runAt: (this.runAtDate() ?? new Date(this.runAt)).toISOString(), reason: this.reason.trim(), ...stepUp });
         this.notice.set('The change is scheduled. It runs as you, and only if you still hold the action then.');
       } else if (sheet === 'request-close') {
         await this.api.requestClose(target, { reason: this.reason.trim(), exportChoice: this.exportChoice, ...stepUp });

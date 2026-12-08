@@ -371,10 +371,12 @@ describe('organisation-specific sign-in', () => {
       theme_color: '#1f5f8b',
       background_color: '#f5f7fa',
       icons: [
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/192?')}&i=2`, sizes: '192x192', type: 'image/png', purpose: 'any' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=2`, sizes: '512x512', type: 'image/png', purpose: 'any' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=2`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/180?')}&i=2`, sizes: '180x180', type: 'image/png' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/192?')}&i=4`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/256?')}&i=4`, sizes: '256x256', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/384?')}&i=4`, sizes: '384x384', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=4`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=4&p=maskable`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/180?')}&i=4`, sizes: '180x180', type: 'image/png' },
       ],
     });
     const logo = await anonymous(body.logoUrl as string);
@@ -436,6 +438,48 @@ describe('organisation-specific sign-in', () => {
     } finally {
       await limited.close();
     }
+  });
+
+  // A browser fetches the manifest and every icon together, and draws a letter in place of the logo when one is refused.
+  it('does not spend the code-lookup limit on the install manifest and icons', async () => {
+    const limited = buildServer(w.platform, { organisationLookupLimit: 3, installAssetLimit: 1000 });
+    try {
+      const manifest = (await anonymous('/api/auth/organisations/asha/manifest.webmanifest', limited)).json() as { icons: { src: string }[] };
+      const urls = ['/api/auth/organisations/asha/manifest.webmanifest', ...manifest.icons.map((icon) => icon.src)];
+      const statuses: number[] = [];
+      for (let burst = 0; burst < 3; burst++) for (const url of urls) statuses.push((await anonymous(url, limited)).statusCode);
+      expect(statuses.every((status) => status === 200), statuses.join(',')).toBe(true);
+      expect((await anonymous('/api/auth/organisations/asha', limited)).statusCode).toBe(200);
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it('keeps a limit on the install manifest and icons too, so codes cannot be probed without bound', async () => {
+    const limited = buildServer(w.platform, { installAssetLimit: 2 });
+    try {
+      const statuses = [];
+      for (let i = 0; i < 3; i++) statuses.push((await anonymous('/api/auth/organisations/asha/manifest.webmanifest', limited)).statusCode);
+      expect(statuses).toEqual([200, 200, 429]);
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it('serves each manifest icon as a cacheable square PNG, and the maskable one as a different image', async () => {
+    const manifest = (await anonymous('/api/auth/organisations/asha/manifest.webmanifest')).json() as { icons: { src: string; sizes: string; purpose?: string }[] };
+    const sizes = manifest.icons.map((icon) => Number(icon.sizes.split('x')[0]));
+    expect(sizes).toEqual(expect.arrayContaining([180, 192, 256, 384, 512]));
+    const bodies = new Map<string, string>();
+    for (const icon of manifest.icons) {
+      const res = await anonymous(icon.src);
+      expect(res.statusCode, icon.src).toBe(200);
+      expect(res.headers['content-type'], icon.src).toBe('image/png');
+      expect(res.headers['cache-control'], icon.src).toBe('public, max-age=86400');
+      bodies.set(`${icon.purpose ?? 'apple'}:${icon.sizes}`, res.rawPayload.toString('base64'));
+    }
+    expect(bodies.get('maskable:512x512')).not.toBe(bodies.get('any:512x512'));
+    expect((await anonymous('/api/auth/organisations/asha/icon/100')).statusCode).toBe(404);
   });
 });
 

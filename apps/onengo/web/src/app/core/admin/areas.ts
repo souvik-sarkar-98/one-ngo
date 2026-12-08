@@ -7,6 +7,7 @@ export type AdminAreaId =
   | 'connectors'
   | 'apiKeys'
   | 'jobs'
+  | 'outbox'
   | 'audit'
   | 'settings'
   | 'theme'
@@ -42,6 +43,7 @@ const LINKS: Record<AdminAreaId, string> = {
   connectors: '/admin/connectors',
   apiKeys: '/admin/api-keys',
   jobs: '/admin/jobs',
+  outbox: '/admin/outbox',
   audit: '/admin/audit',
   settings: '/admin/organisation/settings',
   theme: '/builder/theme',
@@ -62,7 +64,7 @@ export const ADMIN_GROUPS: { id: string; labelKey: string; areas: readonly Admin
   { id: 'people', labelKey: 'ui.admin.people', areas: ['people', 'roles'] },
   { id: 'integrations', labelKey: 'ui.admin.integrations', areas: ['connectors', 'apiKeys'] },
   { id: 'data', labelKey: 'ui.admin.data', areas: ['migration', 'recordBin'] },
-  { id: 'activity', labelKey: 'ui.admin.activity', areas: ['jobs', 'audit'] },
+  { id: 'activity', labelKey: 'ui.admin.activity', areas: ['jobs', 'outbox', 'audit'] },
 ];
 
 /** The home group a screen belongs to, when the directory has one. */
@@ -75,6 +77,8 @@ export function adminGroupOf(area: AdminAreaId): { id: string; labelKey: string 
 export function mayOpen(area: AdminAreaId, c: Capabilities): boolean {
   if (!c) return false;
   if (area === 'roles') return !!(c.roles || c.people);
+  // The server answers /api/admin/outbox to admin:jobs only, so the same capability opens this screen.
+  if (area === 'outbox') return !!c.jobs;
   if (SETTINGS_AREAS.has(area)) return !!c.settings;
   if (area === 'people' || area === 'connectors' || area === 'apiKeys' || area === 'jobs' || area === 'audit' || area === 'migration' || area === 'recordBin') return !!c[area];
   return false;

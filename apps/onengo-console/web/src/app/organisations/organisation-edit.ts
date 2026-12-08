@@ -22,15 +22,15 @@ const problemsOf = (error: unknown): string[] => error instanceof OperatorReques
     } @else {
       <form (ngSubmit)="saveDetails()">
         <div class="grid">
-          <label>Display name<input name="displayName" [(ngModel)]="displayName" autocomplete="off"></label>
-          <label>Legal name<input name="legalName" [(ngModel)]="legalName" autocomplete="off"></label>
-          <label>Contact email<input name="email" [(ngModel)]="email" autocomplete="off"></label>
-          <label>Phone<input name="phone" [(ngModel)]="phone" autocomplete="off"></label>
-          <label>Website<input name="website" [(ngModel)]="website" autocomplete="off"></label>
+          <label>Display name<input placeholder="Enter display name" name="displayName" [(ngModel)]="displayName" autocomplete="off"></label>
+          <label>Legal name<input placeholder="Enter legal name" name="legalName" [(ngModel)]="legalName" autocomplete="off"></label>
+          <label>Contact email<input placeholder="Enter email address" name="email" [(ngModel)]="email" autocomplete="off"></label>
+          <label>Phone<input placeholder="Enter phone number" name="phone" [(ngModel)]="phone" autocomplete="off"></label>
+          <label>Website<input placeholder="Enter website address" name="website" [(ngModel)]="website" autocomplete="off"></label>
         </div>
         <label class="check"><input type="checkbox" name="clearPhone" [(ngModel)]="clearPhone">Remove the phone number</label>
         <label class="check"><input type="checkbox" name="clearWebsite" [(ngModel)]="clearWebsite">Remove the website</label>
-        <label>Reason (kept in the audit)<textarea name="reason" rows="2" [(ngModel)]="reason"></textarea></label>
+        <label>Reason (kept in the audit)<textarea placeholder="Enter a reason" name="reason" rows="2" [(ngModel)]="reason"></textarea></label>
         <div class="row">
           <button appBtn type="button" (click)="editing.set(false)">Cancel</button>
           <button appBtn="primary" type="submit" [disabled]="!reason.trim() || !anyChange()">Save details</button>
@@ -47,7 +47,7 @@ const problemsOf = (error: unknown): string[] => error instanceof OperatorReques
           @for (module of available(); track module.key) {
             <label class="check"><input type="checkbox" [checked]="picked().includes(module.key)" (change)="pick(module.key)">{{ module.label }}@if (module.dependsOn.length) { <span class="muted"> needs {{ module.dependsOn.join(', ') }}</span> }</label>
           }
-          <label>Reason (kept in the audit)<textarea name="moduleReason" rows="2" [(ngModel)]="moduleReason"></textarea></label>
+          <label>Reason (kept in the audit)<textarea placeholder="Enter a reason" name="moduleReason" rows="2" [(ngModel)]="moduleReason"></textarea></label>
           <div class="row">
             <button appBtn type="button" (click)="choosing.set(false)">Cancel</button>
             <button appBtn="primary" type="button" [disabled]="!picked().length || !moduleReason.trim()" (click)="addModules()">Add the chosen modules</button>

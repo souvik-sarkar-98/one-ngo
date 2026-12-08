@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { failure } from '../../core/admin/roles';
-import { formatDate, lowerLabel, t } from '../../core/i18n/i18n';
+import { enterPlaceholder, formatDate, t } from '../../core/i18n/i18n';
 import type { ConfirmableStep, OrganisationView, Registration } from '../../core/organisation/organisation';
 import {
   PROFILE_KEYS,
@@ -30,10 +30,6 @@ import type { CfFieldDef } from '../../ui/cf-types';
 import { AdminBase } from '../admin-store';
 
 /** Grey text in an empty box: "Enter display name". A label that opens with capitals, such as "API", keeps them. */
-export function enterPlaceholder(labelKey: string): string {
-  return t('ui.common.enterField', { field: lowerLabel(t(labelKey)) });
-}
-
 const field = (key: string, label: string, extra: Partial<CfFieldDef> = {}): CfFieldDef => ({
   key,
   label: t(label),

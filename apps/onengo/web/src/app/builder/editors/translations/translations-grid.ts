@@ -63,7 +63,7 @@ export const areaName = (area: TranslationArea): string => (area === 'ui' ? t('u
           </div>
           <div class="field">
             <label for="tr-text">{{ localeName() }}</label>
-            <textarea id="tr-text" rows="3" [value]="r.translation" [disabled]="!editable()" (input)="live() && entryChange.emit({ path: r.path, value: val($event) })" (change)="!live() && entryChange.emit({ path: r.path, value: val($event) })"></textarea>
+            <textarea [placeholder]="'ui.placeholder.enterTranslation' | t" id="tr-text" rows="3" [value]="r.translation" [disabled]="!editable()" (input)="live() && entryChange.emit({ path: r.path, value: val($event) })" (change)="!live() && entryChange.emit({ path: r.path, value: val($event) })"></textarea>
             <span class="help">{{ (r.origin === 'app' ? 'ui.builder.translations.appHint' : 'ui.builder.translations.clearHint') | t }}</span>
           </div>
           @if (r.lost.length) {

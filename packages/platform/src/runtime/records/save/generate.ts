@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { Tx } from '../../../domain/ports/transaction.js';
 import { counterDigits, initialOf, parseGenerated, yymmOf, type GeneratedPart } from '../../expressions/generated-pattern.js';
 import type { FieldDef } from '../../definitions/types.js';
@@ -22,8 +23,8 @@ export async function generate(tx: Tx, s: SaveContext): Promise<void> {
 
 /**
  * The next value of a generated field: the prefix built from the record's values, then the next
- * counter value under that prefix. Null when a value the pattern reads is missing or not a date;
- * the field's own required and type checks then report it.
+ * counter value under that prefix (a running number, or random digits for {rand:N}). Null when a
+ * value the pattern reads is missing or not a date; the field's own required and type checks then report it.
  */
 export async function nextGenerated(store: RecordStore, tx: Tx, typeKey: string, f: FieldDef, data: Record<string, unknown>): Promise<string | null> {
   const parts = parseGenerated(f.generated?.pattern ?? '');
@@ -38,9 +39,13 @@ export async function nextGenerated(store: RecordStore, tx: Tx, typeKey: string,
       prefix += yymm;
     }
   }
-  const seq = parts.at(-1) as Extract<GeneratedPart, { kind: 'seq' }>;
+  const counter = parts.at(-1) as Extract<GeneratedPart, { kind: 'seq' | 'rand' }>;
+  if (counter.kind === 'rand') {
+    // Random digits need no counter row. Values can repeat, so a unique field may reject a save that draws a value already in use.
+    return prefix + randomInt(0, 10 ** counter.width).toString().padStart(counter.width, '0');
+  }
   // Counters are per type, field and prefix. The row lock lasts until the save's transaction ends,
   // so two saves with the same prefix take different values, and a rolled-back save takes none.
   const n = await store.nextSequenceValue(tx, `generated:${typeKey}:${f.key}:${prefix}`, 'all');
-  return prefix + counterDigits(n, seq.width);
+  return prefix + counterDigits(n, counter.width);
 }

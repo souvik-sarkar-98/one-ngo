@@ -566,14 +566,14 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
     }
   });
 
-  test('FT-NAV-008 the app bar shows the product, the organisation, the Inbox bell, and the initials, not the page name', { tag: P1 }, async () => {
+  test('FT-NAV-008 the app bar shows the product, the organisation, the Inbox bell, and Sign out, not the page name', { tag: P1 }, async () => {
     test.skip(!mailOk || !invite, mailBlocked);
     await app.goto('/records');
     const bar = app.locator('.app-bar');
     await expect(bar).toContainText('OneNGO');
     await expect(bar).toContainText(displayName);
     await expect(bar.getByRole('link', { name: new RegExp(`^${label('ui.nav.inbox')}`) })).toBeVisible();
-    await expect(bar.getByRole('img', { name: label('ui.nav.account') })).toHaveText('AM');
+    await expect(bar.getByRole('button', { name: label('ui.shell.signOut'), exact: true })).toBeVisible();
     await expect(bar).not.toContainText(label('ui.nav.records'));
     test.info().annotations.push({ type: 'note', description: 'The new organisation has no logo yet, so the logo half of the bar is not checked.' });
   });
@@ -686,8 +686,8 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
 
   test('FT-ADM-020 Finance and Viewer are added as Invited, and each gets one mail with one link', { tag: P0 }, async () => {
     test.skip(!mailOk || !invite, mailBlocked);
-    await addPerson(finance, 'Finance');
-    await addPerson(viewer, 'Viewer');
+    await addPerson(finance, 'Donations Manager');
+    await addPerson(viewer, 'Donations Viewer');
     for (const person of [finance, viewer]) {
       await expect.poll(async () => (await mailsTo(person.email)).length, { message: `invitation to ${person.email}`, timeout: 30_000 }).toBe(1);
       const [mail] = await mailsTo(person.email);
@@ -750,7 +750,7 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
     }
 
     await app.goto('/admin/roles');
-    for (const role of ['Organisation administrator', 'Finance', 'Viewer']) {
+    for (const role of ['Organisation administrator', 'Donations Manager', 'Donations Viewer']) {
       await expect(app.getByText(role, { exact: true }).first()).toBeVisible();
     }
     const status = await organisationStatus(op, { code });

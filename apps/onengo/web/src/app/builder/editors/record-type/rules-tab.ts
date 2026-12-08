@@ -30,13 +30,13 @@ import { Btn } from '@onengo/web-kit';
         @if (selected(); as r) {
           <div class="field">
             <label for="rule-key">{{ 'ui.builder.key' | t }}</label>
-            <input id="rule-key" class="rt-code" [value]="r.key" (change)="store.renameRule(r.key, text($event))" />
+            <input [placeholder]="'ui.placeholder.enterKey' | t" id="rule-key" class="rt-code" [value]="r.key" (change)="store.renameRule(r.key, text($event))" />
           </div>
           <app-expression-field [assist]="store.expressions" [recordType]="store.key()" [label]="'ui.builder.onlyWhen' | t" [placeholder]="'ui.builder.recordType.always' | t" [value]="r.when ?? ''" (valueChange)="set(r.key, { when: $event })" />
           <app-expression-field [assist]="store.expressions" [recordType]="store.key()" [label]="'ui.builder.recordType.mustBeTrue' | t" [value]="r.expression" (valueChange)="set(r.key, { expression: $event })" />
           <div class="field">
             <label for="rule-message">{{ 'ui.builder.recordType.messageIfNot' | t }}</label>
-            <input id="rule-message" required [value]="r.message" (input)="set(r.key, { message: text($event) })" />
+            <input [placeholder]="'ui.placeholder.enterMessageShownWhenTheRuleFails' | t" id="rule-message" required [value]="r.message" (input)="set(r.key, { message: text($event) })" />
           </div>
           <div class="rt-actions">
             <button appBtn="danger" type="button" (click)="store.removeRule(r.key)">{{ 'ui.builder.recordType.removeRule' | t }}</button>

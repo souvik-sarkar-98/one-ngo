@@ -54,9 +54,9 @@ describe('Administration lists: cards and table show the same thing', () => {
     const g = m.gateway;
     const rows: RowView[] = [
       ...(await g.roles()).map(roleRow),
-      ...(await g.roleMembers('finance')).items.map((p) => memberRow(p, 'finance', [{ key: 'finance', label: 'Finance' }])),
+      ...(await g.roleMembers('finance')).items.map((p) => memberRow(p, 'finance', [{ key: 'finance', label: 'Donations Manager' }])),
       ...(await g.connectors()).map((c) => connectorRow(c, now)),
-      ...(await g.apiKeys()).map((k) => apiKeyRow(k, 'Finance', now)),
+      ...(await g.apiKeys()).map((k) => apiKeyRow(k, 'Donations Manager', now)),
       ...(await g.jobs({ limit: 10, offset: 0 })).items.map((j) => jobRow(j, now)),
       ...(await g.audit({ limit: 5, offset: 0 })).items.map((e) => auditRow(e, () => 'Donations', now)),
     ];

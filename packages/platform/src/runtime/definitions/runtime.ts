@@ -243,5 +243,6 @@ function widgetVisible(ctx: TenantContext, w: Widget, readable: ReadonlySet<stri
   if (w.permission && !can(ctx.actor, w.permission)) return false;
   if (w.type === 'stat' || w.type === 'chart') return readable.has(w.recordType);
   if (w.type === 'list') return readable.has(listTypes.get(w.listView) ?? '');
+  if (w.type === 'balance') return can(ctx.actor, 'money:accounts:read');
   return true;
 }

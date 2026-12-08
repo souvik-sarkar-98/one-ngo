@@ -23,7 +23,7 @@ import type { OrganisationStore } from '../../domain/organisations/ports/organis
 import type { TenantDirectory } from '../../domain/organisations/ports/organisation-directory.js';
 import type { TenantContext } from '../../domain/ports/tenant-context.js';
 import { conflict, notFound, validationFailed, type FieldIssue } from '@onengo/kernel/errors';
-import { isInstallIconSize, squareInstallIcon } from './square-icon.js';
+import { isInstallIconPurpose, isInstallIconSize, squareInstallIcon } from './square-icon.js';
 import { can, demand } from '../../domain/permissions.js';
 import type { TransactionManager, Tx } from '../../domain/ports/transaction.js';
 import type { FileService, UploadInput } from '../files/file-service.js';
@@ -531,16 +531,16 @@ export class OrganisationService {
     return { file: row, body: await this.files.read(found.tenantId, row) };
   }
 
-  /** A square PNG for the home screen. No logo, or one that cannot be drawn, is the shared heart. */
-  async installIcon(rawCode: string, size: number): Promise<Buffer> {
-    if (!isInstallIconSize(size)) throw notFound(UNAVAILABLE);
+  /** A square PNG for the home screen. No logo, or one that cannot be drawn, is the OneNGO mark. */
+  async installIcon(rawCode: string, size: number, purpose: string = 'any'): Promise<Buffer> {
+    if (!isInstallIconSize(size) || !isInstallIconPurpose(purpose)) throw notFound(UNAVAILABLE);
     const found = await this.activeByCode(rawCode);
     if (!found) throw notFound(UNAVAILABLE);
     const row = await this.transactions.withTenant(found.tenantId, (tx) => this.store.logoFile(tx, null));
-    if (!row) return squareInstallIcon(Buffer.alloc(0), '', size);
+    if (!row) return squareInstallIcon(Buffer.alloc(0), '', size, purpose);
     const chunks: Buffer[] = [];
     for await (const chunk of await this.files.read(found.tenantId, row)) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    return squareInstallIcon(Buffer.concat(chunks), row.mime, size);
+    return squareInstallIcon(Buffer.concat(chunks), row.mime, size, purpose);
   }
 
   // --------------------------------------------------------------- internals

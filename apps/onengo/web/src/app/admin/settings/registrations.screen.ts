@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { CfForm } from '../../ui/cf-form';
 import { ScreenHeading } from '../../ui/screen-heading';
@@ -8,7 +8,7 @@ import { OrganisationStore } from './organisation-store';
 /** Registrations: the certificates the organisation holds, each kept on its own row in the organisation registrations. */
 @Component({
   selector: 'app-admin-registrations',
-  imports: [Btn, CfForm, PageFrame, ScreenHeading, TranslatePipe],
+  imports: [LoadingState, Btn, CfForm, PageFrame, ScreenHeading, TranslatePipe],
   providers: [OrganisationStore],
   styleUrl: '../admin.css',
   styles: `
@@ -28,7 +28,7 @@ import { OrganisationStore } from './organisation-store';
         <div class="notice error" role="alert">{{ store.error() }}</div>
       }
       @if (store.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (store.view()) {
         <section class="card" aria-labelledby="org-registrations-title">
           <div class="admin__line">

@@ -1,6 +1,8 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { t } from '../core/i18n/i18n';
 import { TranslatePipe } from '../services/i18n';
+import { Session } from '../services/session';
+import { applyTheme } from '../core/theme';
 import { canvasJpeg, drawReceipt, jpegPdf, pdfName, savePdf } from './receipt-pdf';
 import { PrintStore } from './print-store';
 import { Btn } from '@onengo/web-kit';
@@ -120,30 +122,30 @@ import { Btn } from '@onengo/web-kit';
       line-height: 1.5;
     }
     .print__rows {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-      gap: 0;
       margin: 0;
       border: 1px solid #0f172a;
     }
-    .print__rows dt,
-    .print__rows dd {
-      margin: 0;
-      padding: 8px 10px;
+    .print__row {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       border-bottom: 1px solid #cbd5e1;
     }
-    .print__rows dt {
+    .print__row:last-child {
+      border-bottom: 0;
+    }
+    .print__row dt,
+    .print__row dd {
+      margin: 0;
+      padding: 8px 10px;
+    }
+    .print__row dt {
       font-weight: 600;
       color: #334155;
       border-right: 1px solid #cbd5e1;
       background: #f8fafc;
     }
-    .print__rows dd {
+    .print__row dd {
       word-break: break-word;
-    }
-    .print__rows dt:nth-last-of-type(1),
-    .print__rows dd:last-of-type {
-      border-bottom: 0;
     }
     .print__signs {
       display: flex;
@@ -189,19 +191,68 @@ import { Btn } from '@onengo/web-kit';
       margin: 24px auto;
       padding: 0 16px;
     }
-    @media (max-width: 600px) {
+    @media screen and (max-width: 600px) {
+      .print__bar {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+      }
+      .print__bar > .app-btn {
+        align-self: flex-start;
+      }
+      .print__actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .print__actions .app-btn {
+        width: 100%;
+      }
+      .print__actions .app-btn--primary {
+        grid-column: 1 / -1;
+      }
+      .print__download-error {
+        padding: 0 12px;
+      }
       .print__paper {
+        margin: 0 12px 24px;
         padding: 18px 16px;
       }
-      .print__rows {
+      .print__head {
+        flex-direction: column;
+        gap: 10px;
+      }
+      .print__number {
+        order: -1;
+        text-align: start;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+        width: 100%;
+      }
+      .print__title {
+        font-size: 1.1em;
+        letter-spacing: 0.02em;
+      }
+      .print__row {
         grid-template-columns: minmax(0, 1fr);
       }
-      .print__rows dt {
+      .print__row dt {
         border-right: 0;
+        background: transparent;
         padding-bottom: 0;
+        font-size: 0.85em;
+        font-weight: 500;
+        color: #64748b;
       }
-      .print__rows dd {
+      .print__row dd {
         padding-top: 2px;
+        font-weight: 600;
+      }
+      .print__signs {
+        justify-content: center;
+        flex-wrap: wrap;
       }
     }
     @page {
@@ -224,19 +275,14 @@ import { Btn } from '@onengo/web-kit';
         max-width: none;
         padding: 18px 20px;
       }
-      .print__rows {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      .print__row {
+        border-color: #000;
       }
-      .print__rows dt {
+      .print__row dt {
         border-right: 1px solid #000;
-        padding-bottom: 8px;
         background: transparent;
       }
-      .print__rows dd {
-        padding-top: 8px;
-      }
-      .print__rows dt,
-      .print__rows dd,
+      .print__rows,
       .print__head,
       .print__title,
       .print__sign {
@@ -305,8 +351,10 @@ import { Btn } from '@onengo/web-kit';
         }
         <dl class="print__rows">
           @for (row of p.rows; track row.label) {
-            <dt>{{ row.label }}</dt>
-            <dd>{{ row.value }}</dd>
+            <div class="print__row">
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
           }
         </dl>
         @for (clause of p.clauses; track $index) {
@@ -351,7 +399,14 @@ export class ReceiptPrintScreen {
   readonly downloadError = signal('');
   readonly notice = signal('');
 
+  private readonly session = inject(Session);
+
   constructor() {
+    // This route sits outside the app shell, which is what paints the organisation's theme, so paint it here.
+    effect((onCleanup) => {
+      applyTheme(this.session.defs()?.theme ?? null);
+      onCleanup(() => applyTheme(null));
+    });
     effect(() => {
       const id = this.id();
       untracked(() => {

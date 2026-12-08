@@ -59,6 +59,10 @@ describe('approvals: cards and table show the same thing', () => {
     expect(INBOX_PARAMS).not.toContain('view');
   });
 
+  it('cards mark a request as pending with an icon, which the table does not draw', async () => {
+    for (const a of await loaded()) expect(approvalRow(a, now)).toMatchObject({ icon: 'pending', iconTone: 'amber' });
+  });
+
   it('the waiting time reads the same in both', async () => {
     const [a] = await loaded();
     const row = approvalRow(a!, now);

@@ -177,12 +177,14 @@ function fiscalYear(startMonth: number, today = new Date()): string {
             </label>
             <label>Time zone
               <select name="timezone" [(ngModel)]="timezone" [attr.aria-invalid]="invalid('timezone')">
+                <option value="" disabled [selected]="!timezone">Select time zone</option>
                 @for (zone of zones; track zone) { <option [value]="zone">{{ zone }}</option> }
               </select>
               @if (fieldError('timezone'); as message) { <span class="field-error">{{ message }}</span> }
             </label>
             <label>Language
               <select name="language" [(ngModel)]="language" [attr.aria-invalid]="invalid('language')">
+                <option value="" disabled [selected]="!language">Select language</option>
                 @for (item of languages(); track item) { <option [value]="item">{{ item }}</option> }
               </select>
               @if (fieldError('language'); as message) { <span class="field-error">{{ message }}</span> }
@@ -190,6 +192,7 @@ function fiscalYear(startMonth: number, today = new Date()): string {
             <label>Region
               @if (regionChoices().length) {
                 <select name="region" [(ngModel)]="region" [attr.aria-invalid]="invalid('region')">
+                  <option value="" disabled [selected]="!region">Select region</option>
                   @for (item of regionChoices(); track item) { <option [value]="item">{{ item }}</option> }
                 </select>
               } @else {
@@ -222,6 +225,7 @@ function fiscalYear(startMonth: number, today = new Date()): string {
           <div class="grid">
             <label>Financial year starts in
               <select name="startMonth" [(ngModel)]="startMonth" [attr.aria-invalid]="invalid('startMonth')">
+                <option [ngValue]="null" disabled [selected]="startMonth == null">Select month</option>
                 @for (month of months; track month.value) { <option [ngValue]="month.value">{{ month.label }}</option> }
               </select>
               @if (fieldError('startMonth'); as message) { <span class="field-error">{{ message }}</span> }

@@ -1,0 +1,18 @@
+{
+  "key": "regularDonationNoOverlap",
+  "label": "A donor's regular donations cannot cover the same month",
+  "recordType": "donation",
+  "hook": "validate",
+  "inputs": {
+    "lookups": [
+      {
+        "name": "regular",
+        "recordType": "donation",
+        "match": { "donor": "donor", "donationType": "donationType" },
+        "fields": ["startDate", "endDate"],
+        "limit": 20
+      }
+    ]
+  },
+  "code": "var r = ctx.record;\nvar p = ctx.previous;\nvar active = r.donationType === 'regular' && r.donor && r.startDate && r.endDate && ctx.status !== 'cancelled';\nvar sameDonor = !!p && p.donor === r.donor;\nvar unchanged = sameDonor && p.donationType === 'regular' && p.startDate === r.startDate && p.endDate === r.endDate;\nif (active && !unchanged) {\n  var from = r.startDate.slice(0, 7);\n  var to = r.endDate.slice(0, 7);\n  ctx.inputs.regular.forEach(function (o) {\n    var self = sameDonor && o.startDate === p.startDate && o.endDate === p.endDate;\n    if (self || o.status === 'cancelled' || !o.startDate || !o.endDate) return;\n    if (o.startDate.slice(0, 7) <= to && o.endDate.slice(0, 7) >= from) {\n      ctx.fail('This donor already has a regular donation (' + o.number + ') that covers part of these months. Choose months that do not overlap it.');\n    }\n  });\n}\n"
+}

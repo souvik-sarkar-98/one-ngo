@@ -1,3 +1,4 @@
+import { LoadingState } from '@onengo/web-kit';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { removeEntries, setEntry, type TranslationBody } from '../../../core/builder/ops/translation';
 import { staleEntries, translationRows, type TranslationFilter } from '../../../core/builder/translations';
@@ -15,12 +16,12 @@ import { TranslationsStore, type GridFilter } from './translations-store';
  */
 @Component({
   selector: 'app-translations-editor',
-  imports: [TranslatePipe, TranslationsGrid],
+  imports: [LoadingState, TranslatePipe, TranslationsGrid],
   template: `
     @if (sources.failed()) {
       <div class="notice error" role="alert">{{ 'ui.common.loadFailed' | t }}</div>
     } @else if (!body() || !rows()) {
-      <p class="muted">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     } @else {
       <app-translations-grid
         [rows]="rows()!"

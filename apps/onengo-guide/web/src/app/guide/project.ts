@@ -79,6 +79,8 @@ export type GuideWidget =
   | { type: 'stat'; label: string }
   | { type: 'links'; label: string; items: { label: string }[] }
   | { type: 'wizards'; label: string; items: { label: string }[] }
+  | { type: 'approvals'; label: string }
+  | { type: 'balance'; label: string }
   | { type: 'groups' };
 
 export interface GuidePage {
@@ -381,6 +383,8 @@ function widgetLine(widget: GuideWidget, defs: GuideDefinitions): { name: string
     return { name: widget.label, types: [`Short list from ${view?.label ?? widget.listView}`] };
   }
   if (widget.type === 'links' || widget.type === 'wizards') return { name: widget.label, types: widget.items.map((item) => item.label) };
+  if (widget.type === 'approvals') return { name: widget.label, types: ['Approvals waiting for you'] };
+  if (widget.type === 'balance') return { name: widget.label, types: ['Total of the money account balances'] };
   return { name: widget.label, types: ['Count or total'] };
 }
 

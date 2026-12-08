@@ -1,5 +1,5 @@
 import { Component, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
-import { Btn, opensInPlace } from '@onengo/web-kit';
+import { Btn, opensInPlace, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { DialogFocus } from '../../ui/dialog';
 import { OrganisationStore } from './organisation-store';
@@ -7,7 +7,7 @@ import { OrganisationStore } from './organisation-store';
 /** The setup checklist: the progress strip on Administration's home, and the checklist it opens. */
 @Component({
   selector: 'app-organisation-sections',
-  imports: [Btn, TranslatePipe, DialogFocus],
+  imports: [LoadingState, Btn, TranslatePipe, DialogFocus],
   providers: [OrganisationStore],
   styleUrl: '../admin.css',
   styles: `
@@ -67,7 +67,7 @@ import { OrganisationStore } from './organisation-store';
       <div class="notice error" role="alert">{{ store.error() }}</div>
     }
     @if (store.loading()) {
-      <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     } @else if (store.view()) {
       <section class="card org__strip" aria-labelledby="org-setup-title">
         <div class="org__head">

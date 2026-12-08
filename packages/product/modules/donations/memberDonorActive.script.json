@@ -1,0 +1,12 @@
+{
+  "key": "memberDonorActive",
+  "label": "A member donor's donations need an active member",
+  "recordType": "donation",
+  "hook": "validate",
+  "inputs": {
+    "related": [
+      { "name": "member", "field": "donorMember", "fields": ["name", "donationStatus"] }
+    ]
+  },
+  "code": "var r = ctx.record;\nvar m = ctx.inputs.member;\nif (r.donorMember && ctx.status !== 'cancelled') {\n  if (!m) {\n    ctx.fail('The member of this donor cannot be read, so the donation cannot be checked.');\n  } else if (m.status !== 'active' && m.donationStatus !== 'active') {\n    ctx.fail('The member of this donor is not active (status: ' + m.status + ') and has not chosen to keep donating. Donations can only be taken from active members, or from members who keep donating.');\n  }\n}\n"
+}

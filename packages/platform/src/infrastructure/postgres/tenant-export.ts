@@ -42,6 +42,7 @@ export const TENANT_TABLES = [
   'job',
   'job_item',
   'file_object',
+  'file_link',
   'tenant_asset',
   'receipt_issuer',
   'receipt_signatory_file',

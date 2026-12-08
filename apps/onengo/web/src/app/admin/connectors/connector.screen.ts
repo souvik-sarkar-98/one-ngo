@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { CfForm } from '../../ui/cf-form';
 import { FilteredInfiniteList } from '../../ui/filtered-infinite-list';
@@ -14,7 +14,7 @@ import { ConnectorStore } from './connectors-store';
  */
 @Component({
   selector: 'app-admin-connector',
-  imports: [Btn, FilteredInfiniteList, MobileFormSheet, CfForm, ScreenHeading, TranslatePipe, PageFrame],
+  imports: [LoadingState, Btn, FilteredInfiniteList, MobileFormSheet, CfForm, ScreenHeading, TranslatePipe, PageFrame],
   providers: [ConnectorStore],
   styleUrls: ['../../ui/styles/na-list-dashboard.css', '../admin.css'],
   template: `
@@ -30,7 +30,7 @@ import { ConnectorStore } from './connectors-store';
         <div class="notice error" role="alert">{{ s.error }}</div>
       }
       @if (s.loading) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else {
         <div class="card admin__card">
           <div class="admin__line">
@@ -53,7 +53,7 @@ import { ConnectorStore } from './connectors-store';
             <div class="field">
               <label for="connector-kind">{{ 'ui.admin.connectors.col.kind' | t }}<span class="cf-required-mark" aria-hidden="true"> *</span></label>
               <select id="connector-kind" [value]="s.kindChosen ? s.kind : ''" (change)="store.chooseKind($any($event.target).value)" aria-required="true">
-                <option value=""></option>
+                <option value="" disabled>{{ 'ui.placeholder.selectType' | t }}</option>
                 @for (k of store.kinds; track k.key) {
                   <option [value]="k.key">{{ k.label }}</option>
                 }
@@ -71,7 +71,7 @@ import { ConnectorStore } from './connectors-store';
             <div class="field">
               <label [attr.for]="'secret-' + secret.name">{{ secret.label }}</label>
               @if (secret.editing) {
-                <input [id]="'secret-' + secret.name" type="password" [disabled]="!!s.view?.archived" autocomplete="new-password" [value]="secret.value" (input)="store.connector.typeSecret(secret.name, $any($event.target).value)" />
+                <input [placeholder]="'ui.placeholder.enterNewSecret' | t" [id]="'secret-' + secret.name" type="password" [disabled]="!!s.view?.archived" autocomplete="new-password" [value]="secret.value" (input)="store.connector.typeSecret(secret.name, $any($event.target).value)" />
               } @else {
                 <div class="admin__line">
                   <span class="badge ok">{{ 'ui.admin.connectors.set' | t }}</span>
@@ -91,7 +91,7 @@ import { ConnectorStore } from './connectors-store';
             <div class="field">
               <label for="connector-new-secret">{{ 'ui.admin.connectors.secretNameLabel' | t }}</label>
               <div class="admin__line">
-                <input id="connector-new-secret" class="admin__grow" [value]="s.newSecret" (input)="store.connector.setNewSecret($any($event.target).value)" (keydown.enter)="store.connector.addSecret()" />
+                <input [placeholder]="'ui.placeholder.enterSecret' | t" id="connector-new-secret" class="admin__grow" [value]="s.newSecret" (input)="store.connector.setNewSecret($any($event.target).value)" (keydown.enter)="store.connector.addSecret()" />
                 <button appBtn type="button" (click)="store.connector.addSecret()">{{ 'ui.admin.connectors.addSecret' | t }}</button>
               </div>
               <span class="help">{{ 'ui.admin.connectors.h.secrets' | t }}</span>
@@ -103,7 +103,7 @@ import { ConnectorStore } from './connectors-store';
           @if (s.kind === 'oauth') {
             <div class="field">
               <label for="connector-redirect">{{ 'ui.admin.connectors.redirect' | t }}</label>
-              <input id="connector-redirect" readonly [value]="store.redirectUrl" />
+              <input [placeholder]="'ui.placeholder.filledInAutomatically' | t" id="connector-redirect" readonly [value]="store.redirectUrl" />
             </div>
           }
           @if (!s.isNew) {
@@ -111,7 +111,7 @@ import { ConnectorStore } from './connectors-store';
               @case ('phone') {
                 <div class="field">
                   <label for="connector-test-to">{{ (s.view?.kind === 'email' ? 'ui.admin.connectors.testToEmail' : 'ui.admin.connectors.testTo') | t }}</label>
-                  <input id="connector-test-to" [attr.type]="s.view?.kind === 'email' ? 'email' : 'tel'" [value]="s.testTo" (input)="store.connector.setTestTo($any($event.target).value)" />
+                  <input [placeholder]="'ui.placeholder.enterRecipient' | t" id="connector-test-to" [attr.type]="s.view?.kind === 'email' ? 'email' : 'tel'" [value]="s.testTo" (input)="store.connector.setTestTo($any($event.target).value)" />
                 </div>
               }
               @case ('sample') {
@@ -122,7 +122,7 @@ import { ConnectorStore } from './connectors-store';
                 @for (f of store.lookupInputs(); track f) {
                   <div class="field">
                     <label [attr.for]="'connector-input-' + f">{{ f }}</label>
-                    <input [id]="'connector-input-' + f" [value]="s.testInputs[f]" (input)="store.connector.setTestInput(f, $any($event.target).value)" />
+                    <input [placeholder]="'ui.placeholder.enterValue' | t" [id]="'connector-input-' + f" [value]="s.testInputs[f]" (input)="store.connector.setTestInput(f, $any($event.target).value)" />
                   </div>
                 }
               }

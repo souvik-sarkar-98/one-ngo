@@ -6,7 +6,11 @@ import { addPersonHref, changedOnly, fieldModels, fromFormValues, missingRequire
 import { preferredLayout, rememberLayout } from '../../../../../../apps/onengo/web/src/app/core/records/list/layout';
 import { detailSections, filterPills, rowModel } from '../../../../../../apps/onengo/web/src/app/core/records/record/present';
 import { criteriaToFilters, queryBody } from '../../../../../../apps/onengo/web/src/app/core/records/list/query';
+import { tableColumns } from '../../../../../../apps/onengo/web/src/app/core/records/list/rows';
 import { parseListUrl } from '../../../../../../apps/onengo/web/src/app/core/records/list/url';
+import { criteriaToSheetValues, sheetValuesToCriteria } from '../../../../../../apps/onengo/web/src/app/records/filter-draft';
+import { filterFields } from '../../../../../../apps/onengo/web/src/app/ui/cf-types';
+import { pinLabel } from '../../../../../../apps/onengo/web/src/app/core/pages';
 import { canCreateOn, resolveListSpec } from '../../../../../../apps/onengo/web/src/app/core/records/spec';
 import { donationType, donationsView, donationWorkflow, fakeGateway, paramsOf, record } from '../../../../../../apps/onengo/web/src/app/core/records/gateway/testing';
 import { PRODUCT_ROOT } from '../../../../../support/paths.js';
@@ -30,6 +34,23 @@ describe('list spec', () => {
     expect(s.columns).toEqual(['number', 'amount', 'bogus']);
     expect(s.sortable).toEqual(['number', 'amount']);
     expect(spec.filters.map((f) => `${f.field.key}:${f.kind}`)).toEqual(['method:list', 'paidOn:dateRange', 'amount:range', 'anonymous:flag']);
+  });
+
+  it('shows a chip\'s own columns in place of the list columns on wide screens', () => {
+    const view = {
+      ...donationsView,
+      chips: [
+        { id: 'outstanding', label: 'Outstanding', statusIn: ['raised'], columns: ['number', 'createdAt', 'status'] },
+        { id: 'mine', label: 'Mine', owner: 'me' as const },
+      ],
+    };
+    const s = resolveListSpec(donationType, donationWorkflow, view);
+    expect(tableColumns(s, true, 'outstanding').map((c) => c.key)).toEqual(['number', 'createdAt', 'status']);
+    expect(tableColumns(s, true, 'mine').map((c) => c.key)).toEqual(['number', 'donorName', 'amount', 'status']);
+    expect(tableColumns(s, false, 'outstanding').map((c) => c.key)).toEqual(s.compactColumns);
+    expect(tableColumns(s, true).map((c) => c.key)).toEqual(s.columns);
+    expect(s.sortable).toContain('createdAt');
+    expect(rowModel(s, record()).cells.map((c) => c.key)).toContain('createdAt');
   });
 
   it('allows create only on the configured chips', () => {
@@ -193,6 +214,40 @@ describe('actions', () => {
     expect(res.message).toBe('Mark as paid completed successfully.');
     await createRecord(gateway, spec, { donorName: 'New', amount: '75', method: '', anonymous: false }, spec.createKeys);
     expect(calls.at(-1)).toEqual({ op: 'create', args: ['donation', { donorName: 'New', amount: 75 }] });
+  });
+});
+
+describe('a reference filter, such as the donor of a donation', () => {
+  const withDonor = { ...donationType, fields: [...donationType.fields, { key: 'donor', label: 'Donor', type: 'reference' as const, referenceType: 'donor' }] };
+  const byDonor = resolveListSpec(withDonor, donationWorkflow, { ...donationsView, filters: ['donor', 'method'] });
+
+  it('is a reference filter, matched on the chosen record id', () => {
+    expect(byDonor.filters.map((f) => `${f.field.key}:${f.kind}`)).toEqual(['donor:reference', 'method:list']);
+    expect(criteriaToFilters(byDonor.filters, { donor: 'd1' })).toEqual({ donor: { eq: 'd1' } });
+  });
+
+  it('reads and writes the id through the address bar and the filter sheet', () => {
+    expect(parseListUrl(paramsOf({ donor: 'd1' }), byDonor).criteria).toEqual({ donor: 'd1' });
+    expect(criteriaToSheetValues(byDonor.filters, { donor: 'd1' }).donor).toBe('d1');
+    expect(sheetValuesToCriteria(byDonor.filters, { donor: 'd1', method: [] })).toEqual({ donor: 'd1' });
+    expect(sheetValuesToCriteria(byDonor.filters, { donor: '' })).toEqual({});
+  });
+
+  it('names the chosen donor in its pill, and shows a dash until the name is known', () => {
+    expect(filterPills(byDonor.filters, { donor: 'd1' }, { d1: 'Asha Rao' })).toEqual([{ id: 'donor', label: 'Donor: Asha Rao' }]);
+    expect(filterPills(byDonor.filters, { donor: 'd1' })).toEqual([{ id: 'donor', label: 'Donor: …' }]);
+  });
+
+  it('keeps the donor name in a pinned list label', () => {
+    const state = parseListUrl(paramsOf({ donor: 'd1' }), byDonor);
+    expect(pinLabel(byDonor, state, { d1: 'Asha Rao' })).toContain('Donor: Asha Rao');
+  });
+
+  it('is drawn as a picker that searches the donors', () => {
+    const source = { search: async () => [] };
+    const [donor] = filterFields(byDonor.filters, () => source);
+    expect(donor).toMatchObject({ key: 'donor', type: 'picker' });
+    expect(donor!.picker!.source).toBe(source);
   });
 });
 

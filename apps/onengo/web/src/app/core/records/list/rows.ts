@@ -12,10 +12,15 @@ export interface ColumnModel {
   sortable: boolean;
 }
 
-/** The table's columns: all of them on desktops, the compact ones on tablets. Sortable headers write the same sort as the Sort menu. */
-export function tableColumns(spec: ListSpec, wide: boolean): ColumnModel[] {
+/**
+ * The table's columns: all of them on desktops (the active chip's own columns when it sets some), the compact ones on tablets.
+ * Sortable headers write the same sort as the Sort menu.
+ */
+export function tableColumns(spec: ListSpec, wide: boolean, chip?: string): ColumnModel[] {
   const sortable = new Set(spec.sortable);
-  return (wide ? spec.columns : spec.compactColumns).map((key) => ({ key, label: labelOf(spec.type, key), sortable: sortable.has(key) }));
+  const own = wide && chip ? spec.chips.find((c) => c.id === chip)?.columns : undefined;
+  const keys = own?.length ? own : wide ? spec.columns : spec.compactColumns;
+  return keys.map((key) => ({ key, label: labelOf(spec.type, key), sortable: sortable.has(key) }));
 }
 
 /** A record as a row. Its menu holds edit, the allowed steps, then the configured row actions. */

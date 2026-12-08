@@ -1,8 +1,9 @@
 import type { LedgerService } from '../../domain/ledger/ledger-service.js';
 import type { ReceiptService } from '../../domain/receipts/receipt-service.js';
 import type { TenantContext } from '../../domain/ports/tenant-context.js';
-import { conflict, forbidden, notFound, ruleViolation, validationFailed, type FieldIssue } from '@onengo/kernel/errors';
+import { conflict, forbidden, notFound, PlatformError, ruleViolation, validationFailed, type FieldIssue } from '@onengo/kernel/errors';
 import { can, demand } from '../../domain/permissions.js';
+import { linkReadable } from '../../domain/files/link-access.js';
 import type { TransactionManager, Tx } from '../../domain/ports/transaction.js';
 import { joinTx } from '../../domain/transaction-scope.js';
 import type { DefinitionReader } from '../definitions/ports/definition-reader.js';
@@ -1017,7 +1018,31 @@ export class RecordService {
   }
 
   private async linkFiles(tx: Tx, ctx: TenantContext, type: RecordTypeDef, recordId: string, data: Record<string, unknown>): Promise<void> {
-    return linkRecordFiles(this.store, tx, ctx, type, recordId, data);
+    return linkRecordFiles(this.store, tx, ctx, type, recordId, data, (link) =>
+      linkReadable(ctx.actor, link, (r, f) => this.fieldReadableIn(tx, ctx, r, f)),
+    );
+  }
+
+  /** Whether the caller may read one field of a record, as `assertFieldReadable` decides, without raising. */
+  async fieldReadable(ctx: TenantContext, recordId: string, fieldKey: string): Promise<boolean> {
+    return this.db.withTenant(ctx.tenantId, (tx) => this.fieldReadableIn(tx, ctx, recordId, fieldKey));
+  }
+
+  /** `fieldReadable` inside an open transaction. A record that does not exist, or is hidden, is not readable. */
+  async fieldReadableIn(tx: Tx, ctx: TenantContext, recordId: string, fieldKey: string): Promise<boolean> {
+    const row = await this.store.get(tx, recordId);
+    if (!row) return false;
+    if (!can(ctx.actor, `record:${row.type_key}:read`)) return false;
+    const loaded = await this.load(ctx.tenantId, row.type_key);
+    const field = loaded.type.body.fields.find((f) => f.key === fieldKey);
+    if (!field || !canReadField(ctx.actor, loaded.type.body, field)) return false;
+    try {
+      await this.assertVisible(tx, ctx, loaded, row, 'read');
+    } catch (e) {
+      if (e instanceof PlatformError && e.code === 'not_found') return false;
+      throw e;
+    }
+    return true;
   }
 
   // -------------------------------------------------------------- helpers

@@ -610,3 +610,27 @@ describe('background jobs for administrators', () => {
     expect((await call('GET', '/api/admin/jobs', undefined, manager)).statusCode).toBe(403);
   });
 });
+
+describe('background events for administrators', () => {
+  it('lists the outbox for admin:jobs only, with a status filter, paging and no payloads', async () => {
+    const jobsAdmin: Actor = { id: 'jobs-2', roles: [], permissions: ['admin:jobs'] };
+    type Page = { items: Record<string, unknown>[]; total: number; limit: number; offset: number };
+    const res = await call('GET', '/api/admin/outbox?limit=5', undefined, jobsAdmin);
+    expect(res.statusCode, res.body).toBe(200);
+    const page = res.json() as Page;
+    expect(page.limit).toBe(5);
+    expect(page.offset).toBe(0);
+    expect(page.total).toBeGreaterThanOrEqual(page.items.length);
+    for (const item of page.items) {
+      expect(item).toEqual(expect.objectContaining({ id: expect.any(String), type: expect.any(String), status: expect.any(String), attempts: expect.any(Number) }));
+      expect(item).not.toHaveProperty('payload');
+    }
+
+    const failed = (await call('GET', '/api/admin/outbox?status=failed', undefined, jobsAdmin)).json() as Page;
+    expect(failed.items.every((e) => e.status === 'failed')).toBe(true);
+
+    expect((await call('GET', '/api/admin/outbox?status=stuck', undefined, jobsAdmin)).statusCode).toBe(422);
+    expect((await call('GET', '/api/admin/outbox', undefined, clerk)).statusCode).toBe(403);
+    expect((await call('GET', '/api/admin/outbox', undefined, manager)).statusCode).toBe(403);
+  });
+});

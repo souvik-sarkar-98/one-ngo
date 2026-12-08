@@ -1,6 +1,7 @@
-import { Component, effect, input, output, signal, untracked, type OnDestroy } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked, type OnDestroy } from '@angular/core';
 import { t } from '../core/i18n/i18n';
 import type { FormValues } from '../core/records/record/forms';
+import type { Suggestion } from '../core/ui-logic/autocomplete';
 import { TranslatePipe } from '../services/i18n';
 import { CfForm } from './cf-form';
 import type { CfFieldDef } from './cf-types';
@@ -30,7 +31,7 @@ import { Btn } from '@onengo/web-kit';
         </div>
 
         <div class="list-filter-sheet__body">
-          <cf-form class="list-filter-sheet__form" [fields]="fields()" [values]="draft()" idPrefix="filter" (valuesChange)="draft.set($event)"></cf-form>
+          <cf-form class="list-filter-sheet__form" [fields]="drawn()" [values]="draft()" idPrefix="filter" (valuesChange)="draft.set($event)"></cf-form>
         </div>
 
         <div class="list-filter-sheet__actions app-btn-group">
@@ -46,10 +47,16 @@ export class ListFilterSheet implements OnDestroy {
   readonly title = input(t('ui.common.filters'));
   readonly fields = input.required<CfFieldDef[]>();
   readonly initialValues = input<FormValues>({});
+  /** Names of the records chosen in reference filters, by id, for the ids not picked in this sheet. */
+  readonly titles = input<Record<string, string>>({});
   readonly closed = output<void>();
   readonly reset = output<void>();
   readonly applied = output<FormValues>();
   readonly draft = signal<FormValues>({});
+  /** Names of the records picked in this sheet, by id, so a pick shows its name before the list reloads. */
+  private readonly picked = signal<Record<string, string>>({});
+  /** The fields as drawn: a picker shows the record chosen in the draft, and choosing one sets it there. */
+  readonly drawn = computed(() => this.fields().map((f) => (f.picker ? this.bound(f) : f)));
   private readonly unlock = lockWhileOpen(() => this.open());
 
   constructor() {
@@ -63,6 +70,25 @@ export class ListFilterSheet implements OnDestroy {
   onReset(): void {
     this.draft.set({});
     this.reset.emit();
+  }
+
+  private bound(f: CfFieldDef): CfFieldDef {
+    const id = this.draft()[f.key];
+    const current = typeof id === 'string' ? id : '';
+    return {
+      ...f,
+      picker: {
+        source: f.picker!.source,
+        text: current ? (this.picked()[current] ?? this.titles()[current] ?? '') : '',
+        choose: (option) => this.pick(f.key, option),
+        clear: () => this.pick(f.key, null),
+      },
+    };
+  }
+
+  private pick(key: string, option: Suggestion | null): void {
+    if (option) this.picked.update((p) => ({ ...p, [option.id]: option.label }));
+    this.draft.update((d) => ({ ...d, [key]: option?.id ?? '' }));
   }
 
   ngOnDestroy(): void {

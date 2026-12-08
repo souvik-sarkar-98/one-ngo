@@ -100,4 +100,42 @@ describe('receipt layouts', () => {
     const other = await w.platform.db.withTenant(w.ngoB, (tx) => tx.query(`select * from receipt_content`));
     expect(other).toEqual([]);
   });
+
+  it('emails the donor the receipt number and a public link when a notify template uses receipt.link', async () => {
+    const w = await createWorld();
+    worlds.push(w);
+    const ctx = w.as(w.ngoA);
+    await completeIdentity(w, w.ngoA);
+    await w.platform.definitions.saveDraft(ctx, 'template', {
+      key: 'receiptNote',
+      label: 'Receipt note',
+      subject: 'Receipt {{ receipt.number }}',
+      body: 'Open {{ receipt.link }}',
+    });
+    await w.platform.definitions.publish(ctx, 'template', 'receiptNote');
+    await w.platform.definitions.saveDraft(ctx, 'automation', {
+      key: 'receiptNote',
+      label: 'Send the receipt when a donation is paid',
+      recordType: 'donation',
+      trigger: { event: 'statusChanged', to: 'paid' },
+      actions: [{ type: 'notify', template: 'receiptNote', to: { email: 'record.donorEmail' }, channels: ['email'] }],
+    });
+    await w.platform.definitions.publish(ctx, 'automation', 'receiptNote');
+
+    w.mail.sent.length = 0;
+    const { record } = await w.platform.records.create(ctx, 'donation', { donorName: 'Kavya', donorEmail: 'kavya@example.org', amount: 1500 });
+    await w.platform.records.transition(ctx, record.id, 'markPaid', { expectedVersion: 1, data: { method: 'cash', paidOn: today() } });
+    await w.platform.dispatcher.runOnce();
+
+    const [receipt] = await w.platform.db.withTenant(w.ngoA, (tx) => w.platform.receipts.forRecord(asTx(tx), record.id));
+    const mail = w.mail.sent.find((m) => m.subject.startsWith('Receipt '));
+    expect(mail).toMatchObject({ to: 'kavya@example.org', subject: `Receipt ${receipt!.number}` });
+    const token = /^Open https:\/\/ngo\.test\/r\/([A-Za-z0-9_-]{20,128})$/.exec(mail!.text)?.[1];
+    expect(token).toBeDefined();
+    expect((await w.platform.http.publicReceipts.view(token!)).number).toBe(receipt!.number);
+
+    // One link was made for the receipt.
+    const links = await w.platform.db.withTenant(w.ngoA, (tx) => tx.query<{ receipt_id: string }>(`select receipt_id from receipt_link`));
+    expect(links.filter((l) => l.receipt_id === receipt!.id)).toHaveLength(1);
+  });
 });

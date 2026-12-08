@@ -7,17 +7,18 @@
   "titleField": "name",
   "numbering": { "sequence": "project", "format": "PRJ/{seq:4}", "reset": "never" },
   "fields": [
-    { "key": "name", "label": "Project name", "type": "text", "required": true, "maxLength": 200, "searchable": true },
-    { "key": "description", "label": "Description", "type": "longText", "maxLength": 5000 },
-    { "key": "startsOn", "label": "Starts on", "type": "date" },
-    { "key": "endsOn", "label": "Ends on", "type": "date" },
-    { "key": "budget", "label": "Budget", "type": "money", "min": 0 },
-    { "key": "location", "label": "Location", "type": "text", "maxLength": 200, "searchable": true },
-    { "key": "lead", "label": "Project lead", "type": "person" },
+    { "key": "name", "label": "Project name", "type": "text", "required": true, "maxLength": 200, "searchable": true, "placeholder": "Enter project name" },
+    { "key": "description", "label": "Description", "type": "longText", "maxLength": 5000, "placeholder": "Enter description" },
+    { "key": "startsOn", "label": "Starts on", "type": "date", "placeholder": "Select start date" },
+    { "key": "endsOn", "label": "Ends on", "type": "date", "placeholder": "Select end date" },
+    { "key": "budget", "label": "Budget", "type": "money", "min": 0, "placeholder": "Enter budget" },
+    { "key": "location", "label": "Location", "type": "text", "maxLength": 200, "searchable": true, "placeholder": "Enter project location" },
+    { "key": "lead", "label": "Project lead", "type": "person", "placeholder": "Select project lead" },
     {
       "key": "goalCount",
       "label": "Goals",
       "type": "number",
+      "placeholder": "Calculated from project goals",
       "rollup": { "recordType": "projectGoal", "reference": "project", "measure": "count" }
     }
   ]

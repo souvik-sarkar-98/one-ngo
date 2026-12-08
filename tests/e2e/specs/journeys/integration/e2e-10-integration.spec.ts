@@ -64,7 +64,7 @@ test.describe.serial('FT-E2E-10 Integration', () => {
     const form = page.getByRole('dialog', { name: label('ui.crumbs.newApiKey') });
     await form.getByLabel(label('ui.admin.keys.col.name'), { exact: true }).fill(viewerKeyName);
     await form.getByRole('combobox', { name: label('ui.admin.keys.role') }).click();
-    await page.getByRole('option', { name: 'Viewer', exact: true }).click();
+    await page.getByRole('option', { name: 'Donations Viewer', exact: true }).click();
     const answer = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/api-keys');
     await form.getByRole('button', { name: label('ui.admin.keys.create'), exact: true }).click();
     const res = await answer;
@@ -75,7 +75,7 @@ test.describe.serial('FT-E2E-10 Integration', () => {
 
     const shown = page.getByRole('dialog', { name: label('ui.admin.keys.created') });
     await expect(shown.getByText(label('ui.admin.keys.copyNow'))).toBeVisible();
-    await expect(shown.getByText(label('ui.admin.keys.actsAs', { role: 'Viewer' }), { exact: false })).toBeVisible();
+    await expect(shown.getByText(label('ui.admin.keys.actsAs', { role: 'Donations Viewer' }), { exact: false })).toBeVisible();
     await expect(shown.getByText(viewerKey.token, { exact: true })).toBeVisible();
     await shown.getByRole('button', { name: label('ui.admin.keys.copy'), exact: true }).click();
     await expect(shown.getByRole('button', { name: label('ui.admin.keys.copied'), exact: true })).toBeVisible();

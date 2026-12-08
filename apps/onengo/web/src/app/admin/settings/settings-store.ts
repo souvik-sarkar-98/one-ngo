@@ -1,15 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { OrganisationSettings } from '../../core/admin/admin';
 import { failure } from '../../core/admin/roles';
-import { emailTemplateValues, emailTemplatesChange, identityChange, identityValues, mailChange, monthOptions, settingsChange, settingsValues, sizeText, storagePercent } from '../../core/admin/settings';
-import { t } from '../../core/i18n/i18n';
+import { allSettingsChange, emailTemplateValues, identityChange, identityValues, monthOptions, settingsTabOfField, settingsValues, sizeText, storagePercent, type SettingsTab } from '../../core/admin/settings';
+import { enterPlaceholder, selectPlaceholder, t } from '../../core/i18n/i18n';
 import { languageName } from '../../core/i18n/languages';
 import type { FormValues } from '../../core/records/record/forms';
 import { Organisation } from '../../services/organisation';
 import type { CfFieldDef } from '../../ui/cf-types';
 import { AdminBase } from '../admin-store';
-import { enterPlaceholder } from './organisation-store';
-
 /**
  * Organisation settings. The names and default language are on Identity; storage use and quota, API requests per minute and the financial year start are on Settings. Every change is audited.
  */
@@ -64,6 +62,7 @@ export class SettingsStore extends AdminBase {
         key: 'fileStoreConnector',
         label: t('ui.admin.settings.fileStore'),
         type: 'select',
+        placeholder: selectPlaceholder('ui.admin.settings.fileStore'),
         required: false,
         readOnly: false,
         options: [{ key: '', label: t('ui.admin.settings.fileStoreNone') }, ...options],
@@ -75,7 +74,7 @@ export class SettingsStore extends AdminBase {
     this.i18n.locale();
     return [
       { key: 'apiRequestsPerMinute', label: t('ui.admin.settings.apiRate'), type: 'number', required: true, readOnly: false, options: [], placeholder: enterPlaceholder('ui.admin.settings.apiRate') },
-      { key: 'corsOrigins', label: t('ui.admin.settings.cors'), type: 'textarea', required: false, readOnly: false, options: [], hint: t('ui.admin.settings.corsHint') },
+      { key: 'corsOrigins', label: t('ui.admin.settings.cors'), type: 'textarea', required: false, readOnly: false, options: [], hint: t('ui.admin.settings.corsHint'), placeholder: enterPlaceholder('ui.admin.settings.cors') },
     ];
   });
   readonly mail = computed<CfFieldDef[]>(() => {
@@ -83,7 +82,7 @@ export class SettingsStore extends AdminBase {
     const chosen = String(this.values()['mailConnector'] ?? '');
     const options = [{ key: '', label: t('ui.admin.settings.mailNone') }, ...(this.settings()?.mailConnectors ?? []).map((c) => ({ key: c.key, label: c.label }))];
     const fields: CfFieldDef[] = [
-      { key: 'mailConnector', label: t('ui.admin.settings.mailConnector'), type: 'select', required: false, readOnly: false, options },
+      { key: 'mailConnector', label: t('ui.admin.settings.mailConnector'), type: 'select', required: false, readOnly: false, options, placeholder: selectPlaceholder('ui.admin.settings.mailConnector') },
     ];
     if (chosen) {
       fields.push({
@@ -146,9 +145,57 @@ export class SettingsStore extends AdminBase {
     ];
   });
 
+  /** The tab on show. */
+  readonly tab = signal<SettingsTab>('storage');
+  /** What Save would send now, from every tab. */
+  private readonly pending = computed(() => {
+    const s = this.settings();
+    return s ? allSettingsChange(s, this.values()) : null;
+  });
+  /** The tabs with an edit that is not saved yet. */
+  readonly edited = computed<SettingsTab[]>(() => this.pending()?.changed ?? []);
+  readonly dirty = computed(() => this.edited().length > 0);
+
   constructor() {
     super();
     void this.load();
+  }
+
+  showTab(tab: SettingsTab): void {
+    this.tab.set(tab);
+  }
+
+  /** Puts every tab back to what is saved. */
+  reset(): void {
+    const s = this.settings();
+    if (!s || this.saving()) return;
+    this.errors.set({});
+    this.use(s);
+  }
+
+  /** Saves the edits from every tab in one request. A tab with a problem is shown and nothing is saved. */
+  async saveAll(): Promise<void> {
+    const s = this.settings();
+    if (!s || this.saving()) return;
+    const out = allSettingsChange(s, this.values());
+    if (Object.keys(out.errors).length) {
+      this.errors.set(out.errors);
+      const tabs = Object.keys(out.errors).map(settingsTabOfField);
+      const first = tabs.find((tab): tab is SettingsTab => tab !== null);
+      if (first && !tabs.includes(this.tab())) this.tab.set(first);
+      return;
+    }
+    this.errors.set({});
+    if (!Object.keys(out.change).length) return;
+    this.saving.set(true);
+    try {
+      this.use(await this.gateway.saveSettings(out.change));
+      this.show({ ok: true, message: t('ui.admin.settings.saved') });
+    } catch (e) {
+      this.show({ ok: false, message: failure(e) });
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   async load(): Promise<void> {
@@ -163,15 +210,11 @@ export class SettingsStore extends AdminBase {
     }
   }
 
-  /** Saves one part of the organisation screens: identity, settings (storage, API, financial year), mail, or sign-in emails. */
-  async save(part: 'identity' | 'settings' | 'mail' | 'emails'): Promise<void> {
+  /** Saves the Identity screen: the names and the default language. The Settings screen saves through `saveAll`. */
+  async saveIdentity(): Promise<void> {
     const s = this.settings();
     if (!s || this.saving()) return;
-    const out =
-      part === 'identity' ? identityChange(s, this.values())
-      : part === 'mail' ? mailChange(this.values())
-      : part === 'emails' ? emailTemplatesChange(s, this.values())
-      : settingsChange(s, this.values());
+    const out = identityChange(s, this.values());
     if ('errors' in out) return this.errors.set(out.errors);
     this.errors.set({});
     if (!Object.keys(out.change).length) return;

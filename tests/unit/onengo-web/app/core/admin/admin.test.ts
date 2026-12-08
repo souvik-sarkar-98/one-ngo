@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Me } from '../../../../../../apps/onengo/web/src/app/core/models';
-import { auditParams, jobsParams, jobsPushes, parseAuditAddress, parseJobsAddress, readFlag, writeFlag } from '../../../../../../apps/onengo/web/src/app/core/admin/address';
+import { auditParams, jobsParams, jobsPushes, outboxParams, parseAuditAddress, parseJobsAddress, parseOutboxAddress, readFlag, writeFlag } from '../../../../../../apps/onengo/web/src/app/core/admin/address';
 import { ApiKeysSession } from '../../../../../../apps/onengo/web/src/app/core/admin/api-keys';
 import { adminHome, mayOpen, mayOpenBuilder, mayPublishLook } from '../../../../../../apps/onengo/web/src/app/core/admin/areas';
 import { AuditSession } from '../../../../../../apps/onengo/web/src/app/core/admin/audit';
 import { ConnectorSession } from '../../../../../../apps/onengo/web/src/app/core/admin/connectors';
 import { JobsSession, failedCsv } from '../../../../../../apps/onengo/web/src/app/core/admin/jobs';
 import { RoleMembersSession } from '../../../../../../apps/onengo/web/src/app/core/admin/roles';
-import { emailTemplateValues, emailTemplatesChange, identityChange, identityValues, mailChange, monthOptions, settingsChange, settingsValues, sizeText, storagePercent } from '../../../../../../apps/onengo/web/src/app/core/admin/settings';
+import { allSettingsChange, emailTemplateValues, emailTemplatesChange, identityChange, identityValues, mailChange, monthOptions, settingsChange, settingsTabOfField, settingsValues, sizeText, storagePercent } from '../../../../../../apps/onengo/web/src/app/core/admin/settings';
 import { fakeAddress, memoryAdmin } from '../../../../../../apps/onengo/web/src/app/core/admin/testing';
 
 const caps = (c: Partial<Me['capabilities']>): Me['capabilities'] => ({ configure: false, publish: false, scripts: false, money: false, ...c });
@@ -68,6 +68,7 @@ describe('Administration home', () => {
       'connectors',
       'apiKeys',
       'jobs',
+      'outbox',
       'audit',
     ]);
     expect(ids(caps({ peopleDirectory: true }))).toEqual([]);
@@ -84,13 +85,25 @@ describe('Administration home', () => {
       ['Signatories', '/admin/organisation/signatories'],
       ['Settings', '/admin/organisation/settings'],
     ]);
-    expect(h.activity.map((a) => [a.label, a.link])).toEqual([['Background jobs', '/admin/jobs']]);
+    expect(h.activity.map((a) => [a.label, a.link])).toEqual([
+      ['Background jobs', '/admin/jobs'],
+      ['Background events', '/admin/outbox'],
+    ]);
+    expect(mayOpen('outbox', caps({ jobs: true }))).toBe(true);
+    expect(mayOpen('outbox', caps({ audit: true, settings: true }))).toBe(false);
     expect(mayOpen('theme', caps({ settings: true }))).toBe(true);
     expect(mayOpen('layout', caps({ jobs: true }))).toBe(false);
   });
 });
 
 describe('Administration addresses', () => {
+  it('outbox: chip (All by default) and depth; All leaves the parameter out', () => {
+    expect(parseOutboxAddress((n) => ({ status: 'failed' })[n] ?? null)).toEqual({ status: 'failed', show: 30 });
+    expect(parseOutboxAddress((n) => ({ status: 'nope' })[n] ?? null).status).toBe('all');
+    expect(outboxParams({ status: 'all', show: 30 })).toEqual({ status: null, show: null });
+    expect(outboxParams({ status: 'waiting', show: 60 })).toEqual({ status: 'waiting', show: '60' });
+  });
+
   it('jobs: chip (All by default) and job; opening a job pushes', () => {
     const a = parseJobsAddress((n) => ({ status: 'failed', job: 'j2' })[n] ?? null);
     expect(a).toEqual({ status: 'failed', job: 'j2', show: 30 });
@@ -128,10 +141,10 @@ describe('role membership', () => {
     expect(offered.map((o) => o.id)).not.toContain('u-deepak');
     s.pick({ id: 'u-ravi', label: 'Ravi Kumar' });
     s.pick({ id: 'u-farhan', label: 'Farhan Ali' });
-    expect(await s.add()).toEqual({ ok: true, message: '2 added to Viewer.' });
+    expect(await s.add()).toEqual({ ok: true, message: '2 added to Donations Viewer.' });
     expect(addr.params()).not.toHaveProperty('add');
     expect(s.state.value.page!.items).toHaveLength(4);
-    expect(await s.remove('u-ravi')).toEqual({ ok: true, message: 'Ravi Kumar no longer has Viewer.' });
+    expect(await s.remove('u-ravi')).toEqual({ ok: true, message: 'Ravi Kumar no longer has Donations Viewer.' });
     expect(s.state.value.page!.items).toHaveLength(3);
   });
 
@@ -341,5 +354,33 @@ describe('organisation settings', () => {
     expect(emailTemplatesChange(s, { ...v, passwordResetTemplate: 'welcome', inviteTemplate: ' ' })).toEqual({
       change: { emailTemplates: { sign_in_code: null, password_reset: 'welcome', invite: null } },
     });
+  });
+
+  it('gathers the edits from every tab into one request, and names the tabs that were edited', async () => {
+    const s = await memoryAdmin().gateway.settings();
+    const v = { ...settingsValues(s), ...emailTemplateValues(s) };
+    expect(allSettingsChange(s, v)).toEqual({ change: {}, errors: {}, changed: [] });
+    expect(allSettingsChange(s, { ...v, quotaGb: '2', mailConnector: 'gmail', mailFrom: ' office@asha.test ', inviteTemplate: 'welcome', apiRequestsPerMinute: '60' })).toEqual({
+      change: {
+        storageQuotaBytes: 2 * 1024 ** 3,
+        apiRequestsPerMinute: 60,
+        mailConnector: 'gmail',
+        mailFrom: 'office@asha.test',
+        emailTemplates: { sign_in_code: null, password_reset: null, invite: 'welcome' },
+      },
+      errors: {},
+      changed: ['storage', 'mail', 'emails', 'api'],
+    });
+  });
+
+  it('keeps every problem by field with its tab, and sends nothing for a mail connector that is unchanged', async () => {
+    const s = { ...(await memoryAdmin().gateway.settings()), mailConnector: 'gmail', mailFrom: 'office@asha.test' };
+    const v = { ...settingsValues(s), ...emailTemplateValues(s) };
+    expect(allSettingsChange(s, v)).toEqual({ change: {}, errors: {}, changed: [] });
+    const out = allSettingsChange(s, { ...v, mailFrom: '', apiRequestsPerMinute: '1.5' });
+    expect(out.errors).toEqual({ apiRequestsPerMinute: 'Enter a whole number.', mailFrom: 'From address is required.' });
+    expect(out.changed).toEqual(['mail', 'api']);
+    expect(settingsTabOfField('corsOrigins')).toBe('api');
+    expect(settingsTabOfField('name')).toBeNull();
   });
 });

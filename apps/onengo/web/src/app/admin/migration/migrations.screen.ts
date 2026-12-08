@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Btn, Icon, opensInPlace, PageFrame } from '@onengo/web-kit';
+import { Btn, Icon, opensInPlace, PageFrame, LoadingState } from '@onengo/web-kit';
 import type { ProfileStatus } from '../../core/admin/migration';
 import { TranslatePipe } from '../../services/i18n';
 import { MobileFormSheet } from '../../ui/form-panel';
@@ -9,7 +9,7 @@ import { MigrationStore } from './migration-store';
 /** Data migrations of the organisation, newest first, and a new one by name. */
 @Component({
   selector: 'app-admin-migrations',
-  imports: [Btn, Icon, ScreenHeading, TranslatePipe, PageFrame, MobileFormSheet],
+  imports: [LoadingState, Btn, Icon, ScreenHeading, TranslatePipe, PageFrame, MobileFormSheet],
   providers: [MigrationStore],
   styleUrls: ['../admin.css', './migration.css'],
   template: `
@@ -42,12 +42,12 @@ import { MigrationStore } from './migration-store';
           <form (submit)="$event.preventDefault(); store.create()">
             <label class="migration__field">
               <span>{{ 'ui.admin.migration.name' | t }}</span>
-              <input type="text" maxlength="120" autofocus [value]="store.name()" (input)="store.name.set($any($event.target).value)" />
+              <input [placeholder]="'ui.placeholder.enterMigrationName' | t" type="text" maxlength="120" autofocus [value]="store.name()" (input)="store.name.set($any($event.target).value)" />
             </label>
           </form>
         </app-mobile-form-sheet>
         @if (s.loading) {
-          <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         } @else if (!s.list.length) {
           <div class="migration__empty">
             <span class="migration__icon"><app-icon name="upload" /></span>

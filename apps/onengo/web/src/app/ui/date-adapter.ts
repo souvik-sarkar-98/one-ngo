@@ -15,7 +15,8 @@ const FIELD_DATE_FORMATS: MatDateFormats = {
   parse: { dateInput: null, timeInput: null },
   display: {
     dateInput: 'date',
-    monthLabel: 'monthYear',
+    // The label in the first row of the month grid; it sits in a few narrow cells, so month only.
+    monthLabel: 'month',
     monthYearLabel: 'monthYear',
     dateA11yLabel: 'longDate',
     monthYearA11yLabel: 'longMonthYear',

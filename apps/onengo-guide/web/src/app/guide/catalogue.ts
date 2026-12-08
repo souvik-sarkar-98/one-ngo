@@ -301,7 +301,7 @@ export const GUIDE: readonly GuideSection[] = [
       {
         id: 'account',
         title: 'Account and sign out',
-        lead: 'This is More when no navigation has been published. Sign out is on the initials in the app bar, with a confirmation that this device will be signed out.',
+        lead: 'This is More when no navigation has been published. Sign out is the button at the end of the app bar, with a confirmation that this device will be signed out.',
         steps: [
           {
             title: 'More',

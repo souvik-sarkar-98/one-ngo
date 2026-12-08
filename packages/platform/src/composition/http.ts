@@ -1,5 +1,5 @@
 import { PrintReceipt, RunAction } from '../application/actions/action-use-cases.js';
-import { ConnectorOverview, AdminJobs, MemberRoles } from '../application/admin/http-api.js';
+import { ConnectorOverview, AdminJobs, AdminOutbox, MemberRoles } from '../application/admin/http-api.js';
 import { OpenApiDocument } from '../application/admin/openapi-document.js';
 import { RequestAuthenticator } from '../application/auth/http-api.js';
 import { SignIn } from '../application/auth/sign-in.js';
@@ -71,7 +71,7 @@ export function httpDeps(
   id: Identity,
   { moneyAccounts, bankReconciliation, payments }: Payments,
   jobsWiring: Jobs,
-  { files, imports, exports }: Files,
+  { files, owners, imports, exports }: Files,
   { approvals, shares, actions, bulk, printView, receiptLinks, publicForms, dataFeeds }: Operations,
   { privacy, administration, organisation }: Administration,
   scheduler: Scheduler,
@@ -83,7 +83,7 @@ export function httpDeps(
   const { records, aggregates } = recs;
   const { notifications, connectors, oauthCredentials } = messaging;
   const { identity, roles, people, pins, access, oidc, apiKeys, passkeys } = id;
-  const { dispatcher, jobs, indexes } = jobsWiring;
+  const { dispatcher, jobs, indexes, outbox } = jobsWiring;
   return {
     server: { logger, kickOutbox: () => dispatcher.kick(), rateLimiter: (limit, windowMs) => new MemoryRateLimiter(limit, windowMs) },
     errors: {
@@ -152,12 +152,14 @@ export function httpDeps(
       connectorOauth: oauthCredentials,
       memberRoles: new MemberRoles(roles, people),
       jobs: new AdminJobs(jobs),
+      outbox: new AdminOutbox(outbox),
       connectorOverview: new ConnectorOverview(definitions, connectors),
       openApi: new OpenApiDocument({ organisationName, definitions, sha256, errorSchema: errorResponse }),
     },
     organisation: { organisation, signatures: new SignatoryImage(organisation, printView) },
     files: {
       files,
+      owners,
       imports,
       exports,
       jobs,

@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, PageFrame } from '@onengo/web-kit';
+import { Icon, PageFrame, LoadingState } from '@onengo/web-kit';
 import { CollapsedGroups } from '../core/groups';
 import { t } from '../core/i18n/i18n';
 import { reportSections, type RunnableReport } from './report-groups';
@@ -17,7 +17,7 @@ interface ReportListItem extends RunnableReport {
 /** Reports the signed-in person may run, grouped like Records. Each row names the report's one format. */
 @Component({
   selector: 'app-reports-screen',
-  imports: [PageFrame, ScreenHeading, TranslatePipe, RouterLink, Icon],
+  imports: [LoadingState, PageFrame, ScreenHeading, TranslatePipe, RouterLink, Icon],
   styles: `
     :host { display: block; }
     .groups__heading { margin: 0; font-size: inherit; }
@@ -30,7 +30,7 @@ interface ReportListItem extends RunnableReport {
       @if (error()) {
         <div class="notice error" role="alert">{{ error() }}</div>
       } @else if (loading()) {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (!reports().length) {
         <p class="muted">{{ 'ui.reports.empty' | t }}</p>
       } @else {

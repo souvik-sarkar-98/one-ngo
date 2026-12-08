@@ -7,6 +7,12 @@ export const SEARCH_FROM = 9;
 
 const listLink = (key: string) => `/records/${encodeURIComponent(key)}`;
 
+/** The first letter or digit of a name, in capitals, for an icon tile; a question mark when it has none. */
+export function monogram(label: string): string {
+  const first = /[\p{L}\p{N}]/u.exec(label)?.[0];
+  return first ? first.toLocaleUpperCase() : '?';
+}
+
 /** One record group as a Home card: its record types, each with "New" when the person can create. No counts. */
 export interface GroupCard {
   key: string;
