@@ -8,7 +8,7 @@
     "start": "ng serve --port 4300 --host 127.0.0.1"
   },
   "dependencies": {
-    "@angular/common": "21.2.25",
+    "@angular/common": "22.3.2",
     "@angular/compiler": "21.2.25",
     "@angular/core": "21.2.25",
     "@angular/platform-browser": "21.2.25",
