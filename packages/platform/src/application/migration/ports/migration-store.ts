@@ -76,8 +76,8 @@ export interface AttachmentInfo {
   size: number;
   mime: string;
   uploadedBy: string;
-  /** The record the file is linked to; null while it is not linked. */
-  recordId: string | null;
+  /** Whether any record or other owner holds the file. */
+  linked: boolean;
 }
 
 export interface AttachmentItem {
@@ -85,7 +85,7 @@ export interface AttachmentItem {
   path: string;
   size: number;
   mime: string;
-  /** 1 when a record holds the file, else 0. */
+  /** How many links hold the file: records and other owners. 0 while none does. */
   usedBy: number;
 }
 

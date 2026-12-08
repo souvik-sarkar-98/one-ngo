@@ -63,6 +63,8 @@ export interface PrivacyStore {
   rewriteRecord(tx: Tx, id: string, next: { data: Record<string, unknown>; blindIndex: Record<string, string>; searchText: string; actorId: string }): Promise<void>;
   /** Files attached to these fields of the record are detached and renamed, so the regular clean-up removes them; returns their ids. */
   detachFiles(tx: Tx, recordId: string, fieldKeys: string[]): Promise<string[]>;
+  /** Removes a login account's file links (its photo and documents); files nothing else holds are marked erased. */
+  detachMemberFiles(tx: Tx, memberId: string): Promise<string[]>;
   /** Replaces the values of `keys` in the record's audit snapshots; returns the entries changed. */
   eraseAuditValues(tx: Tx, typeKey: string, recordId: string, keys: string[]): Promise<number>;
   /** Clears the address, subject and body of messages about these records. */

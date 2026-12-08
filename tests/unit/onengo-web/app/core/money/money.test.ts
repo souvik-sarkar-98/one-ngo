@@ -231,6 +231,21 @@ describe('a transfer', () => {
     const out = validateTransfer(form(), accounts, true);
     expect(out.ok).toBe(false);
   });
+
+  it('sends the evidence file once it is uploaded, and waits while it is still uploading', () => {
+    const id = '3f2b7c1e-8a4d-4e6f-9b1a-2c3d4e5f6a7b';
+    expect(validateTransfer({ ...form(), evidence: [id] }, accounts, false)).toEqual({
+      ok: true,
+      body: { from: 'main', to: 'cash', amount: '25000.00', date: '2026-11-26', evidenceFileIds: [id] },
+    });
+    const waiting = validateTransfer({ ...form(), evidence: ['uploading:4'] }, accounts, false);
+    expect(waiting.ok).toBe(false);
+    if (!waiting.ok) expect(Object.keys(waiting.issues)).toEqual(['evidence']);
+    expect(validateTransfer({ ...form(), evidence: [] }, accounts, false)).toEqual({
+      ok: true,
+      body: { from: 'main', to: 'cash', amount: '25000.00', date: '2026-11-26' },
+    });
+  });
 });
 
 describe('a CSV the person opens in a spreadsheet', () => {

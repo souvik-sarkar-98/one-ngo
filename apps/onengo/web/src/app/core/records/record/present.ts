@@ -6,7 +6,7 @@ import type { FieldDef, PendingApproval, Receipt, RecordView, RuntimeRecordType,
 import { cleanRichText } from '../../fields/rich-text';
 import type { Tone } from '../../rows';
 import { conditionHolds, type Viewer } from './forms';
-import { labelOf, type FilterSpec, type ListSpec } from '../spec';
+import { allColumnKeys, labelOf, type FilterSpec, type ListSpec } from '../spec';
 import type { Criteria } from '../list/url';
 
 export type { Tone } from '../../rows';
@@ -109,7 +109,7 @@ export function rowModel(spec: ListSpec, r: RecordView): RowModel {
         : spec.row.badge
           ? { label: showValue(type, workflow, r, spec.row.badge), tone: 'neutral' }
           : undefined,
-    cells: [...new Set([...spec.columns, ...spec.compactColumns])].map((key) => ({ key, label: labelOf(type, key), value: showValue(type, workflow, r, key) })),
+    cells: allColumnKeys(spec).map((key) => ({ key, label: labelOf(type, key), value: showValue(type, workflow, r, key) })),
     record: r,
   };
 }
@@ -255,13 +255,15 @@ export function editSummary(spec: ListSpec, r: RecordView): { label: string; val
 
 const present = (v: unknown) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
 
-export function filterPills(specs: FilterSpec[], c: Criteria): FilterPill[] {
+/** `titles` names the chosen record of each reference filter by id; until it is known the pill shows a dash. */
+export function filterPills(specs: FilterSpec[], c: Criteria, titles: Record<string, string> = {}): FilterPill[] {
   const pills: FilterPill[] = [];
   for (const { field, kind } of specs) {
     const k = field.key;
     if (kind === 'list' && present(c[k])) {
       pills.push({ id: k, label: `${field.label}: ${(c[k] as string[]).map((x) => displayValue(field, x)).join(', ')}` });
     } else if (kind === 'flag' && typeof c[k] === 'boolean') pills.push({ id: k, label: `${field.label}: ${c[k] ? t('ui.common.yes') : t('ui.common.no')}` });
+    else if (kind === 'reference' && present(c[k])) pills.push({ id: k, label: `${field.label}: ${titles[String(c[k])] ?? '…'}` });
     else if (kind === 'text' && present(c[k])) pills.push({ id: k, label: `${field.label}: ${c[k]}` });
     else if ((kind === 'range' || kind === 'dateRange') && (present(c[`${k}From`]) || present(c[`${k}To`]))) {
       const fmt = (v: unknown) => (present(v) ? displayValue(field, kind === 'range' ? Number(v) : v) : '…');

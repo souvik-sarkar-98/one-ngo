@@ -28,7 +28,7 @@ export function sheetValuesToCriteria(specs: FilterSpec[], values: FormValues): 
     const val = values[k];
     if (kind === 'list' && Array.isArray(val) && val.length) c[k] = [...val];
     if (kind === 'flag' && (val === 'yes' || val === 'no')) c[k] = val === 'yes';
-    if (kind === 'text' && text(val)) c[k] = text(val);
+    if ((kind === 'text' || kind === 'reference') && text(val)) c[k] = text(val);
     if (kind === 'range' || kind === 'dateRange') {
       if (text(values[`${k}From`])) c[`${k}From`] = text(values[`${k}From`]);
       if (text(values[`${k}To`])) c[`${k}To`] = text(values[`${k}To`]);

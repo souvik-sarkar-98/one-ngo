@@ -7,23 +7,25 @@
   "titleField": "memberName",
   "numbering": { "sequence": "membershipFee", "format": "MFEE/{fy}/{seq:5}", "reset": "fiscal_year" },
   "fields": [
-    { "key": "member", "label": "Member", "type": "reference", "referenceType": "member", "required": true, "help": "Choose a member to fill in their name and email" },
+    { "key": "member", "label": "Member", "type": "reference", "referenceType": "member", "required": true, "help": "Choose a member to fill in their name and email", "placeholder": "Search member by name" },
     {
       "key": "memberName",
       "label": "Member name",
       "type": "text",
+      "placeholder": "Filled from the selected member",
       "required": true,
       "maxLength": 200,
       "searchable": true,
       "copyFrom": { "reference": "member", "field": "name" },
       "editableWhen": "isEmpty(record.member)"
     },
-    { "key": "memberEmail", "label": "Member email", "type": "email", "copyFrom": { "reference": "member", "field": "email" }, "editableWhen": "isEmpty(record.member)" },
-    { "key": "amount", "label": "Fee amount", "type": "money", "required": true, "min": 1, "editableWhen": "status == 'raised'" },
+    { "key": "memberEmail", "label": "Member email", "type": "email", "copyFrom": { "reference": "member", "field": "email" }, "editableWhen": "isEmpty(record.member)", "placeholder": "Filled from the selected member" },
+    { "key": "amount", "label": "Fee amount", "type": "money", "required": true, "min": 1, "editableWhen": "status == 'raised'", "placeholder": "Enter fee amount" },
     {
       "key": "paidTo",
       "label": "Received in",
       "type": "choice",
+      "placeholder": "Select account",
       "visibleWhen": "status == 'paid'",
       "choicesFrom": "moneyAccounts",
       "help": "The real account the money reached"
@@ -32,6 +34,7 @@
       "key": "method",
       "label": "Payment method",
       "type": "choice",
+      "placeholder": "Select payment method",
       "visibleWhen": "status == 'paid'",
       "choices": [
         { "value": "upi", "label": "UPI" },
@@ -40,9 +43,20 @@
         { "value": "cheque", "label": "Cheque" }
       ]
     },
-    { "key": "paidOn", "label": "Paid on", "type": "date", "visibleWhen": "status == 'paid'" },
-    { "key": "reference", "label": "Payment reference", "type": "text", "maxLength": 100, "visibleWhen": "status == 'paid'" },
-    { "key": "notes", "label": "Notes", "type": "longText" }
+    { "key": "paidOn", "label": "Paid on", "type": "date", "visibleWhen": "status == 'paid'", "placeholder": "Select payment date" },
+    { "key": "reference", "label": "Payment reference", "type": "text", "maxLength": 100, "visibleWhen": "status == 'paid'", "placeholder": "Enter payment reference" },
+    {
+      "key": "paymentProof",
+      "label": "Payment proof",
+      "type": "file",
+      "multiple": true,
+      "accept": ["image", "pdf"],
+      "maxSizeMb": 5,
+      "visibleWhen": "status == 'paid' and record.method != 'cash'",
+      "requiredWhen": "status == 'paid' and record.method != 'cash'",
+      "help": "Upload the transfer screenshot, cheque image or bank slip. Required unless the payment is cash."
+    },
+    { "key": "notes", "label": "Notes", "type": "longText", "placeholder": "Enter notes" }
   ],
   "rules": [
     {
@@ -50,6 +64,13 @@
       "when": "status == 'paid' and record.method == 'upi'",
       "expression": "not isEmpty(record.reference)",
       "message": "Enter the UPI transaction reference."
+    },
+    {
+      "key": "proofForNonCash",
+      "when": "status == 'paid' and previousStatus != 'paid' and record.method != 'cash' and not contains(user.roles, 'system')",
+      "expression": "not isEmpty(record.paymentProof)",
+      "message": "Upload the payment proof for a payment that is not cash.",
+      "field": "paymentProof"
     }
   ]
 }

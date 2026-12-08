@@ -1,3 +1,4 @@
+import { PlatformError } from '@onengo/kernel/errors';
 import { compileExpression } from '../expressions/expression.js';
 import type { TenantContext } from '../../domain/ports/tenant-context.js';
 import { systemActor } from '../../domain/system-actor.js';
@@ -17,6 +18,15 @@ export { MAX_AUTOMATION_DEPTH };
 
 /** The record engine working inside `tx`, already open for the organisation, so an action's saves commit with its run claim. */
 export type RecordsInTransaction = (tenantId: string, tx: Tx) => ActionRecords;
+
+/** What a notify step's template may show of the record's receipt, as `receipt.number` and `receipt.link`. */
+export interface NotifyReceipts {
+  /** The record's latest issued receipt and the public address that shows it. Null when the record has none. */
+  forNotify(tx: Tx, recordId: string, actorId: string): Promise<{ number: string; link: string } | null>;
+}
+
+/** A template that uses `receipt.` in a placeholder, such as `{{ receipt.link }}`. */
+const USES_RECEIPT = /\{\{\s*receipt\./;
 
 interface RecordEventPayload {
   id: string;
@@ -50,7 +60,8 @@ export class AutomationEngine {
     private readonly notifications: ActionNotifier,
     private readonly recordsIn: RecordsInTransaction,
     private readonly audit: AuditTrail,
-  ) {}
+    private readonly receipts: NotifyReceipts,
+  ) { }
 
   /** Outbox handler for record.created, record.updated, and record.transitioned. */
   async onRecordEvent(event: OutboxEvent): Promise<void> {
@@ -64,7 +75,17 @@ export class AutomationEngine {
     const record = await this.loadRecord(event.tenantId, p.id);
     if (!record) return;
     for (const a of automations) {
-      await this.run(event.tenantId, a, record, depth, event.id, p.previousStatus);
+      try {
+        await this.run(event.tenantId, a, record, depth, event.id, p.previousStatus);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const prefix = `[automation=${a.key} record=${p.type}/${p.id}] `;
+        if (err instanceof Error) {
+          err.message = msg.startsWith(prefix) ? msg : `${prefix}${msg}`;
+          throw err;
+        }
+        throw new Error(`${prefix}${msg}`);
+      }
     }
   }
 
@@ -116,13 +137,28 @@ export class AutomationEngine {
         await this.saveState(tenantId, a.key, { pendingDueAt: due, cursor: null });
       }
 
-      for (;;) {
+      for (; ;) {
         if (Date.now() >= deadline) return false;
         const after = cursor;
         const rows = await this.tm.withTenant(tenantId, (tx) => this.store.recordsAfter(tx, a.body.recordType, trigger.status, after, batchSize));
         for (const row of rows) {
           const record = { ...row, data: await this.records.openData(tenantId, row.type_key, row.data) };
-          await this.run(tenantId, a, record, 0, `schedule:${a.key}:${due.toISOString()}:${record.id}`, record.status);
+          try {
+            await this.run(tenantId, a, record, 0, `schedule:${a.key}:${due.toISOString()}:${record.id}`, record.status);
+          } catch (e) {
+            // A record the platform's own checks refuse (a donation that overlaps one already there, say)
+            // is skipped and written to the audit trail, so it cannot hold up every record after it.
+            if (!(e instanceof PlatformError) || (e.code !== 'validation_failed' && e.code !== 'rule_violation' && e.code !== 'script_failed')) throw e;
+            await this.tm.withTenant(tenantId, (tx) =>
+              this.audit.audit(tx, {
+                actorId: systemActor(`automation:${a.key}`).id,
+                action: 'automation.skipped',
+                entity: row.type_key,
+                entityId: record.id,
+                after: { automation: a.key, reason: e.message, issues: e.issues },
+              }),
+            );
+          }
           result.recordsProcessed++;
         }
         if (rows.length < batchSize) break;
@@ -199,6 +235,7 @@ export class AutomationEngine {
   private async runAction(tx: Tx, ctx: TenantContext, key: string, action: AutomationAction, record: RecordRow, scope: Record<string, unknown>) {
     const joined = joinTx(ctx.tenantId, tx);
     const type = action.type === 'connector' ? (await this.defs.get(ctx.tenantId, 'recordType', record.type_key))?.body : undefined;
+    const values = action.type === 'notify' ? await this.withReceipt(tx, ctx, action.template, record.id, scope) : scope;
     await runAutomationAction(
       {
         records: this.recordsIn(ctx.tenantId, tx),
@@ -210,8 +247,19 @@ export class AutomationEngine {
       ctx,
       action,
       { id: record.id, type: record.type_key, number: record.number, status: record.status, version: record.version, createdBy: record.created_by },
-      scope,
+      values,
     );
+  }
+
+  /**
+   * Adds `receipt` to a notify step's scope when its template shows the receipt. The public
+   * link is created only then, in this transaction, so the email and the link commit together.
+   */
+  private async withReceipt(tx: Tx, ctx: TenantContext, template: string, recordId: string, scope: Record<string, unknown>) {
+    const def = await this.defs.get(ctx.tenantId, 'template', template);
+    if (!def || !USES_RECEIPT.test([def.body.subject, def.body.body, def.body.html ?? ''].join('\n'))) return scope;
+    const receipt = await this.receipts.forNotify(tx, recordId, ctx.actor.id);
+    return receipt ? { ...scope, receipt } : scope;
   }
 
   private async saveState(tenantId: string, key: string, s: AutomationStateChange): Promise<void> {

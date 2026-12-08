@@ -232,7 +232,7 @@ export class ExpressionBox {
                   @if (slot.input === 'boolean') {
                     <input type="checkbox" [checked]="d.sample[slot.path] === 'true'" (change)="draft!.setSample(slot.path, $any($event.target).checked ? 'true' : '')" />
                   } @else {
-                    <input [type]="slot.input" [value]="d.sample[slot.path] || ''" [attr.aria-label]="slot.label ?? slot.path" (input)="draft!.setSample(slot.path, $any($event.target).value)" />
+                    <input [placeholder]="'ui.placeholder.enterSampleValue' | t" [type]="slot.input" [value]="d.sample[slot.path] || ''" [attr.aria-label]="slot.label ?? slot.path" (input)="draft!.setSample(slot.path, $any($event.target).value)" />
                   }
                 </label>
               } @empty {

@@ -5,10 +5,11 @@ import { isDatabaseUnreachable, type Database, type Logger } from './composition
 import { createPlatform, PATHS } from './platform.js';
 import type { Paths } from './composition/infrastructure.js';
 
-export const DEFAULT_SHIPPED_MODULES = ['donations'];
+/** No module ships unless the deployer names it (`SHIPPED_MODULES`). Nothing is enabled for any organisation by default either. */
+export const DEFAULT_SHIPPED_MODULES: string[] = [];
 
 export interface DeploymentOptions {
-  /** Folders under `modules/` to publish to the base layer. Default `donations`. */
+  /** Folders under `modules/` to publish to the base layer. Default none; an organisation enables a module by hand. */
   shippedModules?: string[];
   /** Explicit product assets used by deployment. */
   paths?: Paths;

@@ -13,7 +13,7 @@ import { PermissionField } from '../../../ui/permission-field';
 import type { TableColumn } from '../../../ui/table-rows';
 import { FieldPills, type FieldDrop, type FieldOption } from './field-pills';
 import { ListViewEditorStore } from './list-view-store';
-import { Btn } from '@onengo/web-kit';
+import { Btn, LoadingState } from '@onengo/web-kit';
 
 type Edit = (b: ListViewDef) => ListViewDef;
 type RowPart = 'title' | 'meta' | 'badge';
@@ -35,7 +35,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
  */
 @Component({
   selector: 'app-list-view-editor',
-  imports: [Btn, NgTemplateOutlet, TranslatePipe, ChipFilterBar, EditableTable, MobileFormSheet, LivePreview, PermissionField, FieldPills],
+  imports: [LoadingState, Btn, NgTemplateOutlet, TranslatePipe, ChipFilterBar, EditableTable, MobileFormSheet, LivePreview, PermissionField, FieldPills],
   providers: [ListViewEditorStore],
   styleUrl: './list-view.css',
   template: `
@@ -46,12 +46,13 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
             <div class="field">
               <label for="lv-type">{{ 'ui.builder.schema.prop.recordType' | t }}</label>
               <select id="lv-type" (change)="store.setRecordType(val($event))">
+                <option value="" disabled [selected]="!b.recordType">{{ 'ui.placeholder.selectRecordType' | t }}</option>
                 @for (rt of recordTypes(); track rt.key) { <option [value]="rt.key" [selected]="rt.key === b.recordType">{{ rt.label }}</option> }
               </select>
             </div>
             <div class="field">
               <label for="lv-label">{{ 'ui.builder.schema.prop.label' | t }}</label>
-              <input id="lv-label" [value]="b.label ?? ''" (input)="edit(ops.setLabel, val($event))" />
+              <input [placeholder]="'ui.placeholder.enterLabel' | t" id="lv-label" [value]="b.label ?? ''" (input)="edit(ops.setLabel, val($event))" />
             </div>
           </section>
 
@@ -72,12 +73,13 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                   @let i = store.chipIndex();
                   <div class="field">
                     <label for="lv-chip-label">{{ 'ui.builder.label' | t }}</label>
-                    <input id="lv-chip-label" [value]="c.label" (input)="store.setChipLabel(i, val($event))" />
+                    <input [placeholder]="'ui.placeholder.enterLabel' | t" id="lv-chip-label" [value]="c.label" (input)="store.setChipLabel(i, val($event))" />
                     <span class="help">{{ 'ui.builder.keyHint' | t: { key: c.id } }}</span>
                   </div>
                   <div class="field">
                     <label for="lv-chip-shows">{{ 'ui.builder.listView.shows' | t }}</label>
                     <select id="lv-chip-shows" (change)="setShows(i, val($event))">
+                      <option value="" disabled [selected]="!chipShows(c)">{{ 'ui.placeholder.selectWhatToShow' | t }}</option>
                       @for (s of shows; track s) { <option [value]="s" [selected]="s === chipShows(c)">{{ showsLabel[s] | t }}</option> }
                     </select>
                   </div>
@@ -107,17 +109,17 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                               </div>
                             } @else if (ops.conditionKind(f) === 'boolean') {
                               <select [id]="'lv-chip-flag-' + f.key" (change)="setFlag(i, f.key, val($event))">
-                                <option value="" [selected]="entry.filter.eq === undefined"></option>
+                                <option value="" [selected]="entry.filter.eq === undefined">{{ 'ui.common.any' | t }}</option>
                                 <option value="true" [selected]="entry.filter.eq === true">{{ 'ui.common.yes' | t }}</option>
                                 <option value="false" [selected]="entry.filter.eq === false">{{ 'ui.common.no' | t }}</option>
                               </select>
                             } @else if (ops.conditionKind(f) === 'range') {
                               <div class="lv-add">
                                 <label>{{ 'ui.builder.listView.from' | t }}
-                                  <input [type]="f.type === 'date' ? 'date' : 'number'" [value]="entry.filter.from ?? ''" (change)="setBound(i, f, 'from', val($event))" />
+                                  <input [placeholder]="'ui.placeholder.enterFrom' | t" [type]="f.type === 'date' ? 'date' : 'number'" [value]="entry.filter.from ?? ''" (change)="setBound(i, f, 'from', val($event))" />
                                 </label>
                                 <label>{{ 'ui.builder.listView.upTo' | t }}
-                                  <input [type]="f.type === 'date' ? 'date' : 'number'" [value]="entry.filter.to ?? ''" (change)="setBound(i, f, 'to', val($event))" />
+                                  <input [placeholder]="'ui.placeholder.enterTo' | t" [type]="f.type === 'date' ? 'date' : 'number'" [value]="entry.filter.to ?? ''" (change)="setBound(i, f, 'to', val($event))" />
                                 </label>
                               </div>
                             } @else {
@@ -128,7 +130,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                                 </label>
                               }
                               @if (f.type !== 'person' || entry.filter.eq !== 'me') {
-                                <input [id]="'lv-chip-value-' + f.key" [value]="entry.filter.eq ?? ''" (change)="edit(ops.setChipEquals, i, f.key, val($event))" />
+                                <input [placeholder]="'ui.placeholder.enterValue' | t" [id]="'lv-chip-value-' + f.key" [value]="entry.filter.eq ?? ''" (change)="edit(ops.setChipEquals, i, f.key, val($event))" />
                               }
                             }
                         }
@@ -138,7 +140,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                         <div class="field">
                           <label for="lv-chip-add-field">{{ 'ui.builder.listView.addCondition' | t }}</label>
                           <select id="lv-chip-add-field" (change)="addCondition(i, $event)">
-                            <option value=""></option>
+                            <option value="" disabled selected>{{ 'ui.placeholder.selectField' | t }}</option>
                             @for (f of unusedFields(c); track f.key) { <option [value]="f.key">{{ f.label }}</option> }
                           </select>
                         </div>
@@ -149,7 +151,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                     <div class="field">
                       <label for="lv-chip-wf">{{ 'ui.builder.schema.prop.workflow' | t }}</label>
                       <select id="lv-chip-wf" (change)="edit(ops.setChipWorkflow, i, val($event))">
-                        @if (!ws.workflow) { <option value="" selected></option> }
+                        <option value="" disabled [selected]="!ws.workflow">{{ 'ui.placeholder.selectWorkflow' | t }}</option>
                         @for (w of store.workflows(); track w.key) { <option [value]="w.key" [selected]="w.key === ws.workflow">{{ w.key }}</option> }
                       </select>
                     </div>
@@ -216,7 +218,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                 </div>
                 <div class="field">
                   <label for="lv-size">{{ 'ui.builder.schema.prop.pageSize' | t }}</label>
-                  <input id="lv-size" type="number" min="5" max="100" [value]="b.pageSize ?? ''" (change)="edit(ops.setPageSize, num($event))" />
+                  <input [placeholder]="'ui.placeholder.enterPageSize' | t" id="lv-size" type="number" min="5" max="100" [value]="b.pageSize ?? ''" (change)="edit(ops.setPageSize, num($event))" />
                 </div>
               </div>
             </section>
@@ -244,27 +246,27 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
                   <app-chip-filter-bar [chips]="sectionKinds()" [activeId]="related(s) ? 'related' : 'fields'" (chipSelect)="edit(ops.setSectionKind, i, $any($event))" />
                   <div class="field">
                     <label for="lv-section-label">{{ 'ui.builder.label' | t }}</label>
-                    <input id="lv-section-label" [value]="s.label" (input)="edit(ops.setSectionLabel, i, val($event))" />
+                    <input [placeholder]="'ui.placeholder.enterLabel' | t" id="lv-section-label" [value]="s.label" (input)="edit(ops.setSectionLabel, i, val($event))" />
                   </div>
                   @if (related(s); as r) {
                     <div class="field">
                       <label for="lv-rel-type">{{ 'ui.builder.schema.prop.recordType' | t }}</label>
                       <select id="lv-rel-type" (change)="edit(ops.setRelated, i, { recordType: val($event) })">
-                        @if (!r.related.recordType) { <option value="" selected></option> }
+                        <option value="" disabled [selected]="!r.related.recordType">{{ 'ui.placeholder.selectRecordType' | t }}</option>
                         @for (o of relatedTypes(); track o.key) { <option [value]="o.key" [selected]="o.key === r.related.recordType">{{ o.label }}</option> }
                       </select>
                     </div>
                     <div class="field">
                       <label for="lv-rel-field">{{ 'ui.builder.listView.linkedThrough' | t }}</label>
                       <select id="lv-rel-field" (change)="edit(ops.setRelated, i, { field: val($event) })">
-                        <option value="" [selected]="!r.related.field"></option>
+                        <option value="" disabled [selected]="!r.related.field">{{ 'ui.placeholder.selectField' | t }}</option>
                         @for (o of linksFrom(r.related.recordType); track o.field) { <option [value]="o.field" [selected]="o.field === r.related.field">{{ o.fieldLabel }}</option> }
                       </select>
                     </div>
                     <div class="field">
                       <label for="lv-rel-total">{{ 'ui.builder.listView.addUp' | t }}</label>
                       <select id="lv-rel-total" (change)="edit(ops.setRelated, i, { total: val($event) })">
-                        <option value="" [selected]="!r.related.total"></option>
+                        <option value="" disabled [selected]="!r.related.total">{{ 'ui.placeholder.selectField' | t }}</option>
                         @for (f of totalsOf(r.related.recordType); track f.key) { <option [value]="f.key" [selected]="f.key === r.related.total">{{ f.label }}</option> }
                       </select>
                     </div>
@@ -310,7 +312,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
               <div class="lv-add">
                 <input [attr.aria-label]="'ui.builder.schema.prop.param' | t" [placeholder]="'ui.builder.schema.prop.param' | t" [value]="presetParam()" (input)="presetParam.set(val($event))" />
                 <select [attr.aria-label]="'ui.builder.schema.prop.field' | t" (change)="presetField.set(val($event))">
-                  <option value="" [selected]="!presetField()"></option>
+                  <option value="" disabled [selected]="!presetField()">{{ 'ui.placeholder.selectField' | t }}</option>
                   @for (o of enterable(); track o.key) { <option [value]="o.key" [selected]="o.key === presetField()">{{ o.label }}</option> }
                 </select>
                 <button appBtn size="sm" type="button" [disabled]="!presetParam().trim() || !presetField()" (click)="addPreset()">{{ 'ui.common.add' | t }}</button>
@@ -324,6 +326,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
               <div class="lv-layout">
                 <label class="lv-label" for="edit-columns">{{ 'ui.builder.listView.formColumns' | t }}</label>
                 <select id="edit-columns" (change)="setColumns('edit', val($event))">
+                  <option value="" disabled [selected]="b.edit?.columns == null">{{ 'ui.placeholder.selectColumns' | t }}</option>
                   @for (n of columnChoices; track n) { <option [value]="n" [selected]="(b.edit?.columns ?? 1) === n">{{ n }}</option> }
                 </select>
                 <fieldset class="lv-checks">
@@ -357,7 +360,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
               [(selectedId)]="store.previewRow" />
             <p class="help">{{ (store.sample() ? 'ui.builder.listView.sampleRecords' : 'ui.builder.listView.realRecords') | t }}</p>
           } @else {
-            <p class="muted">{{ 'ui.common.loading' | t }}</p>
+            <app-loading-state showLabel [label]="'ui.common.loading' | t" />
           }
         </aside>
       </div>
@@ -381,7 +384,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
               <div class="lv-step">
                 <div class="field">
                   <label [for]="'lv-step-' + si">{{ 'ui.builder.listView.step' | t: { n: si + 1 } }}</label>
-                  <input [id]="'lv-step-' + si" [value]="s.label" (input)="edit(ops.setCreateStepLabel, si, val($event))" />
+                  <input [placeholder]="'ui.placeholder.enterStepLabel' | t" [id]="'lv-step-' + si" [value]="s.label" (input)="edit(ops.setCreateStepLabel, si, val($event))" />
                 </div>
                 <app-field-pills
                   group="steps"
@@ -401,6 +404,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
         <div class="lv-layout">
           <label class="lv-label" for="create-columns">{{ 'ui.builder.listView.formColumns' | t }}</label>
           <select id="create-columns" (change)="setColumns('create', val($event))">
+            <option value="" disabled [selected]="b.create?.columns == null">{{ 'ui.placeholder.selectColumns' | t }}</option>
             @for (n of columnChoices; track n) { <option [value]="n" [selected]="(b.create?.columns ?? 1) === n">{{ n }}</option> }
           </select>
           <fieldset class="lv-checks">
@@ -413,7 +417,7 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
         <button appBtn="primary" sheetFooterActions type="button" (click)="store.openCreate(false)">{{ 'ui.common.close' | t }}</button>
       </app-mobile-form-sheet>
     } @else {
-      <p class="muted">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     }
   `,
 })

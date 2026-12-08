@@ -202,6 +202,7 @@ export class PrivacyService {
         await this.eraseCopies(tx, ctx, requestId, types, type, subject.id, new Set(fields.map((f) => f.key)), token, run);
       }
       if (kind === 'member') await this.eraseAccountFollows(tx, ctx, requestId, types, id, token, run);
+      if (kind === 'member') run.fileIds.push(...(await this.store.detachMemberFiles(tx, id)));
 
       const recordIds = run.records.map((r) => r.id);
       const notifications = await this.store.eraseNotifications(tx, recordIds);

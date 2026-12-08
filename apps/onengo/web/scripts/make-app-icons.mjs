@@ -1,41 +1,64 @@
-// Draws the installable app's icons into web/public/icons: a white heart on the
-// brand colour, as PNGs written with node:zlib alone (no downloads, no packages).
+// Draws the installable app's icons into web/public/icons: the OneNGO mark, the
+// same design as web/public/brand/onengo-mark.svg, as PNGs written with node:zlib
+// alone (no downloads, no packages).
 //   node web/scripts/make-app-icons.mjs
 // "any" icons are a rounded square; the maskable and Apple icons fill the square
 // edge to edge, as the platform cuts its own shape, with the mark kept inside the
-// maskable safe zone (the middle 80% circle).
+// maskable safe zone (the middle 80%).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
-const BRAND = [0x1f, 0x5f, 0x8b];
-const MARK = [0xff, 0xff, 0xff];
+// The mark is drawn on a 512-unit grid, as in the SVG.
+const GRID = 512;
+const TOP = [0x2a, 0x74, 0xa6];
+const BOTTOM = [0x17, 0x4b, 0x6e];
+const DOT = [0xf6, 0xb6, 0x4e];
+const WHITE = [0xff, 0xff, 0xff];
+const RING = { radius: 150, halfStroke: 29, dotRadius: 36, rotate: 20, arc: 50, period: 90 };
+const CORNER = 116;
 const SAMPLES = 4;
 
 const ICONS = [
-  { file: 'icon-192.png', size: 192, corner: 0.44, mark: 0.5 },
-  { file: 'icon-512.png', size: 512, corner: 0.44, mark: 0.5 },
-  { file: 'icon-maskable-512.png', size: 512, corner: 0, mark: 0.4 },
-  { file: 'apple-touch-icon.png', size: 180, corner: 0, mark: 0.46 },
+  { file: 'icon-192.png', size: 192, corner: CORNER, scale: 1 },
+  { file: 'icon-512.png', size: 512, corner: CORNER, scale: 1 },
+  { file: 'icon-maskable-512.png', size: 512, corner: 0, scale: 0.8 },
+  { file: 'apple-touch-icon.png', size: 180, corner: 0, scale: 1 },
 ];
 
-/** Inside a square of half-width 1 with corners rounded by `r`, in coordinates from -1 to 1. */
-function inSquare(x, y, r) {
-  const dx = Math.max(Math.abs(x) - (1 - r), 0);
-  const dy = Math.max(Math.abs(y) - (1 - r), 0);
+/** Inside a square of side `size` whose corners are rounded by `r`, in the same units. */
+function insideRounded(x, y, size, r) {
+  const c = size / 2;
+  const dx = Math.max(Math.abs(x - c) - (c - r), 0);
+  const dy = Math.max(Math.abs(y - c) - (c - r), 0);
   return dx * dx + dy * dy <= r * r;
 }
 
-/** Inside the heart (x² + y² − 1)³ ≤ x²y³, scaled by `s` and centred on its bounding box. */
-function inHeart(x, y, s) {
-  const hx = x / s;
-  const hy = -y / s + 0.125;
-  const q = hx * hx + hy * hy - 1;
-  return q * q * q - hx * hx * hy * hy * hy <= 0;
+/** Inside one of the four round-ended ring segments, relative to the centre. */
+function onRing(dx, dy) {
+  const distance = Math.hypot(dx, dy);
+  const angle = (((Math.atan2(dy, dx) * 180) / Math.PI) % 360 + 360) % 360;
+  for (let j = 0; j < 4; j++) {
+    const start = RING.rotate + j * RING.period;
+    const from = (((angle - start) % 360) + 360) % 360;
+    let gap;
+    if (from <= RING.arc) gap = Math.abs(distance - RING.radius);
+    else {
+      const past = Math.min(from - RING.arc, 360 - from) * (Math.PI / 180);
+      gap = Math.sqrt(distance * distance + RING.radius ** 2 - 2 * distance * RING.radius * Math.cos(past));
+    }
+    if (gap <= RING.halfStroke) return true;
+  }
+  return false;
 }
 
-function pixels({ size, corner, mark }) {
+function mix(a, b, t) {
+  const u = Math.min(1, Math.max(0, t));
+  return a.map((v, i) => v + (b[i] - v) * u);
+}
+
+function pixels({ size, corner, scale }) {
   const out = Buffer.alloc(size * (size * 4 + 1));
   for (let py = 0; py < size; py++) {
     const row = py * (size * 4 + 1);
@@ -44,10 +67,15 @@ function pixels({ size, corner, mark }) {
       const rgb = [0, 0, 0];
       for (let sy = 0; sy < SAMPLES; sy++) {
         for (let sx = 0; sx < SAMPLES; sx++) {
-          const x = ((px + (sx + 0.5) / SAMPLES) / size) * 2 - 1;
-          const y = ((py + (sy + 0.5) / SAMPLES) / size) * 2 - 1;
-          if (!inSquare(x, y, corner)) continue;
-          const c = inHeart(x, y, mark) ? MARK : BRAND;
+          const gx = ((px + (sx + 0.5) / SAMPLES) / size) * GRID;
+          const gy = ((py + (sy + 0.5) / SAMPLES) / size) * GRID;
+          if (!insideRounded(gx, gy, GRID, corner)) continue;
+          const dx = (gx - GRID / 2) / scale;
+          const dy = (gy - GRID / 2) / scale;
+          let c;
+          if (Math.hypot(dx, dy) <= RING.dotRadius) c = DOT;
+          else if (onRing(dx, dy)) c = WHITE;
+          else c = mix(TOP, BOTTOM, (gx + gy) / (2 * GRID));
           a++;
           for (let i = 0; i < 3; i++) rgb[i] += c[i];
         }

@@ -2,13 +2,14 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { Btn, Icon, PageFrame } from '@onengo/web-kit';
 import { COLUMN_ROLES, DATE_ORDERS } from '../../core/money/statement-import';
 import { TranslatePipe } from '../../services/i18n';
+import { DateInput } from '../../ui/date-input';
 import { ScreenHeading } from '../../ui/screen-heading';
 import { ReconcileStore, type Step } from './reconcile-store';
 
 /** Reconcile one money account with the bank's statement (`/accounts/:key/reconcile`). */
 @Component({
   selector: 'app-reconcile',
-  imports: [PageFrame, ScreenHeading, TranslatePipe, Btn, Icon],
+  imports: [PageFrame, ScreenHeading, TranslatePipe, Btn, Icon, DateInput],
   providers: [ReconcileStore],
   styleUrls: ['../../admin/admin.css', './reconcile.css'],
   template: `
@@ -94,6 +95,7 @@ import { ReconcileStore, type Step } from './reconcile-store';
                           </td>
                           <td>
                             <select [attr.aria-label]="h" [attr.data-testid]="'recon-role-' + $index" [value]="store.setup().roles[h]" (change)="store.setRole(h, $any($event.target).value)">
+                              <option value="" disabled [selected]="!store.setup().roles[h]">{{ 'ui.placeholder.selectRole' | t }}</option>
                               @for (r of roles; track r) {
                                 <option [value]="r" [selected]="store.setup().roles[h] === r">{{ 'ui.money.reconcile.role.' + r | t }}</option>
                               }
@@ -109,6 +111,7 @@ import { ReconcileStore, type Step } from './reconcile-store';
                   <label class="recon__field">
                     <span>{{ 'ui.money.reconcile.dateFormat' | t }}</span>
                     <select data-testid="recon-date-order" (change)="store.setDateOrder($any($event.target).value)">
+                      <option value="" disabled [selected]="!store.setup().dateOrder">{{ 'ui.placeholder.selectDateOrder' | t }}</option>
                       @for (o of orders; track o) {
                         <option [value]="o" [selected]="store.setup().dateOrder === o">{{ 'ui.money.reconcile.dateOrder.' + o | t }}</option>
                       }
@@ -261,14 +264,14 @@ import { ReconcileStore, type Step } from './reconcile-store';
                                   </label>
                                   <label class="recon__field">
                                     <span>{{ 'ui.money.reconcile.memo' | t }}</span>
-                                    <input type="text" maxlength="200" data-testid="recon-memo" [value]="store.memo()" (input)="store.memo.set($any($event.target).value)" />
+                                    <input [placeholder]="'ui.placeholder.enterMemo' | t" type="text" maxlength="200" data-testid="recon-memo" [value]="store.memo()" (input)="store.memo.set($any($event.target).value)" />
                                   </label>
                                   <p class="muted">{{ 'ui.money.reconcile.bookHint' | t }}</p>
                                 }
                                 @case ('ignore') {
                                   <label class="recon__field">
                                     <span>{{ 'ui.money.reconcile.whyIgnored' | t }}</span>
-                                    <input type="text" maxlength="500" data-testid="recon-note" [value]="store.note()" (input)="store.note.set($any($event.target).value)" />
+                                    <input [placeholder]="'ui.placeholder.enterNote' | t" type="text" maxlength="500" data-testid="recon-note" [value]="store.note()" (input)="store.note.set($any($event.target).value)" />
                                   </label>
                                   <p class="muted">{{ 'ui.money.reconcile.ignoreHint' | t }}</p>
                                 }
@@ -315,11 +318,11 @@ import { ReconcileStore, type Step } from './reconcile-store';
             <form class="recon__figures" (submit)="$event.preventDefault(); store.compare()">
               <label class="recon__field">
                 <span>{{ 'ui.money.reconcile.asOn' | t }}</span>
-                <input type="date" data-testid="recon-as-on" [value]="store.asOf()" (input)="store.asOf.set($any($event.target).value)" />
+                <app-date-input testId="recon-as-on" [placeholder]="'ui.placeholder.selectDate' | t" [value]="store.asOf()" (valueChange)="store.asOf.set($event)" />
               </label>
               <label class="recon__field">
                 <span>{{ 'ui.money.reconcile.closingBalance' | t }}</span>
-                <input type="text" inputmode="decimal" data-testid="recon-balance" [value]="store.balance()" (input)="store.balance.set($any($event.target).value)" />
+                <input [placeholder]="'ui.placeholder.enterClosingBalance' | t" type="text" inputmode="decimal" data-testid="recon-balance" [value]="store.balance()" (input)="store.balance.set($any($event.target).value)" />
               </label>
               <button appBtn="primary" type="submit" data-testid="recon-compare-go" [disabled]="store.busy()">{{ 'ui.money.reconcile.compare' | t }}</button>
             </form>
@@ -349,7 +352,7 @@ import { ReconcileStore, type Step } from './reconcile-store';
               </div>
               <label class="recon__field">
                 <span>{{ 'ui.money.reconcile.signNote' | t }}</span>
-                <input type="text" maxlength="500" data-testid="recon-sign-note" [value]="store.signNote()" (input)="store.signNote.set($any($event.target).value)" />
+                <input [placeholder]="'ui.placeholder.enterNote' | t" type="text" maxlength="500" data-testid="recon-sign-note" [value]="store.signNote()" (input)="store.signNote.set($any($event.target).value)" />
               </label>
               <p class="muted">{{ 'ui.money.reconcile.signLimit' | t }}</p>
             }

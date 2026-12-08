@@ -8,9 +8,11 @@ import {
   catalogueRow,
   duplicateBody,
   filterCatalogue,
+  isHomePage,
   kindChips,
   newDefinitionBody,
   rowId,
+  withHomePage,
   type CatalogueAction,
 } from '../core/builder/catalogue';
 import { httpBuilder } from '../core/builder/http-builder';
@@ -114,7 +116,7 @@ export class CatalogueStore {
     this.loading.set(true);
     this.error.set('');
     try {
-      this.items.set(await this.gateway.catalogue());
+      this.items.set(withHomePage(await this.gateway.catalogue()));
       this.consumeCopy();
     } catch (e) {
       this.error.set(messageOf(e, t('ui.builder.loadFailed')));
@@ -209,6 +211,8 @@ export class CatalogueStore {
     const next = this.creating();
     const key = toKey(name);
     if (!next || !key) return this.createError.set(t('ui.builder.catalogue.nameRequired'));
+    // Home is always there and is not made by hand, so no one can add another page with its key.
+    if (isHomePage({ kind: next.kind, key })) return this.createError.set(t('ui.builder.catalogue.homeReserved'));
     if (this.items().some((i) => i.kind === next.kind && i.key === key)) {
       return this.createError.set(t('ui.builder.exists', { kind: kindName(next.kind).toLowerCase(), key }));
     }

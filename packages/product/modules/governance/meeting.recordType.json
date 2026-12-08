@@ -7,11 +7,12 @@
   "titleField": "title",
   "numbering": { "sequence": "meeting", "format": "MTG/{fy}/{seq:4}", "reset": "fiscal_year" },
   "fields": [
-    { "key": "title", "label": "Title", "type": "text", "required": true, "maxLength": 200, "searchable": true },
+    { "key": "title", "label": "Title", "type": "text", "required": true, "maxLength": 200, "searchable": true, "placeholder": "Enter meeting title" },
     {
       "key": "meetingType",
       "label": "Type",
       "type": "choice",
+      "placeholder": "Select meeting type",
       "required": true,
       "choices": [
         { "value": "board", "label": "Board meeting" },
@@ -20,15 +21,16 @@
         { "value": "special", "label": "Special general meeting" }
       ]
     },
-    { "key": "scheduledOn", "label": "Scheduled on", "type": "date", "required": true },
-    { "key": "venue", "label": "Venue", "type": "text", "maxLength": 200 },
-    { "key": "agenda", "label": "Agenda", "type": "longText", "maxLength": 5000, "editableWhen": "status == 'planned'" },
-    { "key": "heldOn", "label": "Held on", "type": "date", "visibleWhen": "status == 'held' or status == 'closed'" },
-    { "key": "attendance", "label": "Number present", "type": "number", "min": 0, "visibleWhen": "status == 'held' or status == 'closed'" },
+    { "key": "scheduledOn", "label": "Scheduled on", "type": "date", "required": true, "placeholder": "Select scheduled date" },
+    { "key": "venue", "label": "Venue", "type": "text", "maxLength": 200, "placeholder": "Enter venue" },
+    { "key": "agenda", "label": "Agenda", "type": "longText", "maxLength": 5000, "editableWhen": "status == 'planned'", "placeholder": "Enter agenda" },
+    { "key": "heldOn", "label": "Held on", "type": "date", "visibleWhen": "status == 'held' or status == 'closed'", "placeholder": "Select date held" },
+    { "key": "attendance", "label": "Number present", "type": "number", "min": 0, "visibleWhen": "status == 'held' or status == 'closed'", "placeholder": "Enter number of people present" },
     {
       "key": "minutes",
       "label": "Minutes",
       "type": "longText",
+      "placeholder": "Enter minutes",
       "maxLength": 20000,
       "visibleWhen": "status == 'held' or status == 'closed'",
       "editableWhen": "status == 'held'"

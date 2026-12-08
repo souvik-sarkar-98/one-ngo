@@ -41,12 +41,23 @@ export const ORGANISATION_LOOKUP_FLOOR_MS = 150;
  */
 export async function publicOrganisationRoutes(
   app: FastifyInstance,
-  { deps, limiter }: { deps: PublicOrganisationApi; limiter: { hit(key: string): boolean } },
+  { deps, limiter, installLimiter }: { deps: PublicOrganisationApi; limiter: { hit(key: string): boolean }; installLimiter?: { hit(key: string): boolean } },
 ): Promise<void> {
+  const tooMany = (reply: FastifyReply) =>
+    reply.status(429).header('retry-after', '60').send({ code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' });
+  /**
+   * The install manifest and its icons. The browser fetches the manifest and
+   * every icon in one burst when the app is installed, and draws a letter in
+   * place of the logo when any icon is refused. They get their own, larger
+   * per-address budget and no response floor; the identity lookup keeps the
+   * tight one. Unknown and inactive codes still get the same 404.
+   */
+  const install = async <T>(req: FastifyRequest, reply: FastifyReply, answer: () => Promise<T>): Promise<T | FastifyReply> => {
+    if (installLimiter && !installLimiter.hit(`org-install:${clientAddressKey(req.ip)}`)) return tooMany(reply);
+    return answer();
+  };
   const uniform = async <T>(req: FastifyRequest, reply: FastifyReply, answer: () => Promise<T>): Promise<T | FastifyReply> => {
-    if (!limiter.hit(`org:${clientAddressKey(req.ip)}`)) {
-      return reply.status(429).header('retry-after', '60').send({ code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' });
-    }
+    if (!limiter.hit(`org:${clientAddressKey(req.ip)}`)) return tooMany(reply);
     const until = Date.now() + ORGANISATION_LOOKUP_FLOOR_MS;
     const settle = () => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, until - Date.now())));
     try {
@@ -67,14 +78,15 @@ export async function publicOrganisationRoutes(
   app.get<{ Params: { code: string } }>('/api/auth/organisations/:code/logo', async (req, reply) =>
     uniform(req, reply, async () => sendLogo(reply, await deps.logos.signInLogo(req.params.code))),
   );
-  app.get<{ Params: { code: string; size: string } }>('/api/auth/organisations/:code/icon/:size', async (req, reply) =>
-    uniform(req, reply, async () => {
-      const png = await deps.logos.installIcon(req.params.code, Number(req.params.size));
+  app.get<{ Params: { code: string; size: string }; Querystring: { p?: string } }>('/api/auth/organisations/:code/icon/:size', async (req, reply) =>
+    install(req, reply, async () => {
+      // `?p=maskable` is the full-bleed variant; anything else is the ordinary icon.
+      const png = await deps.logos.installIcon(req.params.code, Number(req.params.size), req.query.p === 'maskable' ? 'maskable' : 'any');
       return reply.type('image/png').header('content-length', png.length).header('x-content-type-options', 'nosniff').send(png);
     }),
   );
   app.get<{ Params: { code: string } }>('/api/auth/organisations/:code/manifest.webmanifest', async (req, reply) =>
-    uniform(req, reply, async () => {
+    install(req, reply, async () => {
       const identity = await deps.signIn.identity(req.params.code);
       return reply
         .type('application/manifest+json')

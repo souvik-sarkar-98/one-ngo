@@ -63,7 +63,17 @@ export interface FieldDef {
   label: string;
   type: FieldType;
   required?: boolean;
-  choices?: { value: string; label: string }[];
+  /**
+   * The form asks for the field as required while this holds, on the move that makes it hold (for example
+   * Payment proof when a donation is marked paid for a non-cash payment). The server does not check this;
+   * the record type's rules enforce the requirement, so a system payment without proof is not refused here.
+   */
+  requiredWhen?: string;
+  /**
+   * `visibleWhen` offers the option only while it holds for the record being saved, for example Regular only
+   * for a member donor. Choosing an option that is not offered is refused when the choice changes.
+   */
+  choices?: { value: string; label: string; visibleWhen?: string }[];
   /**
    * A choice field whose options are the organisation's active money accounts, filled in by the server
    * (value is the account's ledger code, label its name) instead of being listed in `choices`.
@@ -77,14 +87,14 @@ export interface FieldDef {
   maxLength?: number;
   calculated?: string;
   /**
-   * Expression that suggests a value for an editable text field from other fields. It fills the field when
+   * Expression that suggests a value for an editable text or choice field from other fields. It fills the field when
    * the fields it reads change, and only while the field is still blank or still holds the last suggestion;
    * a value the person typed is kept.
    */
   defaultFrom?: string;
   /** A boolean field's starting value on a new record, for example true for a box that starts ticked. Existing records keep what they hold. */
   defaultValue?: boolean;
-  /** Filled in on save when empty, from a pattern of {yymm:<date field>}, {initial:<text field>} and one {seq:N} counter last. Read-only. */
+  /** Filled in on save when empty, from a pattern of {yymm:<date field>}, {initial:<text field>} and one counter last: {seq:N} running number or {rand:N} random digits. Read-only. */
   generated?: { pattern: string };
   /** Same as readPermission record:<type>:sensitive, unless readPermission is set. */
   sensitive?: boolean;
@@ -103,7 +113,8 @@ export interface FieldDef {
   /** Expression on the record as currently stored; when false the field cannot be changed. */
   editableWhen?: string;
   /** Filled from the record chosen in a reference field of this record type whenever that choice changes. */
-  copyFrom?: { reference: string; field: string };
+  /** `autoSync` keeps the copied value equal to the chosen record's field until the record reaches a final state. */
+  copyFrom?: { reference: string; field: string; autoSync?: boolean };
   /**
    * Kept equal to a source. `via` is a reference or person field on this record type.
    * A reference follows a field of the chosen record. A person follows an account field: `id`, `name`, `email`, or `joinedAt` (the day they joined, for a date field).
@@ -194,6 +205,8 @@ export interface ListViewDef {
     shared?: boolean;
     /** Field filters, as in the list query; `me` in a person field's `in` is the signed-in person. */
     filters?: Record<string, FieldFilter>;
+    /** Table columns while this chip is active, in place of the list's `columns` (wide screens). */
+    columns?: string[];
     permission?: string;
   }[];
   defaultChip?: string;
@@ -202,7 +215,7 @@ export interface ListViewDef {
   detail?: { sections: ListViewSection[] };
   create?: {
     fields?: string[];
-    steps?: { key: string; label: string; fields: string[] }[];
+    steps?: { key: string; label: string; fields: string[]; visibleWhen?: string }[];
     /** Columns on wide screens; phones always show one. Default 1. */
     columns?: 1 | 2 | 3;
     /** Fields that take a whole row. */
@@ -506,6 +519,8 @@ export interface ActionDef {
   hidden?: boolean;
   recordType: string;
   label: string;
+  /** Shown as a primary (filled) button in the record panel footer. */
+  primary?: boolean;
   placement: ('panel' | 'row' | 'bulk')[];
   /** Expression; the action is offered only when true. */
   when?: string;
@@ -525,9 +540,11 @@ export interface FieldFilter {
   near?: { lat: number; lng: number; km: number };
 }
 
-/** Which records a widget counts: a chip of the record type's list view, filters, or only the person's own. */
+/** Which records a widget counts: a chip of the record type's list view, statuses, filters by field, or only the person's own. */
 export interface ViewRef {
   chip?: string;
+  /** Only records in any of these statuses (workflow states); narrows the chip's statuses when it has them. */
+  statusIn?: string[];
   filters?: Record<string, FieldFilter>;
   owner?: 'me';
 }
@@ -542,7 +559,9 @@ export interface PageLink {
 /** Every widget may need a permission besides the page audience; it is hidden without it. */
 export type Widget = { permission?: string } & (
   | { type: 'groups' }
-  | { type: 'stat'; label: string; recordType: string; view?: ViewRef; measure: 'count' | 'sum'; field?: string }
+  /** `group`: numbers with the same group are shown together under its heading on Home. */
+  /** `icon`: a name from the icon list, drawn on the tile in place of the automatic one. */
+  | { type: 'stat'; label: string; recordType: string; view?: ViewRef; measure: 'count' | 'sum'; field?: string; group?: string; icon?: string }
   | {
       type: 'chart';
       label: string;
@@ -557,6 +576,10 @@ export type Widget = { permission?: string } & (
   | { type: 'links'; label: string; items: PageLink[] }
   /** Task cards: each link opens a form or screen as a card, under this label as its area. Shown on Home and on any page. */
   | { type: 'wizards'; label: string; items: PageLink[] }
+  /** How many approvals wait for the person; opens the Inbox. Needs no setting. */
+  | { type: 'approvals'; label: string }
+  /** The total of the organisation's money account balances today; shown only to people who may see money accounts. */
+  | { type: 'balance'; label: string; group?: string }
 );
 
 /** A screen of widgets. The page whose key is `home` is the Home screen; every other page opens from the navigation. */
@@ -642,6 +665,20 @@ export interface ReportColumn {
   total?: boolean;
 }
 
+/**
+ * A timetable for a report: each run publishes it, then tells the people in `to`
+ * with a link to the file. The template can show `report.link`.
+ */
+export interface ReportSchedule {
+  /** Five-field cron in UTC. */
+  cron: string;
+  /** Parameter values for each run, as expressions with no record in scope. */
+  params?: Record<string, string>;
+  to: { roles?: string[]; users?: string[] };
+  template: string;
+  channels?: ('inApp' | 'email')[];
+}
+
 /** A report: parameters, datasets, calculations, an optional custom step, and PDF and Excel output. */
 export interface ReportDef {
   key: string;
@@ -655,6 +692,8 @@ export interface ReportDef {
   calculations?: ReportCalculation[];
   /** A sandboxed script, or a provider a module registered in code. */
   shape?: { script: string } | { provider: string };
+  /** Runs the report on a timetable. Left out, the report only runs when someone asks. */
+  schedule?: ReportSchedule;
   outputs?: {
     pdf?: { template: string; pageSize?: 'A4' | 'Letter'; orientation?: 'portrait' | 'landscape' };
     excel?: { sheets: { dataset: string; columns?: ReportColumn[] }[] };

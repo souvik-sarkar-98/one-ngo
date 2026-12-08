@@ -91,20 +91,32 @@ export class ReceiptLinkService {
   /** Creates the link, or returns the one that is already live. */
   async ensure(ctx: TenantContext, receiptId: string): Promise<{ path: string }> {
     const receipt = await this.changeable(ctx, receiptId);
-    return this.transactions.withTenant(ctx.tenantId, async (tx) => {
-      const existing = await this.store.link(tx, receipt.id);
-      if (existing && !existing.revoked) return { path: `/r/${this.crypto.decryptSecret(existing.tokenEnc)}` };
-      const token = this.crypto.randomToken(32);
-      await this.store.saveLink(tx, {
-        receiptId: receipt.id,
-        exists: !!existing,
-        tokenHash: this.crypto.sha256(token),
-        tokenEnc: this.crypto.encryptSecret(token),
-        actorId: ctx.actor.id,
-      });
-      await this.audit.audit(tx, { actorId: ctx.actor.id, action: 'receipt.link.created', entity: 'receipt', entityId: receipt.id });
-      return { path: `/r/${token}` };
+    return this.transactions.withTenant(ctx.tenantId, async (tx) => ({ path: await this.liveOrNew(tx, receipt.id, ctx.actor.id) }));
+  }
+
+  /**
+   * The live link for an automation's email, created when there is none, in the
+   * automation's own transaction. The automation is the organisation's published
+   * setup, so no person's rights are checked; the audit names the automation.
+   */
+  forAutomation(tx: Tx, receiptId: string, actorId: string): Promise<string> {
+    return this.liveOrNew(tx, receiptId, actorId);
+  }
+
+  /** The path of the receipt's live link, creating it (and auditing the creation) when there is none. */
+  private async liveOrNew(tx: Tx, receiptId: string, actorId: string): Promise<string> {
+    const existing = await this.store.link(tx, receiptId);
+    if (existing && !existing.revoked) return `/r/${this.crypto.decryptSecret(existing.tokenEnc)}`;
+    const token = this.crypto.randomToken(32);
+    await this.store.saveLink(tx, {
+      receiptId,
+      exists: !!existing,
+      tokenHash: this.crypto.sha256(token),
+      tokenEnc: this.crypto.encryptSecret(token),
+      actorId,
     });
+    await this.audit.audit(tx, { actorId, action: 'receipt.link.created', entity: 'receipt', entityId: receiptId });
+    return `/r/${token}`;
   }
 
   async revoke(ctx: TenantContext, receiptId: string): Promise<void> {

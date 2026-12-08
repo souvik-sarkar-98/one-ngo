@@ -7,20 +7,21 @@
   "titleField": "title",
   "numbering": { "sequence": "resolution", "format": "RES/{fy}/{seq:4}", "reset": "fiscal_year" },
   "fields": [
-    { "key": "title", "label": "Title", "type": "text", "required": true, "maxLength": 200, "searchable": true },
-    { "key": "meeting", "label": "Meeting", "type": "reference", "referenceType": "meeting", "help": "The meeting that the resolution is put to" },
+    { "key": "title", "label": "Title", "type": "text", "required": true, "maxLength": 200, "searchable": true, "placeholder": "Enter resolution title" },
+    { "key": "meeting", "label": "Meeting", "type": "reference", "referenceType": "meeting", "help": "The meeting that the resolution is put to", "placeholder": "Search meeting by title" },
     {
       "key": "text",
       "label": "Resolution text",
       "type": "longText",
+      "placeholder": "Enter resolution text",
       "required": true,
       "maxLength": 5000,
       "editableWhen": "status == 'draft'"
     },
-    { "key": "votesFor", "label": "Votes for", "type": "number", "min": 0, "visibleWhen": "status == 'proposed' or status == 'passed' or status == 'rejected'" },
-    { "key": "votesAgainst", "label": "Votes against", "type": "number", "min": 0, "visibleWhen": "status == 'proposed' or status == 'passed' or status == 'rejected'" },
-    { "key": "passedOn", "label": "Passed on", "type": "date", "visibleWhen": "status == 'passed'" },
-    { "key": "notes", "label": "Notes", "type": "longText" }
+    { "key": "votesFor", "label": "Votes for", "type": "number", "min": 0, "visibleWhen": "status == 'proposed' or status == 'passed' or status == 'rejected'", "placeholder": "Enter number of votes for" },
+    { "key": "votesAgainst", "label": "Votes against", "type": "number", "min": 0, "visibleWhen": "status == 'proposed' or status == 'passed' or status == 'rejected'", "placeholder": "Enter number of votes against" },
+    { "key": "passedOn", "label": "Passed on", "type": "date", "visibleWhen": "status == 'passed'", "placeholder": "Select date passed" },
+    { "key": "notes", "label": "Notes", "type": "longText", "placeholder": "Enter notes" }
   ],
   "rules": [
     {

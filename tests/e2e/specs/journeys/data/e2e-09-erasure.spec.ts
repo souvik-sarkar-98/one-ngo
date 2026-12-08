@@ -4,6 +4,7 @@ import { memberApi } from '../../../src/api.js';
 import { label } from '../../../src/catalogue.js';
 import { knownDefect } from '../../../src/shell.js';
 import { signIn } from '../../../src/sign-in.js';
+import { memberDonorFor } from '../../../src/journeys/donation.js';
 import {
   addMemberWithPassword,
   body,
@@ -14,7 +15,6 @@ import {
   noMailbox,
   openMailbox,
   organisationExport,
-  phoneFor,
   privacyOfficer,
   signInStatus,
   suspendQuietly,
@@ -84,11 +84,12 @@ test.describe.serial('FT-E2E-09 Erasure request', () => {
     userId = await addMemberWithPassword(admin, mail, person);
     await mail.dispose();
 
-    // The member is also a donor: their own donor record, two donations, one paid with a receipt, one reminded.
+    // The member is also a donor: the donor copy their member record makes, two donations, one paid with a receipt, one reminded.
+    // Reminders are for member donors only, so the donor is linked to the member rather than created by hand.
+    donor = { ...(await memberDonorFor(admin, userId, person.email)), type: 'donor' };
     const own = await memberApi(person.email);
-    donor = await createRecord(own, 'donor', { name: person.name, email: person.email, phone: phoneFor(9, Date.now()), city: 'Pune' });
-    const paid = await createRecord(own, 'donation', { donor: donor.id, amount: 1500, notes: 'Erasure journey' }, `erase-${stamp}-1`);
-    const raised = await createRecord(own, 'donation', { donor: donor.id, amount: 700 });
+    const paid = await createRecord(own, 'donation', { donor: donor.id, amount: 1500, donationType: 'onetime', notes: 'Erasure journey' }, `erase-${stamp}-1`);
+    const raised = await createRecord(own, 'donation', { donor: donor.id, amount: 700, donationType: 'onetime' });
     gifts = [await markPaid(own, paid), raised];
     await body(await own.post(`/api/records/donation/${raised.id}/actions/sendReminder`, { data: { input: {} } }), 200, 'send reminder');
     receiptsBefore = (await body<unknown[]>(await own.get(`/api/records/donation/${gifts[0]!.id}/receipts`), 200, 'receipts')).length;

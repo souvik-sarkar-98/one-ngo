@@ -154,7 +154,7 @@ import { ThemeStore } from './theme-store';
                       (input)="store.set(field, $any($event.target).value)"
                     />
                     <label class="theme__crow-label" [attr.for]="'theme-' + field">{{ 'ui.builder.schema.prop.' + field | t }}</label>
-                    <input
+                    <input [placeholder]="'ui.placeholder.enterColourSuchAs1d4ed8' | t"
                       class="theme__hex"
                       [id]="'theme-' + field"
                       type="text"
@@ -176,7 +176,7 @@ import { ThemeStore } from './theme-store';
                       (input)="store.set(field, $any($event.target).value)"
                     />
                     <label class="theme__crow-label" [attr.for]="'theme-' + field">{{ 'ui.builder.schema.prop.' + field | t }}</label>
-                    <input
+                    <input [placeholder]="'ui.placeholder.enterColourSuchAs1d4ed8' | t"
                       class="theme__hex"
                       [id]="'theme-' + field"
                       type="text"
@@ -203,7 +203,7 @@ import { ThemeStore } from './theme-store';
             <div class="theme__radius">
               <label [attr.for]="'theme-radius'">
                 {{ 'ui.builder.schema.prop.radius' | t }}
-                <input id="theme-radius" type="text" [value]="store.values().radius" (input)="store.set('radius', $any($event.target).value)" [attr.aria-invalid]="!!store.errors().radius" />
+                <input [placeholder]="'ui.placeholder.enterRadiusSuchAs8px' | t" id="theme-radius" type="text" [value]="store.values().radius" (input)="store.set('radius', $any($event.target).value)" [attr.aria-invalid]="!!store.errors().radius" />
               </label>
               <span class="theme__radius-demo" [style.border-radius]="store.values().radius" aria-hidden="true"></span>
             </div>

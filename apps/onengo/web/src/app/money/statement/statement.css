@@ -13,17 +13,6 @@
   font-size: 0.8rem;
   color: var(--muted);
 }
-.statement__range input {
-  width: auto;
-  min-height: var(--field-height, 40px);
-  margin: 0;
-  font: inherit;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  color: inherit;
-}
 .statement__range > button {
   min-height: var(--field-height, 40px);
 }

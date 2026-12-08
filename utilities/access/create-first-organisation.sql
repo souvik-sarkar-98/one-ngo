@@ -9,38 +9,31 @@
  *             console, not as well as it.
  *
  *  What this script does
- *    As one DO block (one statement, so it is atomic) it creates what
- *    OrganisationOnboardingService.run() creates for the donations module:
+ *    As one DO block (one statement, so it is atomic) it creates:
  *      1.  the tenant (organisation), already active
  *      2.  the organisation profile (contact and address)
- *      3.  the donations module: tenant_module row, and every published
- *          definition copied from the shipped base layer (checksums are kept,
- *          so the app sees the same definitions it would after an enable)
- *      4.  the ledger accounts, money accounts and receipt series from the
- *          donations module's setup section
- *      5.  the roles: admin (all permissions), finance and viewer
- *      6.  the financial year start month and the current open financial year
- *      7.  the first administrator: account, membership, admin role
- *      8.  a one-use invitation link for that administrator, valid 7 days
- *      9.  a platform_audit row, "organisation.created"
+ *      3.  the administrator role (all permissions)
+ *      4.  the financial year start month and the current open financial year
+ *      5.  the first administrator: account, membership, admin role
+ *      6.  a one-use invitation link for that administrator, valid 7 days
+ *      7.  a platform_audit row, "organisation.created"
  *    Then it checks the same things the app checks before it opens an
  *    organisation (readiness). A failed check raises an error and the whole
  *    block is rolled back, so you never get a half-built organisation.
  *
+ *  No module is enabled. The organisation starts with none on. Modules (for
+ *  example members and donations) are turned on by hand in the app, under
+ *  Administration, and each one sets up its own roles, accounts and receipt
+ *  series at that point.
+ *
  *  Before you run it
- *    1. The app has been deployed at least once. The deploy step runs the
- *       migrations and publishes the donations module to the base layer.
- *       This script stops if that base layer is missing.
+ *    1. The app has been deployed at least once, so the migrations have run.
  *    2. The database is empty of organisations. This script is for the first
  *       and only organisation. The guard below stops it otherwise.
  *    3. You connect as the OWNER login (the one that ran the migrations),
  *       never a serving login. The owner connection string is a secret.
  *
  *  Limits (read these)
- *    - Only the donations module is set up here. Its setup data (accounts,
- *      roles, receipt series) is copied from packages/product/modules/
- *      donations/module.json, version 0.4.6. If that file changes, update
- *      the matching section below, or the setup will not match the app.
  *    - The organisation gets no organisation_onboarding row, so the console
  *      cannot show its onboarding history. Nothing in the app depends on it
  *      for the organisation to work.
@@ -61,8 +54,9 @@
  *
  *  Afterwards
  *    The administrator opens the link once, sets a password, and signs in.
- *    Then they add the rest of the staff in the app. Check the result with
- *    the queries at the end of this file.
+ *    Then they turn on the modules they need under Administration, and add the
+ *    rest of the staff in the app. Check the result with the queries at the
+ *    end of this file.
  * =============================================================================
  */
 
@@ -87,7 +81,6 @@ DECLARE
   v_region          text    := 'asia-south1';                -- the hosting region, as deployed
   v_locale          text    := 'en';                         -- the default language, e.g. 'en'
   v_fy_month        integer := 4;                            -- financial year start month: 4 = April
-  v_receipt_prefix  text    := 'RCPT';                       -- receipt number prefix, up to 12 capitals, digits or dashes
   v_admin_name      text    := 'PASTE_ADMIN_NAME_HERE';      -- full name of the first administrator
   v_admin_email     text    := 'PASTE_ADMIN_EMAIL_HERE';     -- the first administrator's email (the sign-in name)
 
@@ -100,11 +93,6 @@ DECLARE
   v_fy_starts       date;
   v_fy_ends         date;
   v_reserved        text[] := ARRAY['admin', 'api', 'app', 'internal', 'onengo', 'operator', 'sign-in', 'support', 'www'];
-  v_permission_finance text[] := ARRAY[
-      'record:donor:*', 'record:donation:*', 'record:donation:transition:*', 'record:donation:action:*',
-      'payments:create', 'payments:confirm', 'money:accounts:read', 'money:reconcile', 'ledger:read',
-      'people:read', 'report:donationSummary:run', 'report:donationRegister:run'];
-  v_permission_viewer  text[] := ARRAY['record:donor:read', 'record:donation:read', 'people:read'];
 BEGIN
   -- ---------------------------------------------------------------------------
   -- GUARD 1: placeholders are replaced.
@@ -155,21 +143,12 @@ BEGIN
   IF v_fy_month IS NULL OR v_fy_month NOT BETWEEN 1 AND 12 THEN
     RAISE EXCEPTION 'Nothing was changed. The financial year start month must be 1 to 12.';
   END IF;
-  IF v_receipt_prefix !~ '^[A-Z0-9][A-Z0-9-]{0,11}$' THEN
-    RAISE EXCEPTION 'Nothing was changed. The receipt prefix is up to 12 capital letters, digits or dashes, starting with a letter or digit.';
-  END IF;
 
   -- ---------------------------------------------------------------------------
   -- GUARD 3: one organisation only, and the app has been deployed.
   -- ---------------------------------------------------------------------------
   IF EXISTS (SELECT 1 FROM tenant) THEN
     RAISE EXCEPTION 'Nothing was changed. This database already has an organisation. This script is for the first and only organisation.';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM definition
-     WHERE tenant_id IS NULL AND module_key = 'donations' AND status = 'published'
-  ) THEN
-    RAISE EXCEPTION 'Nothing was changed. The donations module is not in the base layer yet. Deploy the app once (migrations and shipped modules), then run this script again.';
   END IF;
   IF EXISTS (SELECT 1 FROM app_user WHERE lower(email) = v_admin_email AND password_hash IS NOT NULL) THEN
     RAISE EXCEPTION 'Nothing was changed. The administrator email already has an account with a password. Use a different email, or ask that person to sign in.';
@@ -188,44 +167,10 @@ BEGIN
           v_city, v_state, v_postal, v_country, v_tz, current_user);
 
   -- ---------------------------------------------------------------------------
-  -- ROLES (donations module setup, plus the administrator role)
+  -- ROLES: the administrator role only. Module roles come with each module when it is turned on.
   -- ---------------------------------------------------------------------------
   INSERT INTO role (tenant_id, key, label, permissions, require_two_step, customised) VALUES
-    (v_tenant, 'admin',   'Organisation administrator', ARRAY['*'],                    false, false),
-    (v_tenant, 'finance', 'Finance',                    v_permission_finance,          false, false),
-    (v_tenant, 'viewer',  'Viewer',                     v_permission_viewer,           false, false);
-
-  -- ---------------------------------------------------------------------------
-  -- DONATIONS MODULE: ledger accounts, money accounts, receipt series
-  -- ---------------------------------------------------------------------------
-  INSERT INTO ledger_account (tenant_id, code, name, type) VALUES
-    (v_tenant, 'BANK',            'Bank account',        'asset'),
-    (v_tenant, 'CASH',            'Cash in hand',        'asset'),
-    (v_tenant, 'DONATION_INCOME', 'Donations received',  'income'),
-    (v_tenant, 'OPENING_FUNDS',   'Opening funds',       'equity');
-
-  INSERT INTO money_account (tenant_id, key, name, kind, ledger_account_id, allow_negative, created_by)
-  SELECT v_tenant, m.k, m.name, m.kind, a.id, false, 'module:donations'
-    FROM (VALUES ('upi', 'Main bank account', 'bank', 'BANK'),
-                 ('cash', 'Cash in hand', 'cash', 'CASH')) AS m (k, name, kind, ledger_code)
-    JOIN ledger_account a ON a.tenant_id = v_tenant AND a.code = m.ledger_code AND a.type = 'asset';
-
-  INSERT INTO receipt_series (tenant_id, key, prefix, label, reset)
-  VALUES (v_tenant, 'donation-receipt', v_receipt_prefix, 'Donation acknowledgement', 'fiscal_year');
-
-  -- ---------------------------------------------------------------------------
-  -- DONATIONS MODULE: the module row and its definitions, copied from the base layer.
-  -- Every base definition of the module, with its checksum, as version 1 for this organisation.
-  -- ---------------------------------------------------------------------------
-  INSERT INTO tenant_module (tenant_id, module_key, module_version, enabled)
-  VALUES (v_tenant, 'donations', '0.4.6', true);
-
-  INSERT INTO definition (tenant_id, module_key, kind, key, version, base_version, status, body, checksum,
-                          created_by, published_by, published_at)
-  SELECT v_tenant, b.module_key, b.kind, b.key, 1, b.version, 'published', b.body, b.checksum,
-         'sql-bootstrap', 'sql-bootstrap', now()
-    FROM definition b
-   WHERE b.tenant_id IS NULL AND b.module_key = 'donations' AND b.status = 'published';
+    (v_tenant, 'admin', 'Organisation administrator', ARRAY['*'], false, false);
 
   -- ---------------------------------------------------------------------------
   -- FINANCIAL YEAR: the start month, then the year that contains today.
@@ -278,7 +223,7 @@ BEGIN
   VALUES (current_user, 'organisation.created', v_tenant, NULL, NULL, current_user,
           jsonb_build_object('how', 'utilities/access/create-first-organisation.sql',
                              'code', v_code,
-                             'modules', jsonb_build_array('donations'),
+                             'modules', jsonb_build_array(),
                              'database_user', current_user));
 
   -- ---------------------------------------------------------------------------
@@ -301,12 +246,6 @@ BEGIN
                   WHERE m.tenant_id = v_tenant AND m.user_id = v_user AND m.status = 'active') THEN
     RAISE EXCEPTION 'Rolled back: the administrator is not an active member with the admin role.';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM tenant_module WHERE tenant_id = v_tenant AND module_key = 'donations' AND enabled) THEN
-    RAISE EXCEPTION 'Rolled back: the donations module is not enabled.';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM receipt_series WHERE tenant_id = v_tenant AND key = 'donation-receipt') THEN
-    RAISE EXCEPTION 'Rolled back: the donation receipt series is missing.';
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM fiscal_period WHERE tenant_id = v_tenant AND key = v_fy_key AND status = 'open') THEN
     RAISE EXCEPTION 'Rolled back: the financial year % is not open.', v_fy_key;
   END IF;
@@ -315,7 +254,7 @@ BEGIN
   -- DONE. The invitation link is printed here once. Give it to the administrator
   -- directly. Replace <PUBLIC_BASE_URL> with the app's public address.
   -- ---------------------------------------------------------------------------
-  RAISE NOTICE 'Organisation % (%) was created and is active. Financial year % is open.', v_display, v_code, v_fy_key;
+  RAISE NOTICE 'Organisation % (%) was created and is active. Financial year % is open. No module is on; turn them on in the app.', v_display, v_code, v_fy_key;
   RAISE NOTICE 'Administrator: % <%>. Give them this one-use link (valid 7 days): <PUBLIC_BASE_URL>/reset-password?token=%&org=%&kind=invite', v_admin_name, v_admin_email, v_token, v_code;
 END
 $$;
@@ -327,10 +266,7 @@ $$;
 --   SELECT t.key, t.name, t.status, t.region, p.email, p.city, p.country
 --     FROM tenant t LEFT JOIN organisation_profile p ON p.tenant_id = t.id;
 --
---   SELECT module_key, module_version, enabled FROM tenant_module;
---
---   SELECT kind, key, version, base_version, status FROM definition
---    WHERE tenant_id IS NOT NULL ORDER BY kind, key;
+--   SELECT module_key, module_version, enabled FROM tenant_module;   -- empty until a module is turned on
 --
 --   SELECT u.email, m.status, string_agg(ra.role_key, ', ') AS roles
 --     FROM tenant_member m

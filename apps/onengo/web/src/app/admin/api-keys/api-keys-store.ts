@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readFlag } from '../../core/admin/address';
 import { ApiKeysSession, type ApiKeysSnapshot } from '../../core/admin/api-keys';
 import { API_DOCUMENTATION } from '../../core/admin/http-admin';
-import { t } from '../../core/i18n/i18n';
+import { enterPlaceholder, selectPlaceholder, t } from '../../core/i18n/i18n';
 import type { FormValues } from '../../core/records/record/forms';
 import type { CfFieldDef } from '../../ui/cf-types';
 import { AdminBase } from '../admin-store';
@@ -35,11 +35,12 @@ export class ApiKeysStore extends AdminBase {
   readonly fields = computed<CfFieldDef[]>(() => {
     this.i18n.locale();
     const subject = String(this.values()['subject'] ?? 'role');
-    const name: CfFieldDef = { key: 'name', label: t('ui.admin.keys.col.name'), type: 'text', required: true, readOnly: false, options: [], hint: t('ui.admin.keys.nameHint') };
+    const name: CfFieldDef = { key: 'name', label: t('ui.admin.keys.col.name'), type: 'text', required: true, readOnly: false, options: [], hint: t('ui.admin.keys.nameHint'), placeholder: enterPlaceholder('ui.admin.keys.col.name') };
     const choice: CfFieldDef = {
       key: 'subject',
       label: t('ui.admin.keys.subject'),
       type: 'select',
+      placeholder: selectPlaceholder('ui.admin.keys.subject'),
       required: true,
       readOnly: false,
       options: [
@@ -55,6 +56,7 @@ export class ApiKeysStore extends AdminBase {
           key: 'feed',
           label: t('ui.admin.keys.feed'),
           type: 'select',
+          placeholder: selectPlaceholder('ui.admin.keys.feed'),
           required: true,
           readOnly: false,
           options: this.state().feeds.map((f) => ({ key: f.key, label: f.label })),
@@ -69,6 +71,7 @@ export class ApiKeysStore extends AdminBase {
         key: 'role',
         label: t('ui.admin.keys.role'),
         type: 'select',
+        placeholder: selectPlaceholder('ui.admin.keys.role'),
         required: true,
         readOnly: false,
         options: this.state().roles.map((r) => ({ key: r.key, label: r.label })),

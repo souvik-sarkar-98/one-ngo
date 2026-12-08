@@ -5,33 +5,34 @@
   "label": "Donations",
   "pageSize": 12,
   "layout": "table",
-  "columns": ["number", "donorName", "amount", "method", "paidOn", "status"],
+  "columns": ["number", "donorName", "donationType", "amount", "method", "paidOn", "status"],
   "compactColumns": ["donorName", "amount", "status"],
   "chips": [
-    { "id": "mine", "label": "Mine", "owner": "me" },
-    { "id": "outstanding", "label": "Outstanding", "statusIn": ["raised"] },
-    { "id": "closed", "label": "Closed", "statusIn": ["paid", "cancelled"] }
+    { "id": "mine", "label": "Mine", "filters": { "donorPerson": { "eq": "me" } } },
+    { "id": "outstanding", "label": "Outstanding", "statusIn": ["pending"], "columns": ["number", "donorName", "donationType", "amount", "createdAt", "status"] },
+    { "id": "paid", "label": "Paid", "statusIn": ["paid"] },
+    { "id": "cancelled", "label": "Cancelled", "statusIn": ["cancelled"], "columns": ["number", "donorName", "donationType", "amount", "updatedAt", "status"] }
   ],
   "defaultChip": "outstanding",
-  "filters": ["method", "paidOn", "amount"],
+  "filters": ["donor", "donationType", "method", "paidOn", "amount"],
   "row": { "title": "donorName", "subtitle": ["amount", "method"], "meta": "number", "badge": "status" },
   "detail": {
     "sections": [
-      { "id": "donation", "label": "Donation", "fields": ["number", "status", "amount", "fee", "netAmount", "method", "paidOn", "receivedIn", "reference"] },
-      { "id": "donor", "label": "Donor", "fields": ["donor", "donorName", "donorEmail", "donorPhone", "donorPan"] },
+      { "id": "donation", "label": "Donation", "fields": ["number", "status", "donationType", "startDate", "endDate", "monthsCovered", "amount", "fee", "netAmount", "method", "paidOn", "receivedIn", "reference", "paymentProof"] },
+      { "id": "donor", "label": "Donor", "fields": ["donor", "donorType", "donorName", "donorEmail", "donorPhone", "donorPan"] },
       { "id": "notes", "label": "Notes", "fields": ["notes"] }
     ]
   },
   "create": {
     "steps": [
-      { "key": "donor", "label": "Donor", "fields": ["donor", "donorName", "donorEmail", "donorPhone", "donorPan"] },
-      { "key": "details", "label": "Details", "fields": ["amount", "fee", "notes"] }
+      { "key": "donor", "label": "Donor", "fields": ["donor", "donorType", "donorName", "donorEmail", "donorPhone", "donorPan"] },
+      { "key": "details", "label": "Details", "fields": ["donationType", "startDate", "endDate", "amount", "fee", "notes"] }
     ],
     "presets": [{ "param": "donor", "field": "donor" }],
     "chips": ["mine", "outstanding"]
   },
   "edit": {
-    "fields": ["donor", "donorName", "donorEmail", "donorPhone", "donorPan", "amount", "fee", "notes"],
+    "fields": ["donor", "donorType", "donorName", "donorEmail", "donorPhone", "donorPan", "donationType", "startDate", "endDate", "amount", "fee", "notes"],
     "chips": ["mine", "outstanding"]
   }
 }

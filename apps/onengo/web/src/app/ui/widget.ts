@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { Icon, opensInPlace } from '@onengo/web-kit';
+import { Icon, LoadingState, opensInPlace } from '@onengo/web-kit';
 import { t } from '../core/i18n/i18n';
 import type { RowView } from '../core/rows';
 import { chartGeometry, type Bucket } from '../core/ui-logic/chart';
@@ -20,7 +20,7 @@ export interface WidgetGroup {
 
 /** What one page widget shows, already loaded and labelled by the screen. */
 export type WidgetModel =
-  | { kind: 'stat'; label: string; value: string; hint?: string; link?: string }
+  | { kind: 'stat'; label: string; value: string; hint?: string; link?: string; icon?: string }
   | { kind: 'chart'; label: string; chart: 'bar' | 'line'; buckets: Bucket[] }
   | { kind: 'list'; label: string; rows: RowView[]; link?: string }
   | { kind: 'links'; label: string; items: WidgetLink[] }
@@ -44,7 +44,7 @@ const BOX = { width: 320, height: 150, left: 40, bottom: 22 };
  */
 @Component({
   selector: 'app-widget',
-  imports: [InfiniteListRow, Icon, RowMenu],
+  imports: [InfiniteListRow, Icon, LoadingState, RowMenu],
   styleUrl: './styles/widget.css',
   template: `
     @let w = widget();
@@ -63,9 +63,8 @@ const BOX = { width: 320, height: 150, left: 40, bottom: 22 };
                     }
                   </a>
                   @if (i.create) {
-                    <a class="widget__create" [attr.href]="i.create.to" (click)="follow($event, i.create.to)">
+                    <a class="widget__create" [attr.href]="i.create.to" [attr.aria-label]="i.create.label" [attr.title]="i.create.label" (click)="follow($event, i.create.to)">
                       <app-icon name="add" />
-                      <span>{{ i.create.label }}</span>
                     </a>
                   }
                 </li>
@@ -83,7 +82,7 @@ const BOX = { width: 320, height: 150, left: 40, bottom: 22 };
           }
           <span class="widget__spacer"></span>
           @if ((w.kind === 'list' || w.kind === 'stat') && w.link) {
-            <a class="widget__more" [attr.href]="w.link" (click)="follow($event, w.link)">
+            <a class="widget__more" [attr.href]="w.link" [attr.aria-label]="labels().more" (click)="follow($event, w.link)">
               <span>{{ labels().more }}</span>
               <app-icon name="next" />
             </a>
@@ -93,7 +92,7 @@ const BOX = { width: 320, height: 150, left: 40, bottom: 22 };
           }
         </div>
         @if (loading()) {
-          <p class="widget__state" role="status">{{ labels().loading }}</p>
+          <app-loading-state class="widget__loading" [label]="labels().loading" />
         } @else if (error()) {
           <div class="widget__state widget__state--error" role="alert">
             <span>{{ labels().error }}</span>
@@ -102,6 +101,9 @@ const BOX = { width: 320, height: 150, left: 40, bottom: 22 };
         } @else {
           @switch (w.kind) {
             @case ('stat') {
+              @if (w.icon) {
+                <span class="widget__icon" aria-hidden="true"><app-icon [name]="w.icon" /></span>
+              }
               <p class="widget__value">{{ w.value }}</p>
               @if (w.hint) {
                 <p class="widget__hint">{{ w.hint }}</p>

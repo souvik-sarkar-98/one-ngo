@@ -3,23 +3,36 @@ import { counterDigits, initialOf, parseGenerated, yymmOf } from '../../../packa
 
 describe('generated field patterns', () => {
   it('parses the member ID pattern into its parts', () => {
-    expect(parseGenerated('NM{yymm:joinedOn}{initial:firstName}{initial:lastName}{seq:3}')).toEqual([
+    expect(parseGenerated('NM{yymm:joinedOn}{initial:firstName}{initial:lastName}{rand:3}')).toEqual([
       { kind: 'text', text: 'NM' },
       { kind: 'yymm', field: 'joinedOn' },
       { kind: 'initial', field: 'firstName' },
       { kind: 'initial', field: 'lastName' },
+      { kind: 'rand', width: 3 },
+    ]);
+  });
+
+  it('still accepts a running number counter at the end', () => {
+    expect(parseGenerated('NM{yymm:joinedOn}{seq:3}')).toEqual([
+      { kind: 'text', text: 'NM' },
+      { kind: 'yymm', field: 'joinedOn' },
       { kind: 'seq', width: 3 },
     ]);
   });
 
   it('refuses a pattern without exactly one counter at the end', () => {
-    expect(parseGenerated('NM{yymm:joinedOn}')).toBe('Use exactly one {seq:N} counter.');
-    expect(parseGenerated('{seq:2}{seq:3}')).toBe('Use exactly one {seq:N} counter.');
-    expect(parseGenerated('{seq:3}NM')).toBe('Put the {seq:N} counter at the end.');
+    expect(parseGenerated('NM{yymm:joinedOn}')).toBe('Use exactly one {seq:N} or {rand:N} counter.');
+    expect(parseGenerated('{seq:2}{seq:3}')).toBe('Use exactly one {seq:N} or {rand:N} counter.');
+    expect(parseGenerated('{rand:2}{seq:3}')).toBe('Use exactly one {seq:N} or {rand:N} counter.');
+    expect(parseGenerated('{seq:3}NM')).toBe('Put the {seq:N} or {rand:N} counter at the end.');
+    expect(parseGenerated('{rand:3}NM')).toBe('Put the {seq:N} or {rand:N} counter at the end.');
   });
 
   it('refuses unknown tokens, odd characters and widths out of range', () => {
-    expect(typeof parseGenerated('NM{rand:3}')).toBe('string');
+    expect(typeof parseGenerated('NM{rand:0}')).toBe('string');
+    expect(typeof parseGenerated('NM{rand:7}')).toBe('string');
+    expect(typeof parseGenerated('NM/{rand:3}')).toBe('string');
+    expect(typeof parseGenerated('NM{foo:3}')).toBe('string');
     expect(typeof parseGenerated('NM/{seq:3}')).toBe('string');
     expect(typeof parseGenerated('{seq:0}')).toBe('string');
     expect(typeof parseGenerated('{seq:7}')).toBe('string');

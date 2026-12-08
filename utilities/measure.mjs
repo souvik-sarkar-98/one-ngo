@@ -620,7 +620,7 @@ async function startBundle(extraEnv = {}) {
   const env = {
     ...inherited,
     OWNER_DATABASE_URL: url,
-    SHIPPED_MODULES: 'donations',
+    SHIPPED_MODULES: 'members,donations',
     TOKEN_SECRET: keys.tokenSecret,
     ENCRYPTION_KEY: keys.encryptionKey.toString('base64'),
     PORT: String(port),

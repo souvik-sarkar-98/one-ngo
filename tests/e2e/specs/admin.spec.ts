@@ -75,6 +75,7 @@ test('MT-ADM-04 a duplicate registration is refused, and issue and expiry dates 
 test('MT-ADM-05 the financial year start month stays fixed once a year is open', async ({ page }) => {
   await signIn(page, accounts.admin.email, accounts.admin.name);
   await page.goto('/admin/organisation/settings');
+  await page.getByRole('tab', { name: label('ui.admin.settings.booksTitle') }).click();
   await expect(page.getByText(label('ui.admin.settings.fyStartFixed'))).toBeVisible();
   await expect(page.getByLabel(label('ui.admin.settings.fyStart'))).toHaveCount(0);
 });
@@ -154,17 +155,17 @@ test('MT-SET-04 storage shows the quota, and the API limit and default language 
   await signIn(page, accounts.admin.email, accounts.admin.name);
   await page.goto('/admin/organisation/settings');
   await expect(page.getByText(/of \d+ GB/)).toBeVisible();
+  await page.getByRole('tab', { name: label('ui.admin.settings.apiTitle') }).click();
   const limit = page.getByLabel(label('ui.admin.settings.apiRate'));
+  const save = page.getByRole('button', { name: label('ui.common.save'), exact: true });
   const original = await limit.inputValue();
   try {
     await limit.fill('30');
-    const api = page.locator('section').filter({ has: page.getByRole('heading', { name: label('ui.admin.settings.apiTitle'), exact: true }) });
-    await api.getByRole('button', { name: label('ui.common.save'), exact: true }).click();
+    await save.click();
     await expect(page.getByText(label('ui.admin.settings.saved'))).toBeVisible();
   } finally {
     await limit.fill(original || '60');
-    const api = page.locator('section').filter({ has: page.getByRole('heading', { name: label('ui.admin.settings.apiTitle'), exact: true }) });
-    await api.getByRole('button', { name: label('ui.common.save'), exact: true }).click();
+    await save.click();
   }
 
   await page.goto('/admin/organisation/identity');
@@ -199,8 +200,8 @@ test('MT-PPL-03 and MT-PPL-06 adding a person and changing roles applies on the 
   const add = page.getByRole('dialog', { name: label('ui.crumbs.addPerson') });
   await add.getByLabel(label('ui.people.col.email')).fill(email);
   await add.getByLabel(label('ui.people.col.name')).fill(name);
-  await add.getByRole('combobox').fill('Viewer');
-  await page.getByRole('option', { name: 'Viewer', exact: true }).click();
+  await add.getByRole('combobox').fill('Donations Viewer');
+  await page.getByRole('option', { name: 'Donations Viewer', exact: true }).click();
   await expect(add.getByRole('checkbox')).toBeChecked();
   await add.getByRole('button', { name: label('ui.people.addAndInvite'), exact: true }).click();
   await expect(page.getByText(label('ui.people.addedInvited', { name }))).toBeVisible();
@@ -209,15 +210,15 @@ test('MT-PPL-03 and MT-PPL-06 adding a person and changing roles applies on the 
 
   await page.getByText(name).first().click();
   const person = page.getByRole('dialog');
-  await person.getByRole('combobox').fill('Finance');
-  await page.getByRole('option', { name: 'Finance', exact: true }).click();
+  await person.getByRole('combobox').fill('Donations Manager');
+  await page.getByRole('option', { name: 'Donations Manager', exact: true }).click();
   await person.getByRole('button', { name: label('ui.people.saveRoles'), exact: true }).click();
   await expect(page.getByText(label('ui.people.rolesSaved', { name }))).toBeVisible();
   await page.reload();
   await page.getByRole('searchbox', { name: label('ui.records.searchList') }).fill(name);
   await page.getByText(name).first().click();
-  await expect(page.getByRole('dialog').getByText('Finance', { exact: true })).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: `${label('ui.common.remove')} Finance` }).click();
+  await expect(page.getByRole('dialog').getByText('Donations Manager', { exact: true })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: `${label('ui.common.remove')} Donations Manager` }).click();
   await page.getByRole('dialog').getByRole('button', { name: label('ui.people.saveRoles'), exact: true }).click();
   await expect(page.getByText(label('ui.people.rolesSaved', { name }))).toBeVisible();
 });
@@ -240,7 +241,7 @@ test('MT-ROL-01 Viewer membership changes immediately', async ({ page }) => {
   const name = `Role person ${Date.now()}`;
   await addPerson(page, name, `role.${Date.now()}@riverbank.example`);
   await page.goto('/admin/roles/viewer');
-  await expect(page.getByRole('heading', { name: 'Viewer' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Donations Viewer' })).toBeVisible();
   await expect(page.getByText('Changes take effect straight away.')).toBeVisible();
   await page.getByRole('button', { name: label('ui.crumbs.addPeople'), exact: true }).click();
   const add = page.getByRole('dialog');

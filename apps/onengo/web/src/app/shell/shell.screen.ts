@@ -23,11 +23,11 @@ import { ShellStore } from './shell-store';
         [context]="store.organisation()"
         [logo]="store.logo()"
         inboxLink="/inbox"
-        [inboxCount]="store.badge()"
+        [inboxCount]="store.unread()"
         [inboxLabel]="'ui.nav.inbox' | t"
-        [initials]="store.initials()"
-        [accountLabel]="'ui.nav.account' | t"
-        (navigate)="store.go($event)" />
+        [signOutLabel]="'ui.shell.signOut' | t"
+        (navigate)="store.go($event)"
+        (signOut)="store.askSignOut()" />
       @if (store.navPosition() === 'rail') {
         <app-nav shellRail position="rail" [items]="store.destinations()" [active]="store.active()" [menuOpen]="store.moreOpen()" [label]="'ui.nav.main' | t" (navigate)="store.go($event)" (menu)="store.toggleMore()" (command)="store.command($event)" />
       }

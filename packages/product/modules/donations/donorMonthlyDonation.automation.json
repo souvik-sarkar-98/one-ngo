@@ -3,16 +3,16 @@
   "label": "Raise the monthly donation on the 1st of each month",
   "recordType": "donor",
   "trigger": { "event": "schedule", "cron": "0 3 1 * *" },
-  "condition": "not isEmpty(record.monthlyDonation)",
+  "condition": "record.donorType == 'member' and not isEmpty(record.monthlyDonation) and record.profileStatus != 'inactive'",
   "actions": [
     {
       "type": "createRecord",
       "recordType": "donation",
       "values": {
         "donor": "record.id",
-        "donorName": "record.name",
-        "donorEmail": "record.email",
-        "donorPhone": "record.phone",
+        "donationType": "'regular'",
+        "startDate": "startOfMonth(today())",
+        "endDate": "endOfMonth(today())",
         "amount": "record.monthlyDonation"
       }
     }

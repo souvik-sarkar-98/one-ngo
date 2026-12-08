@@ -39,14 +39,14 @@ export function defineRecordContract(world: World, capabilities: DatabaseCapabil
         const [keep, drop] = [randomUUID(), randomUUID()];
         await file(keep);
         await file(drop);
-        await records.linkFiles(tx, r.id, 'photo', [keep, drop]);
-        expect((await records.files(tx, [keep, drop])).map((f) => [f.record_id, f.field_key])).toEqual([
-          [r.id, 'photo'],
-          [r.id, 'photo'],
+        await records.linkFiles(tx, r.id, 'photo', [keep, drop], ACTOR);
+        expect((await records.files(tx, [keep, drop])).map((f) => f.links.map((l) => [l.kind, l.ownerId, l.fieldKey]))).toEqual([
+          [['record', r.id, 'photo']],
+          [['record', r.id, 'photo']],
         ]);
         await records.unlinkFiles(tx, r.id, ['photo'], [keep]);
-        const after = Object.fromEntries((await records.files(tx, [keep, drop])).map((f) => [f.id, f.record_id]));
-        expect(after).toEqual({ [keep]: r.id, [drop]: null });
+        const after = Object.fromEntries((await records.files(tx, [keep, drop])).map((f) => [f.id, f.links.map((l) => l.ownerId)]));
+        expect(after).toEqual({ [keep]: [r.id], [drop]: [] });
       });
     });
 

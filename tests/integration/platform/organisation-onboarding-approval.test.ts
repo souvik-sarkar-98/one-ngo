@@ -61,7 +61,7 @@ function request(code: string, requestId = `ONB-${code}`) {
       timezone: 'Asia/Kolkata', defaultLanguage: 'en', region: 'asia-south1', registrations: [],
     },
     administrator: { name: 'Meera Rao', email: `meera@${code}.org` },
-    modules: ['donations'],
+    modules: ['members', 'donations'],
     financialYear: { startMonth: 4, current: currentFiscalYear() },
     receiptPrefix: 'LV',
   };
@@ -79,6 +79,7 @@ const auditActions = async (code: string): Promise<string[]> =>
 
 beforeAll(async () => {
   w = await createWorld();
+  for (const key of ['members', 'donations']) await w.platform.publishShippedModule(key);
   control = operatorControlPlane(organisationOperations(w.platform, PATHS));
   owner = ownerCapabilities(w.platform.db).organisations;
   asha = await makeOperator('Asha Operator');

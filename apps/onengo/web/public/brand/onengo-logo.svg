@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 280" role="img" aria-labelledby="title">
+  <title id="title">OneNGO: Records, approvals and reports</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a74a6"/>
+      <stop offset="1" stop-color="#174b6e"/>
+    </linearGradient>
+  </defs>
+  <svg x="0" y="0" width="280" height="280" viewBox="0 0 512 512">
+    <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+    <g transform="rotate(20 256 256)">
+      <circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round" stroke-dasharray="130.9 104.7"/>
+    </g>
+    <circle cx="256" cy="256" r="36" fill="#f6b64e"/>
+  </svg>
+  <text x="320" y="170" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="150" letter-spacing="-2">
+    <tspan font-weight="500" fill="#14324a">One</tspan><tspan font-weight="800" fill="#1f5f8b">NGO</tspan>
+  </text>
+  <text x="324" y="214" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="30" font-weight="500" fill="#5b6b7a">Records, approvals and reports</text>
+</svg>

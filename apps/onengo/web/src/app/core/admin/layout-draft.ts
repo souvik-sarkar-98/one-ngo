@@ -13,7 +13,7 @@ export interface LayoutDraft {
 }
 
 /** Destinations the order always lists. A published order that leaves one out gets it back here, so it can be placed again. */
-const FIXED = ['home', 'records', 'inbox', 'reports', 'money', 'admin', 'builder', 'guide', 'settings', 'signout'];
+const FIXED = ['home', 'records', 'inbox', 'reports', 'money', 'admin', 'builder', 'guide', 'settings'];
 
 function pageKeys(defs: RuntimeDefinitions | null): string[] {
   return (defs?.pages ?? []).map((page) => `page:${page.key}`);
@@ -27,7 +27,7 @@ export function startingLayout(me: Me | null, defs: RuntimeDefinitions | null): 
   const items: string[] = [];
   const seen = new Set<string>();
   const push = (key: string) => {
-    if (key === 'people' || seen.has(key)) return;
+    if (key === 'people' || key === 'signout' || seen.has(key)) return;
     seen.add(key);
     items.push(key);
   };

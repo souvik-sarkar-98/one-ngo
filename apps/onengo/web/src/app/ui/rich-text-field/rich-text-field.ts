@@ -115,7 +115,7 @@ function plainToHtml(text: string): string {
         </div>
         @if (linking()) {
           <div class="rich-text-field__link">
-            <input #linkInput type="url" [attr.aria-label]="'ui.fields.richText.link' | t" (keydown.enter)="$event.preventDefault(); addLink(linkInput.value, editor)" />
+            <input [placeholder]="'ui.placeholder.enterWebAddress' | t" #linkInput type="url" [attr.aria-label]="'ui.fields.richText.link' | t" (keydown.enter)="$event.preventDefault(); addLink(linkInput.value, editor)" />
             <button appBtn="primary" type="button" (click)="addLink(linkInput.value, editor)">{{ 'ui.common.add' | t }}</button>
             <button appBtn type="button" (click)="linking.set(false)">{{ 'ui.common.cancel' | t }}</button>
           </div>

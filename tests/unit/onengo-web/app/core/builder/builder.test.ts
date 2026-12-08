@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogueItem } from '../../../../../../apps/onengo/web/src/app/core/models';
 import { catalogueParams, frameTab, nextSort, parseCatalogueAddress, parseEditorAddress, selectionParams, tabParams, type EditorTab } from '../../../../../../apps/onengo/web/src/app/core/builder/address';
-import { builderHome, catalogueHint, homeRowReadOnly, catalogueRow, duplicateBody, filterCatalogue, kindChips, kindPageCopy, newDefinitionBody, rowActions } from '../../../../../../apps/onengo/web/src/app/core/builder/catalogue';
+import { builderHome, catalogueHint, homeRowReadOnly, catalogueRow, duplicateBody, filterCatalogue, kindChips, kindPageCopy, newDefinitionBody, rowActions, withHomePage } from '../../../../../../apps/onengo/web/src/app/core/builder/catalogue';
 import { localChangeLines } from '../../../../../../apps/onengo/web/src/app/core/builder/changes';
 import { builderTrail, selectionLabel } from '../../../../../../apps/onengo/web/src/app/core/builder/crumbs';
 import { humanise, summarySections } from '../../../../../../apps/onengo/web/src/app/core/builder/summary';
@@ -28,6 +28,36 @@ const ITEMS: CatalogueItem[] = [
   item('recordType', 'beneficiary', { label: 'Beneficiary', publishedVersion: null, draftVersion: 1 }),
   item('theme', 'organisation', { label: 'Organisation theme', publishedVersion: 2 }),
 ];
+
+describe('the Home page in the Pages list', () => {
+  it('is always listed, first among the pages, even before it is saved', () => {
+    const pages = [item('page', 'receipt', { label: 'Receipt' }), item('page', 'about', { label: 'About' })];
+    const list = withHomePage(pages);
+    expect(list).toHaveLength(3);
+    const home = list.find((i) => i.key === 'home')!;
+    expect(home).toMatchObject({ kind: 'page', label: 'Home', publishedVersion: null, draftVersion: null });
+    const rows = filterCatalogue(list, parseCatalogueAddress(reader('kind=page')));
+    expect(rows.map((i) => i.key)).toEqual(['home', 'about', 'receipt']);
+    expect(catalogueRow(home, true).badge).toEqual({ label: 'Not started yet', tone: 'neutral' });
+  });
+
+  it('is not added twice when it is already saved', () => {
+    const saved = item('page', 'home', { label: 'Home', publishedVersion: 3 });
+    expect(withHomePage([saved])).toEqual([saved]);
+  });
+
+  it('offers only Open until it is started, and never Delete or Turn off', () => {
+    const unstarted = withHomePage([])[0]!;
+    expect(rowActions(unstarted, true).map((a) => a.id)).toEqual(['open']);
+    const saved = item('page', 'home', { label: 'Home', publishedVersion: 3, owner: 'tenant' });
+    expect(rowActions(saved, true).map((a) => a.id)).not.toContain('delete');
+    expect(rowActions({ ...saved, owner: 'base', moduleKey: 'platform' }, true).map((a) => a.id)).not.toContain('disable');
+  });
+
+  it('is not a tile on the Builder home', () => {
+    expect(builderHome().flatMap((g) => g.rows).some((r) => r.href.includes('/builder/page/home'))).toBe(false);
+  });
+});
 
 describe('Builder addresses', () => {
   it('reads the editor tab and selection, dropping what is invalid', () => {

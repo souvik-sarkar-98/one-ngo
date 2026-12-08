@@ -31,12 +31,12 @@ import { Btn } from '@onengo/web-kit';
             @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
             <div class="field">
               <label for="pw">{{ 'ui.reset.newPassword' | t }}</label>
-              <input id="pw" type="password" autocomplete="new-password" [attr.minlength]="minLength" (input)="password.set(value($event))" required />
+              <input [placeholder]="'ui.placeholder.enterNewPassword' | t" id="pw" type="password" autocomplete="new-password" [attr.minlength]="minLength" (input)="password.set(value($event))" required />
               <div class="help">{{ 'ui.reset.help' | t }}</div>
             </div>
             <div class="field">
               <label for="pw2">{{ 'ui.reset.again' | t }}</label>
-              <input id="pw2" type="password" autocomplete="new-password" (input)="confirm.set(value($event))" required />
+              <input [placeholder]="'ui.placeholder.enterThePasswordAgain' | t" id="pw2" type="password" autocomplete="new-password" (input)="confirm.set(value($event))" required />
             </div>
             <button appBtn="primary" type="submit" [disabled]="busy()">{{ 'ui.reset.save' | t }}</button>
           </form>

@@ -1233,6 +1233,9 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><code>min(a, b)</code> / <code>max(a, b)</code></td><td>The smallest / largest of the numbers</td></tr>
             <tr><td><code>today()</code> / <code>now()</code></td><td>Today's date / the date and time now</td></tr>
             <tr><td><code>daysBetween(a, b)</code> / <code>addDays(date, n)</code></td><td>Days from the first date to the second / a date plus a number of days</td></tr>
+            <tr><td><code>startOfMonth(date)</code> / <code>endOfMonth(date)</code></td><td>The first / last day of the month a date falls in</td></tr>
+            <tr><td><code>monthCount(from, to)</code></td><td>How many calendar months the two dates cover, counting the first and the last month, for example 3 from 5 April to 20 June</td></tr>
+            <tr><td><code>monthNames(from, to)</code></td><td>The months from the first date to the second, each with its year, comma separated, for example April 2026, May 2026, June 2026</td></tr>
             <tr><td><code>text(x)</code> / <code>number(x)</code></td><td>A value as text / as a number</td></tr>
             <tr><td><code>sum(list, field)</code> / <code>avg(list, field)</code> / <code>count(list)</code></td><td>The total / average of a list or of one field of each row / how many items</td></tr>
             <tr><td><code>formatMoney(amount)</code></td><td>An amount with Indian grouping, such as 12,34,567.50</td></tr>
@@ -1782,6 +1785,7 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><b>Add Custom step</b> › <b>Script</b> / <b>Provider</b></td><td><span class="k fld">Group</span></td><td>Advanced: a script shapes the data instead. Needs the organisation administrator to publish.</td></tr>
             <tr><td><b>Outputs › Add PDF</b> › <b>Template</b>, <b>Page size</b> (A4/Letter), <b>Direction</b> (Portrait/Landscape)</td><td><span class="k fld">Group</span></td><td>Make a PDF from a Document template.</td></tr>
             <tr><td><b>Outputs › Add Excel</b> › <b>Sheets</b> › <b>Dataset</b>, <b>Table columns</b> (<b>Field</b>, <b>Heading</b>, <b>Number format</b>, <b>Total</b>)</td><td><span class="k fld">Group</span></td><td>Make a workbook with one sheet per dataset. Tick <b>Total</b> to add a totals row for a column.</td></tr>
+            <tr><td><b>Schedule</b> › <b>Cron</b>, <b>Parameters</b> (expressions), <b>Tell roles</b> / <b>Tell people</b>, <b>Template</b>, <b>Channels</b></td><td><span class="k fld">Group</span></td><td>Runs the report on a timetable in UTC, for example <code>0 4 * * 6</code> for Saturdays at 04:00. Each run publishes a new copy to the report's page, then tells the people named, with a link to the file. The template can show <code>{{ report.link }}</code>. The run sees only what the report's audience may see: restricted records shared with those roles, and sensitive fields show as masked. Cannot be used with a custom script step.</td></tr>
           </tbody>
         </table>
         <p>A report must have exactly one output: PDF or Excel.</p>
@@ -1879,6 +1883,7 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><b>Add widget</b></td><td><span class="k btn">Button</span></td><td>Adds a tile (up to 24). Drag rows to reorder.</td></tr>
             <tr><td><b>Type</b>: <b>Number</b>, <b>Chart</b>, <b>List</b>, <b>Links</b>, <b>Record groups</b></td><td><span class="k sel">Dropdown</span></td><td>A single figure, a bar or line chart, the first rows of a list, a set of shortcut links, or the record groups the person can see.</td></tr>
             <tr><td><b>Label</b></td><td><span class="k fld">Text box</span></td><td>The tile's heading.</td></tr>
+            <tr><td><b>Metric group</b></td><td><span class="k fld">Text box</span></td><td>Number and Available balance: tiles with the same metric group are shown together under that heading on Home (for example "Org metrics"). Empty shows the tile on its own.</td></tr>
             <tr><td><b>Record type</b></td><td><span class="k sel">Dropdown</span></td><td>Number and Chart: what to count or total.</td></tr>
             <tr><td><b>Measure</b>: <b>How many</b> / <b>Total of a field</b></td><td><span class="k sel">Dropdown</span></td><td>Count records, or add up a field.</td></tr>
             <tr><td><b>Field</b></td><td><span class="k sel">Dropdown</span></td><td>"Number and money fields" to add up.</td></tr>

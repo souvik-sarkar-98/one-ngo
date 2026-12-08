@@ -32,7 +32,7 @@ interface CataloguePage {
         <section class="pub__card">
           <h1 class="pub__title">{{ catalogue.label }}</h1>
           <form class="pub__search" role="search" (submit)="$event.preventDefault(); search()">
-            <input type="search" [value]="query()" (input)="query.set(text($event))" [attr.aria-label]="'ui.public.search' | t" />
+            <input [placeholder]="'ui.public.search' | t" type="search" [value]="query()" (input)="query.set(text($event))" [attr.aria-label]="'ui.public.search' | t" />
             <button appBtn="primary" type="submit">{{ 'ui.public.search' | t }}</button>
           </form>
           @if (!catalogue.items.length) {

@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { FilteredInfiniteList } from '../../ui/filtered-infinite-list';
 import { MobileFormSheet } from '../../ui/form-panel';
@@ -11,7 +11,7 @@ import { JobsStore } from './jobs-store';
 /** Background jobs: imports, bulk operations and rebuilds from everyone, with progress, failed items and Cancel. */
 @Component({
   selector: 'app-admin-jobs',
-  imports: [Btn, FilteredListPage, FilteredInfiniteList, MobileFormSheet, RowMenu, ScreenHeading, TranslatePipe, PageFrame],
+  imports: [LoadingState, Btn, FilteredListPage, FilteredInfiniteList, MobileFormSheet, RowMenu, ScreenHeading, TranslatePipe, PageFrame],
   providers: [JobsStore],
   styleUrls: ['../../ui/styles/na-list-dashboard.css', '../admin.css'],
   template: `
@@ -73,7 +73,7 @@ import { JobsStore } from './jobs-store';
           }
         }
         @if (p.loading) {
-          <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         } @else if (p.job) {
           <h3 class="admin__caption">{{ 'ui.admin.jobs.failedItems' | t }}</h3>
           @for (i of p.failed; track i.seq) {

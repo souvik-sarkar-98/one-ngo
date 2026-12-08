@@ -1,0 +1,7 @@
+{
+  "key": "memberDonationStatus",
+  "label": "Set the donor profile from the member's status and answer",
+  "recordType": "member",
+  "hook": "beforeSave",
+  "code": "var r = ctx.record;\nif (ctx.status === 'active') {\n  r.donationStatus = 'active';\n} else if (ctx.status === 'resigned') {\n  r.donationStatus = 'inactive';\n} else if (ctx.status === 'inactive') {\n  r.donationStatus = r.continueDonations === 'yes' ? 'active' : 'inactive';\n}\n"
+}

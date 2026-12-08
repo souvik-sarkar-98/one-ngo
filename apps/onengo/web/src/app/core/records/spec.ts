@@ -2,7 +2,7 @@ import { listColumns } from '../fields/fields';
 import { t } from '../i18n/i18n';
 import type { FieldDef, FieldFilter, FormLayout, ListLayout, ListViewDef, RelatedSectionDef, RuntimeAction, RuntimeRecordType, RuntimeWorkflow } from '../models';
 
-export type FilterKind = 'list' | 'flag' | 'range' | 'dateRange' | 'text';
+export type FilterKind = 'list' | 'flag' | 'range' | 'dateRange' | 'reference' | 'text';
 
 export interface FilterSpec {
   field: FieldDef;
@@ -17,12 +17,16 @@ export interface ChipSpec {
   sharedWithMe?: true;
   /** Field condition fixed on the chip. The list query always includes it. */
   filters?: Record<string, FieldFilter>;
+  /** Table columns while this chip is active (wide screens), in place of the list's columns. */
+  columns?: string[];
 }
 
 export interface CreateStepSpec {
   key: string;
   label: string;
   fields: string[];
+  /** Expression on the values filled in so far; when false the step is skipped. */
+  visibleWhen?: string;
 }
 
 /** A detail section listing the records of another type that point at the open record. */
@@ -91,6 +95,7 @@ function filterKind(field: FieldDef): FilterKind {
   if (field.type === 'boolean') return 'flag';
   if (field.type === 'date') return 'dateRange';
   if (field.type === 'number' || field.type === 'money') return 'range';
+  if (field.type === 'reference') return 'reference';
   return 'text';
 }
 
@@ -135,6 +140,7 @@ export function resolveListSpec(
           owner: c.owner,
           ...(c.shared ? { sharedWithMe: true as const } : {}),
           ...(c.filters && Object.keys(c.filters).length ? { filters: c.filters } : {}),
+          ...(c.columns?.length ? { columns: c.columns } : {}),
         }))
       : [{ id: ALL, label: t('ui.records.all') }, ...(workflow?.states ?? []).map((s) => ({ id: s.key, label: s.label, statusIn: [s.key] }))],
   );
@@ -190,7 +196,7 @@ export function resolveListSpec(
     ),
     columns,
     compactColumns,
-    sortable: [...new Set([...columns, ...(view?.compactColumns?.length ? compactColumns : [])])].filter(isField),
+    sortable: [...new Set([...columns, ...(view?.compactColumns?.length ? compactColumns : []), ...chips.flatMap((c) => c.columns ?? [])])].filter(isField),
     row,
     sections: (
       viewSections ?? [
@@ -213,6 +219,11 @@ export function resolveListSpec(
     emptyMessage: t('ui.records.empty'),
     ...(more.canImport !== undefined && { canImport: more.canImport }),
   };
+}
+
+/** Every column any chip or the list shows, so each row carries a cell for it. */
+export function allColumnKeys(spec: ListSpec): string[] {
+  return [...new Set([...spec.columns, ...spec.compactColumns, ...spec.chips.flatMap((c) => c.columns ?? [])])];
 }
 
 /** Whether new records may be created while this chip is active. */

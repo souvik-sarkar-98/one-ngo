@@ -29,13 +29,7 @@ export async function openDestination(page: Page, name: string): Promise<void> {
 }
 
 export async function signOut(page: Page): Promise<void> {
-  const inRail = nav(page).getByRole('button', { name: label('ui.shell.signOut'), exact: true });
-  if (await inRail.count()) {
-    await inRail.click();
-  } else {
-    await nav(page).getByRole('button', { name: label('ui.nav.more') }).click();
-    await page.getByRole('dialog').getByRole('button', { name: label('ui.shell.signOut'), exact: true }).click();
-  }
+  await page.locator('.app-bar').getByRole('button', { name: label('ui.shell.signOut'), exact: true }).click();
   const confirm = page.getByRole('alertdialog', { name: label('ui.shell.signOutTitle') });
   await confirm.getByRole('button', { name: label('ui.shell.signOut'), exact: true }).click();
   await expect(page.getByRole('button', { name: label('ui.auth.signIn'), exact: true })).toBeVisible();

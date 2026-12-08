@@ -157,12 +157,16 @@ function describeField(b: FieldDef, a: FieldDef, type: RecordTypeDef, labels: De
   exprChange(out, b.calculated, a.calculated, (e) => `Calculates ${name} as ${e}`, `Stops calculating ${name}`);
   exprChange(out, b.visibleWhen, a.visibleWhen, (e) => `Shows ${name} only when ${e}`, `Always shows ${name}`);
   exprChange(out, b.editableWhen, a.editableWhen, (e) => `Lets people change ${name} only when ${e}`, `Lets people change ${name} at any time`);
+  exprChange(out, b.requiredWhen, a.requiredWhen, (e) => `Asks for ${name} as required only when ${e}`, `Stops asking for ${name} as required by condition`);
   if (!same(b.copyFrom, a.copyFrom)) {
     if (!a.copyFrom) out.push(`Stops filling ${name} from another record`);
     else {
       const ref = type.fields.find((f) => f.key === a.copyFrom!.reference);
       const from = ref?.referenceType ?? '';
       out.push(`Fills ${name} from the chosen ${labels.recordType(from)}'s ${q(labels.field(from, a.copyFrom.field))}`);
+      if (!!b.copyFrom?.autoSync !== !!a.copyFrom.autoSync) {
+        out.push(a.copyFrom.autoSync ? `Keeps ${name} up to date with the chosen record until it is final` : `Copies ${name} once, when the record is chosen`);
+      }
     }
   }
   if (!same(b.follow, a.follow)) {
@@ -179,7 +183,10 @@ function describeField(b: FieldDef, a: FieldDef, type: RecordTypeDef, labels: De
   const choices = matchUp(b.choices, a.choices, (c) => c.value);
   for (const c of choices.added) out.push(`Adds the choice ${q(c.label)} to ${name}`);
   for (const c of choices.removed) out.push(`Removes the choice ${q(c.label)} from ${name}`);
-  for (const [x, y] of choices.kept) if (x.label !== y.label) out.push(`Renames the choice ${q(x.label)} to ${q(y.label)} in ${name}`);
+  for (const [x, y] of choices.kept) {
+    if (x.label !== y.label) out.push(`Renames the choice ${q(x.label)} to ${q(y.label)} in ${name}`);
+    exprChange(out, x.visibleWhen, y.visibleWhen, (e) => `Offers the choice ${q(y.label)} in ${name} only when ${e}`, `Always offers the choice ${q(y.label)} in ${name}`);
+  }
   if (b.min !== a.min || b.max !== a.max || b.maxLength !== a.maxLength) out.push(`Changes the limits of ${name}`);
   if (b.pattern !== a.pattern || b.patternMessage !== a.patternMessage) out.push(`Changes the format ${name} must follow`);
   if (b.help !== a.help) out.push(`Changes the help text of ${name}`);

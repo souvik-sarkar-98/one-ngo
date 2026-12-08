@@ -1,0 +1,20 @@
+{
+  "key": "donorFromMember",
+  "label": "Create the donor profile when a member is created",
+  "recordType": "member",
+  "trigger": { "event": "created" },
+  "condition": "record.createDonor != false",
+  "actions": [
+    {
+      "type": "createRecord",
+      "recordType": "donor",
+      "values": {
+        "donorType": "'member'",
+        "member": "record.id",
+        "login": "record.login",
+        "pan": "record.pan",
+        "monthlyDonation": "record.monthlyDonation"
+      }
+    }
+  ]
+}

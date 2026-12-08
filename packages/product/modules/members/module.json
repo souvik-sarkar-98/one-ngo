@@ -1,12 +1,9 @@
 {
   "key": "members",
-  "version": "1.17.4",
+  "version": "1.21.1",
   "label": "Members",
-  "description": "Member profiles with designation and contact details, membership requests from applicants or staff that create the member and donor profiles, and one-time membership fees. Paid fees post to the books and issue a numbered receipt.",
+  "description": "Member profiles with designation and contact details, membership requests from applicants or staff that create the member profile, and one-time membership fees. Paid fees post to the books and issue a numbered receipt.",
   "engine": "1.0.0",
-  "dependsOn": [
-    "donations"
-  ],
   "definitions": [
     "member.recordType.json",
     "memberStatus.workflow.json",
@@ -16,6 +13,7 @@
     "membershipFees.listView.json",
     "membershipFeePaid.postingRule.json",
     "membershipFeePaidReceipt.receiptRule.json",
+    "print-receipt.action.json",
     "membershipFeeOnJoin.automation.json",
     "memberRegister.report.json",
     "membershipFeeRegister.report.json",
@@ -32,13 +30,13 @@
     "membershipRequestApproved.automation.json",
     "membershipRequestNotApproved.automation.json",
     "memberFromRequest.automation.json",
-    "donorFromRequest.automation.json"
+    "memberDonationStatus.script.json"
   ],
   "setup": {
     "roles": [
       {
         "key": "membership-manager",
-        "label": "Membership manager",
+        "label": "Members Manager",
         "permissions": [
           "record:member:read",
           "record:member:update",
@@ -47,7 +45,20 @@
           "record:membershipFee:*",
           "record:membershipFee:transition:*",
           "record:membershipRequest:*",
-          "record:donor:read",
+          "members:manage",
+          "roles:grant",
+          "people:read",
+          "report:memberRegister:run",
+          "report:membershipFeeRegister:run"
+        ]
+      },
+      {
+        "key": "membership-viewer",
+        "label": "Members Viewer",
+        "permissions": [
+          "record:member:read",
+          "record:membershipFee:read",
+          "record:membershipRequest:read",
           "people:read",
           "report:memberRegister:run",
           "report:membershipFeeRegister:run"
@@ -56,9 +67,33 @@
     ],
     "accounts": [
       {
+        "code": "BANK",
+        "name": "Bank account",
+        "type": "asset"
+      },
+      {
+        "code": "CASH",
+        "name": "Cash in hand",
+        "type": "asset"
+      },
+      {
         "code": "MEM_FEES",
         "name": "Membership fees",
         "type": "income"
+      }
+    ],
+    "moneyAccounts": [
+      {
+        "key": "upi",
+        "name": "Main bank account",
+        "kind": "bank",
+        "ledgerCode": "BANK"
+      },
+      {
+        "key": "cash",
+        "name": "Cash in hand",
+        "kind": "cash",
+        "ledgerCode": "CASH"
       }
     ],
     "receiptSeries": [

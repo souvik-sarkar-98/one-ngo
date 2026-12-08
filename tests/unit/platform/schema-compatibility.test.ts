@@ -17,13 +17,13 @@ const status = (over: Partial<SchemaCompatibility> = {}): SchemaCompatibility =>
 
 describe('schema compatibility', () => {
   it('publishes explicit levels and per-server minimums', () => {
-    expect(SCHEMA_LEVEL).toBe(12);
-    expect(SERVER_SCHEMA_MINIMUMS).toEqual({ main: 12, operator: 12 });
+    expect(SCHEMA_LEVEL).toBe(14);
+    expect(SERVER_SCHEMA_MINIMUMS).toEqual({ main: 14, operator: 14 });
   });
 
   it('refuses a schema below the server minimum', () => {
-    expect(() => assertSchemaCompatibility('main', status({ level: 7 }))).toThrow(/below the minimum 12/);
-    expect(() => assertSchemaCompatibility('operator', status({ level: 7 }))).toThrow(/below the minimum 12/);
+    expect(() => assertSchemaCompatibility('main', status({ level: 13 }))).toThrow(/below the minimum 14/);
+    expect(() => assertSchemaCompatibility('operator', status({ level: 13 }))).toThrow(/below the minimum 14/);
   });
 
   it('lets deployment upgrade an old schema', () => {

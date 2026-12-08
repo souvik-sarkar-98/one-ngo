@@ -121,7 +121,7 @@ export async function ensureGatewayAction(admin: APIRequestContext): Promise<str
     recordType: 'donation',
     label: 'Pay online (E2E)',
     placement: ['panel'],
-    when: `status == 'raised' and record.donorName == '${gatewayDonor}'`,
+    when: `status == 'pending' and record.donorName == '${gatewayDonor}'`,
     steps: [
       {
         type: 'createPayment',

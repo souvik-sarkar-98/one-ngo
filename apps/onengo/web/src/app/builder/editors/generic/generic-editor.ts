@@ -1,3 +1,4 @@
+import { LoadingState } from '@onengo/web-kit';
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import type { FormNode } from '../../../core/builder/schema-form';
@@ -13,14 +14,14 @@ import { SchemaNode } from './schema-node';
  */
 @Component({
   selector: 'app-generic-editor',
-  imports: [NgComponentOutlet, TranslatePipe, SchemaNode],
+  imports: [LoadingState, NgComponentOutlet, TranslatePipe, SchemaNode],
   providers: [GenericEditorStore, PreviewStore],
   styleUrl: './generic.css',
   template: `
     @if (store.failed()) {
       <div class="notice error" role="alert">{{ 'ui.builder.generic.loadFailed' | t }}</div>
     } @else if (!store.root()) {
-      <p class="muted">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     } @else {
       <div [class.gen-layout--preview]="!!preview()">
         <div>

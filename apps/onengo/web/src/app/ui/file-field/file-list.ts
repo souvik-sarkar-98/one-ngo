@@ -1,48 +1,23 @@
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { fileBadge, formatSize, isImage, isPdf, type FileInfo } from '../../core/fields/files';
 import { t } from '../../core/i18n/i18n';
 import { Files } from '../../services/files';
 import { TranslatePipe } from '../../services/i18n';
-import { Btn } from '@onengo/web-kit';
+import { Btn, LoadingState } from '@onengo/web-kit';
 
 type Loaded = { state: 'loading' } | { state: 'ready'; info: FileInfo } | { state: 'failed'; message: string };
 
 /**
- * Stored files: thumbnails for images and PDFs, then one row per file with
- * its name and size, and Download (or Remove while editing). Tapping a
- * thumbnail or a name previews it in place; Back returns to the list.
+ * Stored files: one row per file with a thumbnail for images, its name and
+ * size, and Download (or Remove while editing). Tapping a thumbnail or a
+ * name previews it in place; Back returns to the list.
  */
 @Component({
   selector: 'app-file-list',
-  imports: [Btn, TranslatePipe],
+  imports: [LoadingState, Btn, TranslatePipe],
   styles: `
     :host {
       display: block;
-    }
-    .file-list__thumbs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 4px 0 8px;
-    }
-    .file-list__thumb {
-      width: 64px;
-      height: 64px;
-      border: 1px solid var(--line-soft);
-      border-radius: 10px;
-      padding: 0;
-      overflow: hidden;
-      display: grid;
-      place-items: center;
-      font: 700 0.7rem/1 inherit;
-      color: var(--bad);
-      background: var(--badge-bad-bg);
-      cursor: pointer;
-    }
-    .file-list__thumb img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
     }
     .file-list__row {
       display: flex;
@@ -121,9 +96,30 @@ type Loaded = { state: 'loading' } | { state: 'ready'; info: FileInfo } | { stat
     }
     .file-list__actions {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
       gap: 8px;
       margin-top: 8px;
+    }
+    /* Phones: a larger thumbnail to tap, names that wrap instead of cutting off, and preview buttons that share the full width. */
+    @media (max-width: 759.98px) {
+      .file-list__row {
+        gap: 12px;
+        padding: 10px 0;
+      }
+      .file-list__badge {
+        flex-basis: 44px;
+        width: 44px;
+        height: 44px;
+      }
+      .file-list__name {
+        min-height: 24px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .file-list__actions > * {
+        flex: 1 1 0;
+      }
     }
   `,
   template: `
@@ -133,7 +129,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; info: FileInfo } | { stat
           @if (images()[p.id]; as src) {
             <img [src]="src" [alt]="p.name" />
           } @else {
-            <div class="file-list__meta">{{ 'ui.common.loading' | t }}</div>
+            <app-loading-state showLabel [label]="'ui.common.loading' | t" />
           }
         } @else {
           <div class="file-list__card">
@@ -154,19 +150,6 @@ type Loaded = { state: 'loading' } | { state: 'ready'; info: FileInfo } | { stat
         </div>
       </div>
     } @else {
-      @if (previewable().length) {
-        <div class="file-list__thumbs">
-          @for (f of previewable(); track f.id) {
-            <button type="button" class="file-list__thumb" [attr.aria-label]="f.name" (click)="preview(f)">
-              @if (images()[f.id]; as src) {
-                <img [src]="src" alt="" />
-              } @else {
-                {{ badge(f) }}
-              }
-            </button>
-          }
-        </div>
-      }
       @for (id of ids(); track id) {
         @let info = infoOf(id);
         <div class="file-list__row">
@@ -186,7 +169,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; info: FileInfo } | { stat
             } @else if (failureOf(id); as failure) {
               <span class="file-list__meta" data-error="true">{{ failure }}</span>
             } @else {
-              <span class="file-list__meta">{{ 'ui.common.loading' | t }}</span>
+              <app-loading-state inline showLabel [label]="'ui.common.loading' | t" />
             }
           </div>
           @if (removable()) {
@@ -211,11 +194,6 @@ export class AttachedFiles {
   readonly previewing = signal<FileInfo | null>(null);
   readonly pdfUrl = signal<string | null>(null);
   readonly problem = signal('');
-  readonly previewable = computed(() =>
-    this.ids()
-      .map((id) => this.loaded()[id])
-      .flatMap((l) => (l?.state === 'ready' && this.canPreview(l.info) ? [l.info] : [])),
-  );
   readonly isImage = isImage;
   readonly isPdf = isPdf;
   readonly badge = fileBadge;

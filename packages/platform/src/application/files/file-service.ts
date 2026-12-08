@@ -13,6 +13,8 @@ import type { FileStoreResolver } from '@onengo/kernel/ports';
 import { FileSniffer } from './file-type.js';
 import { SIGNATURE_MAX_BYTES } from '../../runtime/records/file-kinds.js';
 import type { FileCatalog, FileRow } from './ports/file-catalog.js';
+import type { FileLinks } from './ports/file-links.js';
+import { anyLinkReadable } from '../../domain/files/link-access.js';
 import { cleanFileName } from '../shared/file-name.js';
 import { QUOTA_SETTING } from '../shared/platform-settings.js';
 
@@ -47,7 +49,7 @@ export interface UploadInput {
   maxBytes?: number;
 }
 
-const toView = (r: FileRow): FileView => ({
+export const toView = (r: FileRow): FileView => ({
   id: r.id,
   name: r.name,
   mime: r.mime,
@@ -64,6 +66,7 @@ export class FileService {
   constructor(
     private readonly tm: TransactionManager,
     private readonly catalog: FileCatalog,
+    private readonly links: FileLinks,
     private readonly retention: RetentionScan,
     private readonly defs: DefinitionReader,
     private readonly records: RecordService,
@@ -149,12 +152,22 @@ export class FileService {
    */
   async open(ctx: TenantContext, id: string): Promise<{ file: FileView; body: Readable }> {
     if (!UUID.test(id)) throw notFound('File not found.');
-    const row = await this.tm.withTenant(ctx.tenantId, (tx) => this.catalog.file(tx, id));
+    const { row, links } = await this.tm.withTenant(
+      ctx.tenantId,
+      async (tx) => {
+        const row = await this.catalog.file(tx, id);
+        return { row, links: row ? (await this.links.linksOf(tx, [id])).get(id) ?? [] : [] };
+      },
+      { readOnly: true },
+    );
     if (!row) throw notFound('File not found.');
-    if (!row.record_id) {
+    if (!links.length) {
       if (row.created_by !== ctx.actor.id) throw notFound('File not found.');
-    } else {
-      await this.records.assertFieldReadable(ctx, row.record_id, row.field_key ?? '');
+    } else if (!(await anyLinkReadable(ctx.actor, links, (recordId, fieldKey) => this.records.fieldReadable(ctx, recordId, fieldKey)))) {
+      // The record check raises the error it always has (forbidden without the record type's read permission).
+      const held = links.find((l) => l.kind === 'record');
+      if (held) await this.records.assertFieldReadable(ctx, held.ownerId, held.fieldKey);
+      throw notFound('File not found.');
     }
     return { file: toView(row), body: await this.read(ctx.tenantId, row) };
   }

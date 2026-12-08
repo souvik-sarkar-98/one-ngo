@@ -84,12 +84,20 @@ describe('deploy step', () => {
   it('migrates, publishes the shipped modules, and reports what it did', async () => {
     const db = await freshDatabase();
     const files = (await readdir(MIGRATIONS_DIR)).filter((f) => f.endsWith('.sql')).sort();
-    const result = await prepareDeployment(db);
+    const result = await prepareDeployment(db, { shippedModules: ['members', 'donations'] });
     expect(result.migrations).toEqual(files);
-    expect(result.modules.map((m) => m.manifest.key)).toEqual(['donations']);
+    expect(result.modules.map((m) => m.manifest.key)).toEqual(['members', 'donations']);
     const { published } = await definitionVersions(db);
     expect(published).not.toMatch(/recordType\|person@/);
     expect(published).toMatch(/recordType\|donation@1/);
+  }, 60_000);
+
+  it('ships no module by default, so none is published or enabled until one is named', async () => {
+    const db = await freshDatabase();
+    const result = await prepareDeployment(db);
+    expect(result.modules).toEqual([]);
+    const { published } = await definitionVersions(db);
+    expect(published).toBeNull();
   }, 60_000);
 
   it('migrates when a newer additive migration is already recorded', async () => {
@@ -115,6 +123,8 @@ describe('deploy step', () => {
 
   it('changes nothing when run again on a database with organisations', async () => {
     const w = await world();
+    // The test world already holds its base layer; the first run here ships the default, which is no module.
+    await prepareDeployment(w.platform.db);
     const before = await definitionVersions(w.platform.db);
     const again = await prepareDeployment(w.platform.db);
     expect(again).toMatchObject({ migrations: [] });

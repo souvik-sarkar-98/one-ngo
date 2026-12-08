@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import type { ModuleDefinition, ModuleRow } from '../../core/builder/http-access';
 import { behindTheScenes, definitionName, hiddenCount, visibilityGroups } from '../../core/builder/module-visibility';
 import { t } from '../../core/i18n/i18n';
@@ -13,7 +13,7 @@ import { ModulesStore } from './modules-store';
 /** Builder 19: the ready-made modules, turned on or off, and their updates reviewed against the organisation's changes. */
 @Component({
   selector: 'app-modules-screen',
-  imports: [Btn, TranslatePipe, MobileFormSheet, PageBack, PageFrame],
+  imports: [LoadingState, Btn, TranslatePipe, MobileFormSheet, PageBack, PageFrame],
   providers: [ModulesStore],
   styleUrl: '../builder.css',
   template: `
@@ -24,7 +24,7 @@ import { ModulesStore } from './modules-store';
       @if (store.narrow()) { <div class="notice info">{{ 'ui.builder.phoneReadOnly' | t }}</div> }
 
       @if (store.loading() && !store.modules().length) {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (!store.modules().length) {
         <p class="muted">{{ 'ui.builder.modules.none' | t }}</p>
       } @else {

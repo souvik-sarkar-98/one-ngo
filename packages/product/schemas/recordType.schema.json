@@ -158,7 +158,8 @@
             "required": ["value", "label"],
             "properties": {
               "value": { "type": "string", "description": "Stored value" },
-              "label": { "type": "string", "description": "Shown to people" }
+              "label": { "type": "string", "description": "Shown to people" },
+              "visibleWhen": { "type": "string", "description": "Expression on the record being saved; the option is offered, and accepted, only while it is true, for example record.donorType == 'member'. Choosing an option that is not offered is refused when the choice changes", "x-expression": { "recordType": "/key" } }
             }
           }
         },
@@ -172,12 +173,12 @@
         "maxLength": { "type": "integer", "minimum": 1, "description": "Longest text allowed" },
         "calculated": { "type": "string", "description": "Expression; the field is read-only and computed on save", "x-expression": { "recordType": "/key" } },
         "defaultValue": { "type": "boolean", "description": "Boolean fields only: the value a new record starts with, for example true for a box that starts ticked. Existing records keep what they hold" },
-        "defaultFrom": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "Expression that suggests a value for an editable text field from other fields, for example firstWord(record.name). It fills the field when those fields change, until the person types their own value", "x-expression": { "recordType": "/key" } },
+        "defaultFrom": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "Expression that suggests a value for an editable text, choice, number or money field from other fields, for example firstWord(record.name). It fills the field when those fields change, until the person types their own value", "x-expression": { "recordType": "/key" } },
         "generated": {
           "type": "object",
           "additionalProperties": false,
           "required": ["pattern"],
-          "description": "Text filled in on save when empty, for example an identifier. Read-only. Use {yymm:<date field>}, {initial:<text field>} and one {seq:N} counter at the end",
+          "description": "Text filled in on save when empty, for example an identifier. Read-only. Use {yymm:<date field>}, {initial:<text field>} and one counter at the end: {seq:N} running number or {rand:N} random digits",
           "properties": {
             "pattern": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Pattern, for example NM{yymm:joinedOn}{initial:firstName}{initial:lastName}{seq:3}" }
           }
@@ -203,6 +204,7 @@
         "placeholder": { "type": "string", "maxLength": 200, "description": "Grey example text shown in an empty field, for example ABCDE1234F. Not for boolean, multiple choice, file, location, signature or rich text fields" },
         "visibleWhen": { "type": "string", "description": "Expression on the record being saved; when false the field is hidden and submitted values are ignored", "x-expression": { "recordType": "/key" } },
         "editableWhen": { "type": "string", "description": "Expression on the record as stored; when false the field cannot be changed", "x-expression": { "recordType": "/key" } },
+        "requiredWhen": { "type": "string", "description": "Expression on the record being filled in; while it holds the form asks for the field as required, on the move that makes it hold. The server still enforces the requirement through the record type's rules", "x-expression": { "recordType": "/key" } },
         "copyFrom": {
           "type": "object",
           "additionalProperties": false,
@@ -210,7 +212,8 @@
           "description": "Filled from the record chosen in a reference field of this record type whenever that choice changes",
           "properties": {
             "reference": { "type": "string", "description": "A reference field of this record type", "x-ref": "field" },
-            "field": { "type": "string", "description": "The field to copy from the chosen record" }
+            "field": { "type": "string", "description": "The field to copy from the chosen record" },
+            "autoSync": { "type": "boolean", "description": "Auto sync: when the chosen record's field changes, this copy changes too. Stops once this record is in a final state. Off: the value is copied once, when the choice is made" }
           }
         },
         "follow": {

@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked, afterRenderEffect } from '@angular/core';
-import { Btn, Icon, opensInPlace, PageFrame } from '@onengo/web-kit';
+import { Btn, Icon, opensInPlace, PageFrame, LoadingState } from '@onengo/web-kit';
 import { RECORD_TYPE_STARTERS, builderHome, homeRowReadOnly, kindPageCopy, needsRecordType, starterName, type BuilderHomeRow, type CatalogueAction } from '../core/builder/catalogue';
 import { toKey } from '../core/fields/fields';
 import { t } from '../core/i18n/i18n';
@@ -21,7 +21,7 @@ import { CatalogueStore } from './catalogue-store';
  */
 @Component({
   selector: 'app-catalogue-screen',
-  imports: [Btn, Icon, TranslatePipe, InfiniteListRow, TableRows, MobileFormSheet, PageBack, PageFrame, CreateButton],
+  imports: [LoadingState, Btn, Icon, TranslatePipe, InfiniteListRow, TableRows, MobileFormSheet, PageBack, PageFrame, CreateButton],
   providers: [CatalogueStore],
   styleUrls: ['./builder.css', '../ui/styles/na-list-dashboard.css'],
   template: `
@@ -61,7 +61,7 @@ import { CatalogueStore } from './catalogue-store';
 
       @if (page()) {
         @if (store.loading()) {
-          <p class="muted">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         } @else if (!store.rows().length) {
           <p class="muted">{{ 'ui.common.noItemsFound' | t }}</p>
         } @else if (store.narrow()) {
@@ -129,7 +129,7 @@ import { CatalogueStore } from './catalogue-store';
           <div class="field">
             <label for="new-record-type">{{ 'ui.builder.workflow.recordType' | t }}</label>
             <select id="new-record-type" [value]="recordType()" (change)="recordType.set($any($event.target).value)">
-              <option value=""></option>
+              <option value="" disabled>{{ 'ui.placeholder.selectRecordType' | t }}</option>
               @for (r of store.recordTypes(); track r.key) { <option [value]="r.key">{{ r.label || r.key }}</option> }
             </select>
           </div>

@@ -107,8 +107,10 @@ describe('a membership fee', () => {
     const { userId } = await w.platform.people.add(ctx, { email: 'ravi.fee@example.org', displayName: 'Ravi Kumar', roles: [] });
     const member = await w.platform.records.create(ctx, 'member', { login: userId, phone: '+91 98765 43210' });
     const { record } = await w.platform.records.create(ctx, 'membershipFee', { member: member.record.id, amount: 600 });
+    // A bank transfer needs its payment proof (the membershipFee rule proofForNonCash).
+    const proof = await w.platform.files.upload(ctx, { body: [Buffer.from('%PDF-1.4\n% bank slip\n')], name: 'slip.pdf', recordType: 'membershipFee', field: 'paymentProof' });
     const before = await balance('project');
-    await w.platform.records.transition(ctx, record.id, 'markPaid', { expectedVersion: record.version, data: { paidTo: second, method: 'bank_transfer', paidOn: today() } });
+    await w.platform.records.transition(ctx, record.id, 'markPaid', { expectedVersion: record.version, data: { paidTo: second, method: 'bank_transfer', paidOn: today(), paymentProof: [proof.id] } });
     expect(await balance('project')).toBe(before + 600);
   });
 });

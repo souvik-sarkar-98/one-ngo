@@ -117,6 +117,17 @@ export async function fileRoutes(api: FastifyInstance, { deps }: { deps: FilesAp
 
   api.get('/api/admin/storage', async (req) => deps.files.usage(contextOf(req)));
 
+  /** The files a login account holds, by slot; a PUT replaces one slot with `fileIds` (an empty list clears it). */
+  api.get<{ Params: { userId: string } }>('/api/people/:userId/files', async (req) => deps.owners.list(contextOf(req), 'member', req.params.userId));
+  api.put<{ Params: { userId: string; slot: string }; Body: { fileIds?: unknown } }>('/api/people/:userId/files/:slot', async (req) =>
+    deps.owners.attach(contextOf(req), 'member', req.params.userId, req.params.slot, req.body?.fileIds),
+  );
+  /** The files a money account holds, by slot; a PUT replaces one slot the same way. */
+  api.get<{ Params: { key: string } }>('/api/money/accounts/:key/files', async (req) => deps.owners.list(contextOf(req), 'money_account', req.params.key));
+  api.put<{ Params: { key: string; slot: string }; Body: { fileIds?: unknown } }>('/api/money/accounts/:key/files/:slot', async (req) =>
+    deps.owners.attach(contextOf(req), 'money_account', req.params.key, req.params.slot, req.body?.fileIds),
+  );
+
   /** The whole NGO as gzipped JSON lines: for leaving the platform, moving installations, or backups. */
   api.get('/api/admin/export', { onRequest: requirePermission('data:export') }, async (req, reply) => {
     const ctx = contextOf(req);

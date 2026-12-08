@@ -324,7 +324,7 @@ test.describe.serial('FT-E2E-05 Bulk migration', () => {
     testInfo.annotations.push({
       type: 'note',
       description:
-        'Paid on shows only once a donation is paid, so a raised donation keeps no date; both 31/03/2027 and 2027-03-31 passed the check and 31/02/2027 was refused. Donations has no yes/no field, so yes, N and 1 are not exercised here.',
+        'Paid on shows only once a donation is paid, so a pending donation keeps no date; both 31/03/2027 and 2027-03-31 passed the check and 31/02/2027 was refused. Donations has no yes/no field, so yes, N and 1 are not exercised here.',
     });
   });
 
@@ -460,7 +460,7 @@ test.describe.serial('FT-E2E-05 Bulk migration', () => {
     await page.keyboard.press('Escape');
   });
 
-  test('FT-REC-225 bulk Cancel on Raised and Paid cancels the Raised and reports the Paid as failed', { tag: tags('@P1') }, async () => {
+  test('FT-REC-225 bulk Cancel on Pending and Paid cancels the Pending and reports the Paid as failed', { tag: tags('@P1') }, async () => {
     expect(donations).toHaveLength(6);
     donations[0] = await markPaid(admin, donations[0]!);
     donations[1] = await markPaid(admin, donations[1]!);

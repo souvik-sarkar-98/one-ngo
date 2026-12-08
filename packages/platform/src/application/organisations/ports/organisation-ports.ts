@@ -39,8 +39,8 @@ export interface ReceiptSignatures {
 /** An active organisation's logo, found by its code. */
 export interface SignInLogos {
   signInLogo(rawCode: string): Promise<StoredLogo>;
-  /** A square install icon. The shared heart when the organisation has no logo. */
-  installIcon(rawCode: string, size: number): Promise<Buffer>;
+  /** A square install icon, `any` (default) or `maskable`. The OneNGO mark when the organisation has no logo. */
+  installIcon(rawCode: string, size: number, purpose?: string): Promise<Buffer>;
 }
 
 /** An active organisation's display name, logo and published theme, found by its code. */

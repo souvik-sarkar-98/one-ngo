@@ -24,6 +24,13 @@
 .admin__tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 4px 0 12px; }
 .admin__tab { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 12px; margin-bottom: -1px; font: inherit; color: var(--muted); cursor: pointer; }
 .admin__tab--on { color: inherit; font-weight: 700; border-bottom-color: var(--brand); }
+.admin__tabs--scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; margin-top: 0; }
+.admin__panel { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.admin__tabs--scroll .admin__tab { white-space: nowrap; flex: none; }
+.admin__tab-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--brand); vertical-align: middle; }
+.admin__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* The one Save for the tabs, at the foot of the card that holds them. */
+.admin__savebar { display: flex; align-items: center; gap: 8px; }
 .admin__caption {
   margin: 16px 2px 6px;
   color: var(--muted);
@@ -73,6 +80,7 @@
 .admin__line--title {
   flex-wrap: nowrap;
   align-items: center;
+  margin-bottom: 0.75rem;
 }
 .admin__line--title > app-screen-heading {
   min-width: 0;

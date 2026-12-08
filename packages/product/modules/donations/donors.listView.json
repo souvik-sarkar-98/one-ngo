@@ -4,17 +4,29 @@
   "recordType": "donor",
   "label": "Donors",
   "create": {
-    "fields": [
-      "name",
-      "donorType",
-      "login",
-      "email",
-      "phone",
-      "pan",
-      "address",
-      "city",
-      "monthlyDonation",
-      "notes"
+    "steps": [
+      {
+        "key": "donor",
+        "label": "Donor",
+        "fields": ["donorType", "member", "title", "name", "contactPerson", "gender", "dateOfBirth"]
+      },
+      {
+        "key": "contact",
+        "label": "Contact details",
+        "visibleWhen": "record.donorType != 'member'",
+        "fields": ["email", "phone"]
+      },
+      {
+        "key": "address",
+        "label": "Address details",
+        "visibleWhen": "record.donorType != 'member'",
+        "fields": ["addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country"]
+      },
+      {
+        "key": "giving",
+        "label": "Other details",
+        "fields": ["pan", "monthlyDonation", "notes"]
+      }
     ]
   },
   "detail": {
@@ -24,19 +36,32 @@
         "label": "Donor",
         "fields": [
           "number",
-          "name",
           "donorType",
+          "member",
+          "title",
+          "name",
+          "contactPerson",
+          "gender",
+          "dateOfBirth",
           "login",
-          "email",
-          "phone",
           "pan",
-          "address",
-          "city",
           "monthlyDonation",
           "totalGiven",
           "donationCount",
+          "pendingCount",
+          "pendingAmount",
           "notes"
         ]
+      },
+      {
+        "id": "contact",
+        "label": "Contact details",
+        "fields": ["email", "phone"]
+      },
+      {
+        "id": "address",
+        "label": "Address",
+        "fields": ["addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country", "address"]
       },
       {
         "id": "donations",
@@ -63,7 +88,7 @@
     "donorType"
   ],
   "pageSize": 20,
-  "defaultChip": "individual",
+  "defaultChip": "all",
   "compactColumns": [
     "name",
     "phone"
@@ -78,19 +103,40 @@
   },
   "edit": {
     "fields": [
-      "name",
       "donorType",
-      "login",
+      "member",
+      "title",
+      "name",
+      "contactPerson",
+      "gender",
+      "dateOfBirth",
       "email",
       "phone",
-      "pan",
-      "address",
+      "addressLine1",
+      "addressLine2",
+      "addressLine3",
       "city",
+      "pincode",
+      "district",
+      "state",
+      "country",
+      "address",
+      "pan",
+      "login",
       "monthlyDonation",
       "notes"
     ]
   },
   "chips": [
+    {
+      "id": "mine",
+      "label": "Me",
+      "filters": {
+        "login": {
+          "eq": "me"
+        }
+      }
+    },
     {
       "id": "individual",
       "label": "Individual",
@@ -106,6 +152,15 @@
       "filters": {
         "donorType": {
           "eq": "organisation"
+        }
+      }
+    },
+    {
+      "id": "member",
+      "label": "Member",
+      "filters": {
+        "donorType": {
+          "eq": "member"
         }
       }
     },

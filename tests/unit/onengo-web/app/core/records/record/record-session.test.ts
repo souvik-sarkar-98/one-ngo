@@ -41,6 +41,27 @@ describe('record session (shared by the cards sheets and the record page)', () =
     expect(s.fields().map((f) => f.key)).toEqual(['amount']);
   });
 
+  it('leaves out a create step whose visibleWhen is false for what has been filled in, and counts only the steps still to go', async () => {
+    const stepped = resolveListSpec(donationType, donationWorkflow, {
+      ...donationsView,
+      create: {
+        steps: [
+          { key: 'who', label: 'Who', fields: ['donorName'] },
+          { key: 'extra', label: 'Extra', fields: ['amount'], visibleWhen: "record.donorName != 'Skip'" },
+          { key: 'last', label: 'Last', fields: ['amount'] },
+        ],
+      },
+    });
+    const fake = fakeGateway();
+    const s = new RecordSession(fake.gateway, stepped, () => ({ id: 'u1', roles: [] }), { saved: () => {}, failed: () => {} });
+    await s.follow(parseListUrl(paramsOf({ create: 'new' }), stepped));
+    expect(s.shownCreateSteps()).toEqual([0, 1, 2]);
+    s.setValues({ ...s.snapshot.values, donorName: 'Skip' });
+    expect(s.shownCreateSteps()).toEqual([0, 2]);
+    s.setValues({ ...s.snapshot.values, donorName: 'Asha' });
+    expect(s.shownCreateSteps()).toEqual([0, 1, 2]);
+  });
+
   it('offers a field the step reveals, so a payment reference can be entered as the donation is marked paid', async () => {
     const withReference = resolveListSpec(
       { ...donationType, fields: [...donationType.fields, { key: 'reference', label: 'Payment reference', type: 'text', visibleWhen: "status == 'paid'" }] },
@@ -87,6 +108,20 @@ describe('record session (shared by the cards sheets and the record page)', () =
     expect(fake.calls.at(-1)).toEqual({ op: 'create', args: ['donation', { donorName: 'New', amount: 75 }] });
     expect(saved.at(-1)).toMatchObject({ created: true, record: { id: 'new' } });
     expect(s.snapshot.mode).toEqual({ kind: 'view' });
+  });
+
+  it('does not send a read-only field when creating, so the server fills it in', async () => {
+    const locked = resolveListSpec(
+      { ...donationType, fields: donationType.fields.map((f) => (f.key === 'donorName' ? { ...f, required: false, editableWhen: 'false' } : f)) },
+      donationWorkflow,
+      donationsView,
+    );
+    const fake = fakeGateway();
+    const s = new RecordSession(fake.gateway, locked, () => ({ id: 'u1', roles: [] }), { saved: () => {}, failed: () => {} });
+    await s.follow(parseListUrl(paramsOf({ create: 'new' }), locked));
+    s.setValues({ ...s.snapshot.values, donorName: 'Copied', amount: '75' });
+    await s.create([]);
+    expect(fake.calls.at(-1)).toEqual({ op: 'create', args: ['donation', { amount: 75 }] });
   });
 
   it('drops a field message as soon as that field is given a value', async () => {

@@ -23,7 +23,7 @@ const held: [id: string, reason: string][] = [
   ['MT-NAV-11', 'A new person\'s first language needs an invitation email.'],
   ['MT-NAV-12', 'Offline save needs the network to drop and return during an edit.'],
   ['MT-NAV-13', 'The new-version prompt is not offered by this dev server.'],
-  ['MT-NAV-14', 'The browser install prompt is not part of this run.'],
+  ['MT-NAV-14', 'The browser install dialog and the installed app are outside this run. MT-NAV-15 checks the Settings row and the manifest the dialog reads.'],
   ['MT-PPL-04', 'Resending an invitation needs a mailbox the test can read.'],
   ['MT-PPL-05', 'Suspending a person and then inviting them needs a mailbox.'],
   ['MT-PPL-08', 'Reactivation follows a suspension, which signs the person out on every device.'],

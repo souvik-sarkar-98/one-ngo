@@ -254,8 +254,8 @@ test.describe.serial('Role matrix 3: the same member’s next request follows th
 
   test('FT-FIN-067 payments:create without the action permission cannot create a payment', { tag: ['@e2e', '@rbac', '@P1'] }, async () => {
     const { admin, api, allow } = world;
-    const raised = (await query(admin, 'donation', { statusIn: ['raised'], limit: 1 })).items[0];
-    test.skip(!raised, 'No Raised donation is loaded.');
+    const raised = (await query(admin, 'donation', { statusIn: ['pending'], limit: 1 })).items[0];
+    test.skip(!raised, 'No Pending donation is loaded.');
     await allow([...baseline, 'payments:create', 'record:donation:read']);
     await refused(await api.post('/api/payments', { data: { recordId: raised!.id, action: 'payNow' } }), 'a payment without record:donation:action:payNow');
     await allow(baseline);

@@ -85,7 +85,7 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
 
   const skipGateway = () => test.skip(!!gatewayBlocked, `${gatewayBlocked ?? ''} ${gatewayEnv}`);
 
-  test('FT-DON-053 Pay now on a Raised donation creates a UPI payment request and its UPI link', { tag: ['@e2e', '@FT-E2E-03', '@P1'] }, async ({ page }) => {
+  test('FT-DON-053 Pay now on a Pending donation creates a UPI payment request and its UPI link', { tag: ['@e2e', '@FT-E2E-03', '@P1'] }, async ({ page }) => {
     test.skip(!!upiBlocked, upiBlocked ?? '');
     test.setTimeout(90_000);
     await signIn(page, accounts.finance.email, accounts.finance.name);
@@ -105,7 +105,7 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
     expect(link.searchParams.get('cu')).toBe('INR');
     expect(link.searchParams.get('tr')).toBe(upiIntent?.reference);
     expect(out.open).toBe(upiIntent?.upiLink);
-    expect(await donationStatus(finance, upi.id)).toBe('raised');
+    expect(await donationStatus(finance, upi.id)).toBe('pending');
   });
 
   test('FT-DON-054 Pay now twice says a payment is waiting; the waiting UPI payment then confirms to Paid with its fields', { tag: ['@e2e', '@FT-E2E-03', '@P1'] }, async ({ page }) => {
@@ -115,7 +115,7 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
     await page.goto(`/records/donation?id=${upi.id}`);
     await page.getByRole('button', { name: payNow, exact: true }).click();
     await expect(page.getByText(waiting)).toBeVisible();
-    expect(await donationStatus(finance, upi.id)).toBe('raised');
+    expect(await donationStatus(finance, upi.id)).toBe('pending');
     expect((await intent(finance, upiIntent!.id)).status).toBe('awaiting_payment');
 
     const paidOn = utcToday();
@@ -134,7 +134,7 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
     const forged = { body: genuine.body, headers: { ...genuine.headers, 'x-razorpay-signature': '0'.repeat(64) } };
     expect(await sendWebhook(anonymous, forged)).toEqual({ status: 401, body: { ok: false } });
     expect(await sendWebhook(anonymous, genuine, `no-such-org-${Date.now().toString(36)}`)).toEqual({ status: 401, body: { ok: false } });
-    expect(await donationStatus(finance, gateway.id)).toBe('raised');
+    expect(await donationStatus(finance, gateway.id)).toBe('pending');
     expect((await intent(finance, gatewayIntent!.id)).status).toBe('awaiting_payment');
     expect(await receipts(finance, gateway.id)).toHaveLength(0);
   });
@@ -144,7 +144,7 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
     const orderId = gatewayIntent!.checkout!.orderId!;
     expect((await sendWebhook(anonymous, razorpayWebhook(orderId, 100, 'captured', secret))).status).toBe(200);
     expect((await sendWebhook(anonymous, razorpayWebhook(orderId, null, 'captured', secret))).status).toBe(200);
-    expect(await donationStatus(finance, gateway.id)).toBe('raised');
+    expect(await donationStatus(finance, gateway.id)).toBe('pending');
     expect((await intent(finance, gatewayIntent!.id)).status).toBe('awaiting_payment');
     expect(await receipts(finance, gateway.id)).toHaveLength(0);
     await expect
@@ -179,12 +179,12 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
     expect(await postings(admin, started, gatewayAmount)).toHaveLength(1);
   });
 
-  test('FT-FIN-072 payment.failed marks the request failed and the donation stays Raised', { tag: ['@e2e', '@FT-E2E-03', '@P1'] }, async () => {
+  test('FT-FIN-072 payment.failed marks the request failed and the donation stays Pending', { tag: ['@e2e', '@FT-E2E-03', '@P1'] }, async () => {
     skipGateway();
     const failed = razorpayWebhook(failingIntent!.checkout!.orderId!, Math.round(Number(failing.data.amount) * 100), 'failed', secret);
     expect(await sendWebhook(anonymous, failed)).toEqual({ status: 200, body: { ok: true } });
     await expect.poll(async () => (await intent(finance, failingIntent!.id)).status).toBe('failed');
-    expect(await donationStatus(finance, failing.id)).toBe('raised');
+    expect(await donationStatus(finance, failing.id)).toBe('pending');
     expect(await receipts(finance, failing.id)).toHaveLength(0);
   });
 
@@ -196,7 +196,7 @@ test.describe.serial('FT-E2E-03 Online gateway payment', () => {
     const confirmed = await auditSince(admin, started, (e) => e.action === 'payment.confirmed' && e.entityId === gatewayIntent!.id);
     expect(confirmed).toHaveLength(1);
     expect(confirmed[0]!.actorId).toBe('system:payments:razorpay');
-    expect(await donationStatus(finance, failing.id)).toBe('raised');
+    expect(await donationStatus(finance, failing.id)).toBe('pending');
   });
 });
 

@@ -1,5 +1,5 @@
 import type { UploadTarget } from '../core/fields/files';
-import { t } from '../core/i18n/i18n';
+import { lowerLabel, t } from '../core/i18n/i18n';
 import type { FileKind } from '../core/models';
 import type { FieldModel } from '../core/records/record/forms';
 import type { FilterSpec } from '../core/records/spec';
@@ -96,18 +96,27 @@ export function cfField(f: FieldModel): CfFieldDef {
   };
 }
 
-/** The filter sheet's fields, as the list toolkit laid them out. */
-export function filterFields(specs: FilterSpec[]): CfFieldDef[] {
-  const base = (s: FilterSpec, extra: Partial<CfFieldDef>): CfFieldDef => ({
-    key: s.field.key,
-    label: s.field.label,
-    type: 'text',
-    required: false,
-    readOnly: false,
-    options: (s.field.choices ?? []).map((c) => ({ key: c.value, label: c.label })),
-    hint: s.field.help,
-    ...extra,
-  });
+/**
+ * The filter sheet's fields, as the list toolkit laid them out. A reference filter is a picker whose
+ * `source` finds the records it can choose; the sheet supplies what the picker shows and does on a choice.
+ */
+export function filterFields(specs: FilterSpec[], sourceOf: (s: FilterSpec) => SuggestionSource = () => ({ search: async () => [] })): CfFieldDef[] {
+  const base = (s: FilterSpec, extra: Partial<CfFieldDef>): CfFieldDef => {
+    const field: CfFieldDef = {
+      key: s.field.key,
+      label: s.field.label,
+      type: 'text',
+      required: false,
+      readOnly: false,
+      options: (s.field.choices ?? []).map((c) => ({ key: c.value, label: c.label })),
+      hint: s.field.help,
+      ...extra,
+    };
+    // Every filter box gets example text, worded from its own label.
+    const params = { field: lowerLabel(field.label) };
+    const placeholder = field.type === 'select' ? t('ui.common.selectField', params) : t('ui.common.enterField', params);
+    return { ...field, placeholder: field.placeholder ?? placeholder };
+  };
   return specs.flatMap((s): CfFieldDef[] => {
     if (s.kind === 'list') return [base(s, { type: 'multiselect' })];
     if (s.kind === 'flag')
@@ -121,6 +130,9 @@ export function filterFields(specs: FilterSpec[]): CfFieldDef[] {
         }),
       ];
     if (s.kind === 'dateRange') return [base(s, { type: 'date_range' })];
+    if (s.kind === 'reference') {
+      return [base(s, { type: 'picker', picker: { source: sourceOf(s), text: '', choose: () => undefined, clear: () => undefined } })];
+    }
     if (s.kind === 'range')
       return [
         base(s, { key: `${s.field.key}From`, label: t('ui.records.rangeFrom', { field: s.field.label }), type: 'number' }),

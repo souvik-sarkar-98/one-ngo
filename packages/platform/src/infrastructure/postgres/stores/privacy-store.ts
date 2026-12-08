@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { ConsentEvent, ErasureRow, PrivacyStore, StoredRecord } from '../../../application/privacy/ports/privacy-store.js';
 import { allowLongRunning, LONG_RUNNING } from '../long-running.js';
 import { pg } from '../tx.js';
+import { unlinkFilesFrom } from './file-link-store.js';
 
 const TENANT = sql<string>`app_tenant()`;
 const NOW = sql<Date>`now()`;
@@ -132,16 +133,24 @@ export function postgresPrivacyStore(): PrivacyStore {
     },
     async detachFiles(tx, recordId, fieldKeys) {
       if (!fieldKeys.length) return [];
-      const rows = await pg(tx)
-        .updateTable('file_object')
-        .set({ record_id: null, field_key: null, name: 'erased' })
-        .where('tenant_id', '=', TENANT)
-        .where('record_id', '=', recordId)
-        .where('field_key', '=', sql<string>`any(${fieldKeys}::text[])`)
-        .where('deleted_at', 'is', null)
-        .returning('id')
-        .execute();
-      return rows.map((r) => r.id);
+      // Only this record's links go. A file another owner still holds keeps its name and bytes.
+      const ids = await unlinkFilesFrom(tx, { kind: 'record', id: recordId }, fieldKeys, []);
+      if (ids.length) {
+        await sql`update file_object set name = 'erased'
+                   where tenant_id = ${TENANT} and id = any(${ids}::uuid[]) and record_id is null
+                     and not exists (select 1 from file_link l where l.file_id = file_object.id)`.execute(pg(tx));
+      }
+      return ids;
+    },
+    async detachMemberFiles(tx, memberId) {
+      const { rows } = await sql<{ file_id: string }>`delete from file_link where tenant_id = ${TENANT} and member_user_id = ${memberId}::uuid returning file_id`.execute(pg(tx));
+      const ids = [...new Set(rows.map((r) => r.file_id))];
+      if (ids.length) {
+        await sql`update file_object set name = 'erased'
+                   where tenant_id = ${TENANT} and id = any(${ids}::uuid[]) and record_id is null
+                     and not exists (select 1 from file_link l where l.file_id = file_object.id)`.execute(pg(tx));
+      }
+      return ids;
     },
     async eraseAuditValues(tx, typeKey, recordId, keys) {
       if (!keys.length) return 0;

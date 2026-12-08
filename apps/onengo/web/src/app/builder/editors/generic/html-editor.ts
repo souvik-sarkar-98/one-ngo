@@ -37,7 +37,7 @@ const TABLE = '<table><tr><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td>
       @if (ask(); as kind) {
         <div class="html-ed__ask">
           <label [for]="fieldId() + '-url'">{{ (kind === 'link' ? 'ui.builder.html.linkUrl' : 'ui.builder.html.imageUrl') | t }}</label>
-          <input [id]="fieldId() + '-url'" [value]="url()" spellcheck="false" (input)="url.set($any($event.target).value)" (keydown.enter)="applyAsk($event)" />
+          <input [placeholder]="'ui.placeholder.enterWebAddress' | t" [id]="fieldId() + '-url'" [value]="url()" spellcheck="false" (input)="url.set($any($event.target).value)" (keydown.enter)="applyAsk($event)" />
           <button appBtn type="button" (click)="applyAsk()">{{ 'ui.builder.html.apply' | t }}</button>
           @if (urlError(); as key) { <div class="error" role="alert">{{ key | t }}</div> }
         </div>
@@ -55,7 +55,7 @@ const TABLE = '<table><tr><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td>
           (blur)="commitDesign()"
           (input)="onDesignInput()"></div>
       } @else {
-        <textarea
+        <textarea [placeholder]="'ui.placeholder.enterHTML' | t"
           class="html-ed__source"
           spellcheck="false"
           [id]="fieldId()"

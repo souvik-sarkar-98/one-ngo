@@ -7,6 +7,12 @@
 .pg-checks .help { flex-basis: 100%; }
 .pg-check { font-weight: 400; display: inline-flex; align-items: center; gap: .35rem; }
 .pg-panel { display: flex; flex-direction: column; gap: .6rem; }
+.pg-conditions { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.pg-conditions legend { font-weight: 600; padding: 0; }
+.pg-condition { display: flex; flex-direction: column; gap: .35rem; padding-top: .45rem; border-top: 1px solid var(--line); }
+.pg-condition__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-weight: 600; }
+.pg-condition__range { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pg-condition__range label { flex: 1; min-width: 7rem; font-weight: 400; display: flex; flex-direction: column; gap: .15rem; }
 .pg-links { display: flex; flex-direction: column; gap: .6rem; border: 1px solid var(--line); border-radius: var(--radius); margin: 0; padding: .5rem .6rem; }
 .pg-links legend { font-weight: 600; padding: 0 .25rem; }
 .pg-link { display: flex; flex-direction: column; gap: .4rem; padding-bottom: .6rem; border-bottom: 1px dashed var(--line); }

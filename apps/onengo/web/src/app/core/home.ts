@@ -27,6 +27,39 @@ export function filterTasks(cards: readonly TaskCard[], area: string | null, que
   return cards.filter((c) => (area === null || c.area === area) && (!q || has(c.label, q) || has(c.area, q)));
 }
 
+/** Whether a Home number is money: the balance, or a total of a money field. */
+export function isMoney(w: PlannedWidget): boolean {
+  return w.kind === 'balance' || (w.kind === 'stat' && w.money);
+}
+
+/** The icon of a Home number: the one chosen for the tile, else the wallet for money, the records mark for counts, the pending clock for approvals. */
+export function numberIcon(w: PlannedWidget): string {
+  if (w.kind === 'approvals') return 'pending';
+  if (w.kind === 'stat' && w.icon) return w.icon;
+  return isMoney(w) ? 'wallet' : 'records';
+}
+
+/** A run of Home numbers: a metric group under its heading, or (heading '') the numbers with no group. */
+export interface MetricSection<T> {
+  heading: string;
+  items: T[];
+}
+
+/**
+ * The Home numbers in sections. Numbers with the same group are put together under its heading, where the first of
+ * them sits; numbers with no group stay in page order, in runs between the groups.
+ */
+export function metricSections<T extends { group?: string }>(items: readonly T[]): MetricSection<T>[] {
+  const sections: MetricSection<T>[] = [];
+  for (const item of items) {
+    const heading = item.group ?? '';
+    const existing = heading ? sections.find((s) => s.heading === heading) : sections.at(-1);
+    if (existing && (heading || existing.heading === '')) existing.items.push(item);
+    else sections.push({ heading, items: [item] });
+  }
+  return sections;
+}
+
 /** The record groups left after a search: a group whose name matches keeps all its records, else only the records that match. */
 export function filterGroups(groups: readonly GroupCard[], query: string): GroupCard[] {
   const q = norm(query);

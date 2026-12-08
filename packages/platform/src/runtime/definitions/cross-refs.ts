@@ -32,6 +32,7 @@ import type {
 import { LIST_VIEW_PSEUDO_FIELDS } from './types.js';
 import { explicitPermissions, generatedPermissions, isKnownPermission } from './permission-usage.js';
 import { translationTargetExists } from './translation-paths.js';
+import { isIconName } from './icon-names.js';
 import { isPrimary } from './workflows.js';
 import type { ConnectorFact } from './ports/definition-store.js';
 
@@ -235,15 +236,19 @@ function checkRecordType(def: RecordTypeDef, issues: FieldIssue[], lookup: Defin
       issues.push({ path: `/fields/${i}/referenceType`, message: 'reference fields need a referenceType' });
     }
     expr(issues, `/fields/${i}/calculated`, f.calculated);
+    f.choices?.forEach((c, j) => expr(issues, `/fields/${i}/choices/${j}/visibleWhen`, c.visibleWhen));
     if (f.generated) checkGenerated(def, f, i, issues);
     expr(issues, `/fields/${i}/visibleWhen`, f.visibleWhen);
     expr(issues, `/fields/${i}/editableWhen`, f.editableWhen);
+    expr(issues, `/fields/${i}/requiredWhen`, f.requiredWhen);
     if (f.defaultValue !== undefined && f.type !== 'boolean') {
       issues.push({ path: `/fields/${i}/defaultValue`, message: 'only boolean fields can have a starting value' });
     }
     if (f.defaultFrom !== undefined) {
       expr(issues, `/fields/${i}/defaultFrom`, f.defaultFrom);
-      if (!TEXTUAL.has(f.type)) issues.push({ path: `/fields/${i}/defaultFrom`, message: 'only text fields can have a default from other fields' });
+      if (!TEXTUAL.has(f.type) && f.type !== 'choice' && f.type !== 'number' && f.type !== 'money') {
+        issues.push({ path: `/fields/${i}/defaultFrom`, message: 'only text, choice, number and money fields can have a default from other fields' });
+      }
       if (f.calculated || f.rollup || f.follow || f.copyFrom || f.generated) {
         issues.push({ path: `/fields/${i}/defaultFrom`, message: 'a field with a default cannot also be calculated, a rollup, followed, copied or generated' });
       }
@@ -673,6 +678,12 @@ function checkPage(def: PageDef, issues: FieldIssue[], lookup: DefinitionLookup)
     if (!view) return;
     const known = chips ?? new Set(listViews.filter((v) => v.recordType === recordType).flatMap((v) => v.chips?.map((c) => c.id) ?? []));
     if (view.chip && !known.has(view.chip)) issues.push({ path: `${at}/view/chip`, message: `unknown chip '${view.chip}'` });
+    if (view.statusIn?.length) {
+      const states = new Set(lookup.workflowFor(recordType)?.states.map((s) => s.key) ?? []);
+      view.statusIn.forEach((s, j) => {
+        if (!states.has(s)) issues.push({ path: `${at}/view/statusIn/${j}`, message: `unknown status '${s}'` });
+      });
+    }
     for (const k of Object.keys(view.filters ?? {})) {
       const f = type.fields.find((x) => x.key === k);
       if (!f) issues.push({ path: `${at}/view/filters/${k}`, message: `unknown field '${k}'` });
@@ -711,6 +722,7 @@ function checkPage(def: PageDef, issues: FieldIssue[], lookup: DefinitionLookup)
             }
           }
         }
+        if (w.type === 'stat' && w.icon !== undefined && !isIconName(w.icon)) issues.push({ path: `${at}/icon`, message: `'${w.icon}' is not an icon on the list` });
         checkView(at, w.recordType, type, w.view);
         break;
       }
@@ -727,6 +739,8 @@ function checkPage(def: PageDef, issues: FieldIssue[], lookup: DefinitionLookup)
       case 'links':
       case 'wizards':
       case 'groups':
+      case 'approvals':
+      case 'balance':
         break;
     }
   });
@@ -776,6 +790,12 @@ function maskedListWarnings(def: ListViewDef, lookup: DefinitionLookup, warnings
       warnings.push({ path: `/${prop}/${i}`, message: `'${k}' needs '${f.readPermission}' to be seen; people without it ${what}` });
     });
   }
+  def.chips?.forEach((ch, i) => {
+    ch.columns?.forEach((k, j) => {
+      const f = protectedField(type, k);
+      if (f) warnings.push({ path: `/chips/${i}/columns/${j}`, message: `'${k}' needs '${f.readPermission}' to be seen; people without it see it masked` });
+    });
+  });
 }
 
 function maskedWidgetWarnings(def: PageDef, lookup: DefinitionLookup, warnings: FieldIssue[]): void {
@@ -1030,6 +1050,26 @@ function checkReport(def: ReportDef, issues: FieldIssue[], lookup: DefinitionLoo
   def.outputs?.excel?.sheets.forEach((s, i) => {
     if (!datasets.has(s.dataset)) issues.push({ path: `/outputs/excel/sheets/${i}/dataset`, message: `unknown dataset '${s.dataset}'` });
   });
+  if (def.schedule) checkReportSchedule(def, issues, lookup);
+}
+
+function checkReportSchedule(def: ReportDef, issues: FieldIssue[], lookup: DefinitionLookup): void {
+  const s = def.schedule!;
+  const cronError = checkCron(s.cron);
+  if (cronError) issues.push({ path: '/schedule/cron', message: cronError });
+  if (def.shape && 'script' in def.shape) issues.push({ path: '/schedule', message: 'a scheduled report cannot use a report shape script' });
+  if (!s.to.roles?.length && !s.to.users?.length) issues.push({ path: '/schedule/to', message: 'choose at least one role or person to tell' });
+  const template = lookup.template(s.template);
+  if (!template) issues.push({ path: '/schedule/template', message: `template '${s.template}' is not published` });
+  else if ((template.kind ?? 'message') !== 'message') issues.push({ path: '/schedule/template', message: `'${s.template}' is not a message template` });
+  const params = s.params ?? {};
+  for (const [k, exprText] of Object.entries(params)) {
+    if (!def.parameters?.some((p) => p.key === k)) issues.push({ path: `/schedule/params/${k}`, message: `unknown parameter '${k}'` });
+    expr(issues, `/schedule/params/${k}`, exprText);
+  }
+  for (const p of def.parameters ?? []) {
+    if (p.required && !(p.key in params)) issues.push({ path: '/schedule/params', message: `required parameter '${p.key}' needs a value` });
+  }
 }
 
 function checkListView(def: ListViewDef, issues: FieldIssue[], lookup: DefinitionLookup): void {
@@ -1067,6 +1107,10 @@ function checkListView(def: ListViewDef, issues: FieldIssue[], lookup: Definitio
       else if (f.sensitive) issues.push({ path: `/chips/${i}/filters/${k}`, message: `sensitive field '${k}' cannot be filtered` });
       else if (!FILTERABLE_FIELD_TYPES.has(f.type)) issues.push({ path: `/chips/${i}/filters/${k}`, message: `'${k}' (${f.type}) cannot be filtered` });
     }
+    c.columns?.forEach((k, j) => {
+      needShowable(`/chips/${i}/columns/${j}`, k);
+      if (fields.get(k)?.sensitive) issues.push({ path: `/chips/${i}/columns/${j}`, message: `sensitive field '${k}' cannot be a column` });
+    });
   });
   if (def.defaultChip && !chipIds.has(def.defaultChip)) {
     issues.push({ path: '/defaultChip', message: `unknown chip '${def.defaultChip}'` });
@@ -1113,6 +1157,7 @@ function checkListView(def: ListViewDef, issues: FieldIssue[], lookup: Definitio
   def.create?.steps?.forEach((s, i) => {
     if (stepKeys.has(s.key)) issues.push({ path: `/create/steps/${i}/key`, message: `duplicate step '${s.key}'` });
     stepKeys.add(s.key);
+    expr(issues, `/create/steps/${i}/visibleWhen`, s.visibleWhen);
     s.fields.forEach((k, j) => needWritable(`/create/steps/${i}/fields/${j}`, k));
   });
   def.create?.presets?.forEach((p, i) => needWritable(`/create/presets/${i}/field`, p.field));

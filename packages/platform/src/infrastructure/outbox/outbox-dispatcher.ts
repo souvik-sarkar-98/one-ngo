@@ -24,6 +24,13 @@ export interface DispatchResult {
 
 export const MAX_ATTEMPTS = 5;
 
+/** The field problems a validation error carries (" [/login: must be ...; ...]"), or "" when there are none. */
+function describeIssues(error: unknown): string {
+  const issues = (error as { issues?: { path?: string; message?: string }[] } | null)?.issues;
+  if (!Array.isArray(issues) || !issues.length) return '';
+  return ` [${issues.map((i) => `${i.path ?? ''}: ${i.message ?? ''}`).join('; ')}]`;
+}
+
 /** Well inside the lease, so a slow handler keeps its event while the process is alive. */
 const HEARTBEAT_MS = 60_000;
 
@@ -98,7 +105,8 @@ export class OutboxDispatcher {
           await this.store.markDone(event.id, event.attempts);
           result.processed++;
         } catch (error) {
-          const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
+          const issues = describeIssues(error);
+          const message = ((error instanceof Error ? error.message : String(error)) + issues).slice(0, 1000);
           const final = event.attempts >= MAX_ATTEMPTS;
           await this.store.markFailed(event.id, event.attempts, final, message);
           this.logger.log(
@@ -110,6 +118,7 @@ export class OutboxDispatcher {
               eventType: event.type,
               tenantId: event.tenantId,
               attempt: event.attempts,
+              ...(issues ? { issues: issues.trim() } : {}),
             },
             error,
           );

@@ -31,12 +31,12 @@ import { Autocomplete } from '../../../ui/autocomplete';
 import { ExpressionField } from '../../../ui/expression-field';
 import { PermissionField } from '../../../ui/permission-field';
 import { RecordTypeStore } from './record-type-store';
-import { Btn } from '@onengo/web-kit';
+import { Btn, LoadingState } from '@onengo/web-kit';
 
 /** Everything about the selected field, in the sections that apply to its type. */
 @Component({
   selector: 'app-field-panel',
-  imports: [Btn, TranslatePipe, Autocomplete, ExpressionField, PermissionField],
+  imports: [LoadingState, Btn, TranslatePipe, Autocomplete, ExpressionField, PermissionField],
   styleUrl: './record-type.css',
   template: `
     @if (field(); as f) {
@@ -48,22 +48,23 @@ import { Btn } from '@onengo/web-kit';
               <h4 class="rt-sec__title">{{ 'ui.builder.recordType.basics' | t }}</h4>
               <div class="field">
                 <label for="fp-label">{{ 'ui.builder.label' | t }}</label>
-                <input id="fp-label" required [value]="f.label" (input)="store.setLabel(f.key, text($event))" (change)="keepLabel($event, f.label)" />
+                <input [placeholder]="'ui.placeholder.enterLabel' | t" id="fp-label" required [value]="f.label" (input)="store.setLabel(f.key, text($event))" (change)="keepLabel($event, f.label)" />
               </div>
               <div class="field">
                 <label for="fp-key">{{ 'ui.builder.key' | t }}</label>
-                <input id="fp-key" class="rt-code" [value]="f.key" [readOnly]="fixed()" (change)="store.setKey(f.key, text($event))" />
+                <input [placeholder]="'ui.placeholder.enterKey' | t" id="fp-key" class="rt-code" [value]="f.key" [readOnly]="fixed()" (change)="store.setKey(f.key, text($event))" />
                 <div class="help">{{ 'ui.builder.recordType.keyFixed' | t }}</div>
               </div>
               <div class="field">
                 <label for="fp-type">{{ 'ui.builder.recordType.type' | t }}</label>
                 <select id="fp-type" (change)="setType(text($event))">
+                  <option value="" disabled [selected]="!f.type">{{ 'ui.placeholder.selectType' | t }}</option>
                   @for (type of types; track type) { <option [value]="type" [selected]="type === f.type">{{ typeName(type) }}</option> }
                 </select>
               </div>
               <div class="field">
                 <label for="fp-help">{{ 'ui.builder.schema.prop.help' | t }}</label>
-                <input id="fp-help" [value]="f.help ?? ''" (input)="set({ help: text($event) })" />
+                <input [placeholder]="'ui.placeholder.enterHelpText' | t" id="fp-help" [value]="f.help ?? ''" (input)="set({ help: text($event) })" />
               </div>
               @if (canHavePlaceholder(f.type)) {
                 <div class="field">
@@ -87,29 +88,29 @@ import { Btn } from '@onengo/web-kit';
                 <div class="rt-pair">
                   <div class="field">
                     <label for="fp-min">{{ 'ui.builder.schema.prop.min' | t }}</label>
-                    <input id="fp-min" type="number" [value]="f.min ?? ''" (change)="set({ min: num($event) })" />
+                    <input [placeholder]="'ui.placeholder.enterMinimum' | t" id="fp-min" type="number" [value]="f.min ?? ''" (change)="set({ min: num($event) })" />
                   </div>
                   <div class="field">
                     <label for="fp-max">{{ 'ui.builder.schema.prop.max' | t }}</label>
-                    <input id="fp-max" type="number" [value]="f.max ?? ''" (change)="set({ max: num($event) })" />
+                    <input [placeholder]="'ui.placeholder.enterMaximum' | t" id="fp-max" type="number" [value]="f.max ?? ''" (change)="set({ max: num($event) })" />
                   </div>
                 </div>
               }
               @if (hasMaxLength(f)) {
                 <div class="field">
                   <label for="fp-maxlength">{{ 'ui.builder.schema.prop.maxLength' | t }}</label>
-                  <input id="fp-maxlength" type="number" min="1" step="1" [value]="f.maxLength ?? ''" (change)="set({ maxLength: num($event) })" />
+                  <input [placeholder]="'ui.placeholder.enterMaximumLength' | t" id="fp-maxlength" type="number" min="1" step="1" [value]="f.maxLength ?? ''" (change)="set({ maxLength: num($event) })" />
                 </div>
               }
               @if (hasPattern(f)) {
                 <div class="field">
                   <label for="fp-pattern">{{ 'ui.builder.schema.prop.pattern' | t }}</label>
-                  <input id="fp-pattern" class="rt-code" [value]="f.pattern ?? ''" (change)="set({ pattern: text($event), patternMessage: text($event) ? f.patternMessage : undefined })" />
+                  <input [placeholder]="'ui.placeholder.enterPatternForExampleAZ5' | t" id="fp-pattern" class="rt-code" [value]="f.pattern ?? ''" (change)="set({ pattern: text($event), patternMessage: text($event) ? f.patternMessage : undefined })" />
                 </div>
                 @if (f.pattern) {
                   <div class="field">
                     <label for="fp-pattern-msg">{{ 'ui.builder.schema.prop.patternMessage' | t }}</label>
-                    <input id="fp-pattern-msg" [value]="f.patternMessage ?? ''" (input)="set({ patternMessage: text($event) })" />
+                    <input [placeholder]="'ui.placeholder.enterMessageShownWhenInvalid' | t" id="fp-pattern-msg" [value]="f.patternMessage ?? ''" (input)="set({ patternMessage: text($event) })" />
                   </div>
                 }
               }
@@ -120,8 +121,8 @@ import { Btn } from '@onengo/web-kit';
               <h4 class="rt-sec__title">{{ 'ui.builder.schema.prop.choices' | t }}</h4>
               @for (c of f.choices ?? []; track $index; let i = $index; let first = $first; let last = $last) {
                 <div class="rt-choice">
-                  <input class="rt-code" [attr.aria-label]="'ui.builder.schema.prop.value' | t" [value]="c.value" (change)="setChoice(i, { value: text($event) })" />
-                  <input [attr.aria-label]="'ui.builder.label' | t" [value]="c.label" (input)="setChoice(i, { label: text($event) })" />
+                  <input [placeholder]="'ui.placeholder.enterValue' | t" class="rt-code" [attr.aria-label]="'ui.builder.schema.prop.value' | t" [value]="c.value" (change)="setChoice(i, { value: text($event) })" />
+                  <input [placeholder]="'ui.placeholder.enterLabel' | t" [attr.aria-label]="'ui.builder.label' | t" [value]="c.label" (input)="setChoice(i, { label: text($event) })" />
                   <button appBtn size="sm" type="button" [attr.aria-label]="'ui.builder.moveUp' | t" [disabled]="first" (click)="moveChoice(i, -1)">↑</button>
                   <button appBtn size="sm" type="button" [attr.aria-label]="'ui.builder.moveDown' | t" [disabled]="last" (click)="moveChoice(i, 1)">↓</button>
                   <button appBtn="danger" size="sm" type="button" [attr.aria-label]="'ui.common.remove' | t" [disabled]="(f.choices?.length ?? 0) < 2" (click)="removeChoice(i)">✕</button>
@@ -142,19 +143,21 @@ import { Btn } from '@onengo/web-kit';
               <div class="field">
                 <label for="fp-copy-ref">{{ 'ui.builder.schema.prop.reference' | t }}</label>
                 <select id="fp-copy-ref" (change)="copyThrough(text($event))">
-                  <option value="" [selected]="!f.copyFrom">—</option>
+                  <option value="" disabled [selected]="!f.copyFrom">{{ 'ui.placeholder.selectReference' | t }}</option>
                   @for (r of references(); track r.key) { <option [value]="r.key" [selected]="r.key === f.copyFrom?.reference">{{ r.label || r.key }}</option> }
                 </select>
               </div>
               @if (f.copyFrom; as c) {
                 <div class="field">
                   <label for="fp-copy-field">{{ 'ui.builder.recordType.copyField' | t: { type: copyType() } }}</label>
-                  <select id="fp-copy-field" (change)="copy({ reference: c.reference, field: text($event) })">
-                    <option value="" [selected]="!c.field">—</option>
+                  <select id="fp-copy-field" (change)="copyField(text($event))">
+                    <option value="" disabled [selected]="!c.field">{{ 'ui.placeholder.selectField' | t }}</option>
                     @for (s of copySources(); track s.key) { <option [value]="s.key" [selected]="s.key === c.field">{{ s.label || s.key }}</option> }
                   </select>
                   <div class="help">{{ 'ui.builder.recordType.copyHint' | t }}</div>
                 </div>
+                <label class="rt-switch"><input type="checkbox" role="switch" [checked]="c.autoSync === true" (change)="copyAutoSync(checked($event))" /> {{ 'ui.builder.recordType.autoSync' | t }}</label>
+                <div class="help">{{ 'ui.builder.recordType.autoSyncHint' | t }}</div>
               }
             </section>
           }
@@ -201,13 +204,14 @@ import { Btn } from '@onengo/web-kit';
                 <div class="field">
                   <label for="fp-roll-ref">{{ 'ui.builder.schema.prop.rollup.reference' | t }}</label>
                   <select id="fp-roll-ref" (change)="rollup({ reference: text($event) })">
-                    <option value="" [selected]="!r.reference">—</option>
+                    <option value="" disabled [selected]="!r.reference">{{ 'ui.placeholder.selectReference' | t }}</option>
                     @for (x of rollupReferences(); track x.key) { <option [value]="x.key" [selected]="x.key === r.reference">{{ x.label || x.key }}</option> }
                   </select>
                 </div>
                 <div class="field">
                   <label for="fp-roll-measure">{{ 'ui.builder.schema.prop.measure' | t }}</label>
                   <select id="fp-roll-measure" (change)="rollup({ measure: $any(text($event)) })">
+                    <option value="" disabled [selected]="!r.measure">{{ 'ui.placeholder.selectMeasure' | t }}</option>
                     <option value="count" [selected]="r.measure === 'count'">{{ 'ui.builder.schema.enum.count' | t }}</option>
                     <option value="sum" [selected]="r.measure === 'sum'">{{ 'ui.builder.schema.enum.sum' | t }}</option>
                   </select>
@@ -216,7 +220,7 @@ import { Btn } from '@onengo/web-kit';
                   <div class="field">
                     <label for="fp-roll-field">{{ 'ui.builder.schema.prop.rollup.field' | t }}</label>
                     <select id="fp-roll-field" (change)="rollup({ field: text($event) })">
-                      <option value="" [selected]="!r.field">—</option>
+                      <option value="" disabled [selected]="!r.field">{{ 'ui.placeholder.selectField' | t }}</option>
                       @for (x of rollupNumbers(); track x.key) { <option [value]="x.key" [selected]="x.key === r.field">{{ x.label || x.key }}</option> }
                     </select>
                   </div>
@@ -242,7 +246,7 @@ import { Btn } from '@onengo/web-kit';
               </div>
               <div class="field">
                 <label for="fp-size">{{ 'ui.builder.schema.prop.maxSizeMb' | t }}</label>
-                <input id="fp-size" type="number" min="0.1" max="25" step="0.1" [value]="f.maxSizeMb ?? ''" (change)="set({ maxSizeMb: num($event) })" />
+                <input [placeholder]="'ui.placeholder.enterSizeInMB' | t" id="fp-size" type="number" min="0.1" max="25" step="0.1" [value]="f.maxSizeMb ?? ''" (change)="set({ maxSizeMb: num($event) })" />
               </div>
             </section>
           }
@@ -290,7 +294,7 @@ import { Btn } from '@onengo/web-kit';
         <h4 class="rt-sec__title">{{ 'ui.builder.tabs.usedBy' | t }}</h4>
         @let used = store.fieldUsages().usages;
         @if (used === null) {
-          <p class="muted">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         } @else if (used.length) {
           <ul class="rt-uses">
             @for (u of used; track $index) { <li><button type="button" class="link" (click)="store.open(u)">{{ u.label || u.key }}</button> <span class="muted">· {{ kind(u.kind) }} · {{ u.what }}</span></li> }
@@ -397,12 +401,24 @@ export class FieldPanel {
   }
 
   copyThrough(reference: string): void {
-    this.copy(reference ? { reference, field: '' } : undefined);
+    this.copy(reference ? { reference, field: '', autoSync: true } : undefined);
   }
 
   copy(copyFrom: FieldDef['copyFrom']): void {
     const key = this.key();
     this.store.edit((b) => setCopyFrom(b, key, copyFrom));
+  }
+
+  /** Chooses the field to copy, keeping the auto sync setting. */
+  copyField(field: string): void {
+    const c = this.field()?.copyFrom;
+    if (c) this.copy({ ...c, field });
+  }
+
+  /** Turns auto sync on or off for the copied field, keeping its source. */
+  copyAutoSync(on: boolean): void {
+    const c = this.field()?.copyFrom;
+    if (c) this.copy({ ...c, autoSync: on || undefined });
   }
 
   rollup(patch: Partial<RollupDef> | undefined): void {

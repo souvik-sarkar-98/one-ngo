@@ -1,6 +1,6 @@
 {
   "key": "projects",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "label": "Projects and events",
   "description": "Projects with goals and milestones, and events with a venue, a project link and an attendee list.",
   "engine": "1.0.0",
@@ -24,7 +24,7 @@
     "roles": [
       {
         "key": "project-manager",
-        "label": "Project manager",
+        "label": "Projects Manager",
         "permissions": [
           "record:project:*",
           "record:project:transition:*",
@@ -34,6 +34,18 @@
           "record:event:*",
           "record:event:transition:*",
           "record:eventAttendee:*",
+          "people:read"
+        ]
+      },
+      {
+        "key": "project-viewer",
+        "label": "Projects Viewer",
+        "permissions": [
+          "record:project:read",
+          "record:projectGoal:read",
+          "record:milestone:read",
+          "record:event:read",
+          "record:eventAttendee:read",
           "people:read"
         ]
       }

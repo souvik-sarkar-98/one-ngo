@@ -53,9 +53,9 @@ const OUTCOME: Record<string, string> = { approved: 'Approved', rejected: 'Rejec
           @if (pick.kind === 'approve') {
             <p class="notice info">Approving closes the organisation now, and it cannot be reopened from the console. {{ impact(pick.item) }}</p>
             @if (stepUpReady()) { <p class="notice ok" role="status">Verification is complete. Confirm to close.</p> }
-            <label>Type {{ pick.item.code }} to confirm<input name="confirm" [(ngModel)]="confirmCode" autocomplete="off"></label>
+            <label>Type {{ pick.item.code }} to confirm<input placeholder="Enter the code to confirm" name="confirm" [(ngModel)]="confirmCode" autocomplete="off"></label>
           }
-          <label>{{ pick.kind === 'approve' ? 'Note (optional)' : 'Reason' }}<textarea name="note" rows="2" [(ngModel)]="note"></textarea></label>
+          <label>{{ pick.kind === 'approve' ? 'Note (optional)' : 'Reason' }}<textarea placeholder="Enter a note" name="note" rows="2" [(ngModel)]="note"></textarea></label>
           <div class="row">
             <button appBtn type="button" (click)="stop()">Cancel</button>
             <button appBtn [appBtn]="pick.kind === 'approve' ? 'destructive' : 'primary'" type="button" [disabled]="!canDecide(pick)" (click)="decide(pick)">{{ pick.kind === 'approve' ? 'Approve and close' : 'Reject' }}</button>

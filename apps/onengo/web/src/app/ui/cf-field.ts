@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 import type { FormValue, FormValues } from '../core/records/record/forms';
 import { TranslatePipe } from '../services/i18n';
 import type { CfFieldDef, CfFieldType } from './cf-types';
+import { isoDate as toDate, toIsoDate as fromDate } from './date-text';
 import { FileField } from './file-field/file-field';
 import { LocationField } from './location-field/location-field';
 import { RecordPicker } from './record-picker';
@@ -15,18 +16,6 @@ import { RichTextField } from './rich-text-field/rich-text-field';
 import { SignatureField } from './signature-field/signature-field';
 
 const CONTROLS = new Set<CfFieldType>(['file', 'location', 'signature', 'richText']);
-
-function toDate(v: FormValue | undefined): Date | null {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-  const [y, m, d] = v.split('-').map(Number);
-  return new Date(y!, m! - 1, d);
-}
-
-function fromDate(d: Date | null): string {
-  if (!d) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /** One form field, drawn with the same Material controls and markup the list toolkit used. */
 @Component({
@@ -147,7 +136,7 @@ function fromDate(d: Date | null): string {
             }
           </label>
           <mat-form-field appearance="outline" class="cf-field" subscriptSizing="dynamic" [class.cf-field--invalid]="!!error()">
-            <mat-select multiple [id]="fieldId()" [aria-label]="f.label" [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? errorId() : null" [ngModel]="multiValue()" [disabled]="f.readOnly" (ngModelChange)="emit($event)">
+            <mat-select [placeholder]="'ui.placeholder.selectOneOrMore' | t" multiple [id]="fieldId()" [aria-label]="f.label" [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? errorId() : null" [ngModel]="multiValue()" [disabled]="f.readOnly" (ngModelChange)="emit($event)">
               <mat-select-trigger>
                 <span class="cf-pills">
                   @for (p of pills(); track p.key) {

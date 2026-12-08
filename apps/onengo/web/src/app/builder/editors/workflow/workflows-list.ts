@@ -38,11 +38,12 @@ import { Btn } from '@onengo/web-kit';
       <form class="wf-add" (submit)="$event.preventDefault(); store.add(name.value, role())">
         <div class="field">
           <label for="wf-add-name">{{ 'ui.builder.name' | t }}</label>
-          <input #name id="wf-add-name" [disabled]="store.busy()" />
+          <input [placeholder]="'ui.placeholder.enterWorkflowName' | t" #name id="wf-add-name" [disabled]="store.busy()" />
         </div>
         <div class="field">
           <label for="wf-add-role">{{ 'ui.builder.schema.prop.role' | t }}</label>
           <select id="wf-add-role" [value]="role()" (change)="role.set($any($event.target).value)">
+            <option value="" disabled>{{ 'ui.placeholder.selectRole' | t }}</option>
             <option value="primary">{{ 'ui.builder.schema.enum.primary' | t }}</option>
             <option value="parallel">{{ 'ui.builder.schema.enum.parallel' | t }}</option>
           </select>

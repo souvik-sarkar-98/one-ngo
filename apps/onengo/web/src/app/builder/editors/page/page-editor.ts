@@ -1,3 +1,4 @@
+import { LoadingState } from '@onengo/web-kit';
 import { Component, computed, inject } from '@angular/core';
 import { t } from '../../../core/i18n/i18n';
 import { TranslatePipe } from '../../../services/i18n';
@@ -15,7 +16,7 @@ import { PageWidgetPanel } from './widget-panel';
  */
 @Component({
   selector: 'app-page-editor',
-  imports: [TranslatePipe, ChipFilterBar, EditableTable, Widget, PageWidgetPanel],
+  imports: [LoadingState, TranslatePipe, ChipFilterBar, EditableTable, Widget, PageWidgetPanel],
   providers: [PageEditorStore],
   styleUrl: './page.css',
   template: `
@@ -27,7 +28,7 @@ import { PageWidgetPanel } from './widget-panel';
             <div class="pg-grid">
               <div class="field">
                 <label for="pg-page-label">{{ 'ui.builder.label' | t }}</label>
-                <input id="pg-page-label" maxlength="60" [value]="b.label" (input)="store.setLabel(val($event) || b.label)" />
+                <input [placeholder]="'ui.placeholder.enterLabel' | t" id="pg-page-label" maxlength="60" [value]="b.label" (input)="store.setLabel(val($event) || b.label)" />
               </div>
               <p class="help">{{ 'ui.builder.page.placementHint' | t }}</p>
             </div>
@@ -79,7 +80,7 @@ import { PageWidgetPanel } from './widget-panel';
         </aside>
       </div>
     } @else {
-      <p class="muted">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     }
   `,
 })

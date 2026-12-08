@@ -7,6 +7,7 @@ import type { BuilderSupport } from './application/definitions/builder-support.j
 import type { ConnectorService } from './application/connectors/connector-service.js';
 import type { ConnectorHttp } from './application/connectors/ports/connector-runtime.js';
 import type { FileLimits, FileService } from './application/files/file-service.js';
+import type { OwnerFiles } from './application/files/owner-files.js';
 import type { AccessService } from './application/identity/access-service.js';
 import type { ApiKeyService } from './application/identity/api-key-service.js';
 import type { IdentityService } from './application/identity/identity-service.js';
@@ -66,6 +67,8 @@ import { ReportProviders } from './application/reports/model.js';
 import { ReportService } from './application/reports/report-service.js';
 import { postgresOrganisationAdminStore } from './infrastructure/postgres/stores/organisation-admin-store.js';
 import { PgPublishedReportStore } from './infrastructure/postgres/stores/published-report-store.js';
+import { PgAutomationStore } from './infrastructure/postgres/stores/automation-store.js';
+import { ReportSchedules } from './application/reports/report-schedule.js';
 import { wireJobs } from './composition/jobs.js';
 import { wireMessaging } from './composition/messaging.js';
 import { wireOperations } from './composition/operations.js';
@@ -145,6 +148,8 @@ export interface Platform extends Scheduler {
   aggregates: RecordAggregates;
   runtime: RuntimeService;
   files: FileService;
+  /** Files held by login accounts and money accounts, by slot. */
+  owners: OwnerFiles;
   imports: ImportService;
   /** Data migration: CSV files of another system mapped onto record types, run in order. */
   migration: MigrationService;
@@ -237,7 +242,8 @@ export async function createPlatform(db: Database, options: PlatformOptions): Pr
   const ops = wireOperations(base, defs, recs, finance, messaging, payments, jobs, files, crypto, admin, identity.apiKeys);
   const reports = new ReportService(base.tm, defs.definitions, recs.records, recs.aggregates, files.files, jobs.jobs, base.audit, base.sandbox, defs.organisationName, new ReportProviders(), new PgPublishedReportStore(), postgresOrganisationAdminStore);
   registerOutboxHandlers(base, defs, recs, messaging, jobs, ops);
-  const scheduler = wireScheduler(base, defs, recs, files, jobs, ops, migration);
+  const reportSchedules = new ReportSchedules(base.tm, new PgAutomationStore(), base.owner.tenants, defs.definitions, reports, messaging.notifications, base.audit, base.options.publicBaseUrl ?? '');
+  const scheduler = wireScheduler(base, defs, recs, files, jobs, ops, migration, reportSchedules);
   const http = httpDeps(base, defs, recs, finance, messaging, identity, payments, jobs, files, ops, admin, scheduler, reports, migration);
   // The platform extends the scheduler object itself, so the HTTP layer's tick is the platform's tick even when a test replaces it.
   return Object.assign(scheduler, {
@@ -275,6 +281,7 @@ export async function createPlatform(db: Database, options: PlatformOptions): Pr
     aggregates: recs.aggregates,
     runtime: defs.runtime,
     files: files.files,
+    owners: files.owners,
     imports: files.imports,
     migration: migration.migration,
     apiKeys: identity.apiKeys,

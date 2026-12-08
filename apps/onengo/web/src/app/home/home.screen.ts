@@ -26,9 +26,64 @@ import { HomeStore } from './home-store';
     :host {
       display: block;
     }
+    /* The greeting, in a banner tinted with the organisation's colour. */
+    .home__hero {
+      margin: 0 0 var(--section-gap, 20px);
+      padding: var(--space-3, 12px) var(--space-4, 16px);
+      border: 1px solid var(--brand-tint-line);
+      border-radius: calc(var(--card-radius, 14px) + 4px);
+      background: linear-gradient(135deg, var(--brand-tint-strong), var(--brand-tint) 55%, var(--card));
+      box-shadow: var(--card-shadow);
+    }
     .home__welcome {
-      margin: 0 0 12px;
-      font-weight: 600;
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--brand);
+    }
+    /* One block of Home (a group of numbers, Needs attention, Pinned, Start): a light panel with its heading. */
+    .home__section {
+      margin: 0 0 var(--section-gap, 20px);
+      padding: var(--space-4, 16px);
+      border: 1px solid var(--card-border);
+      border-radius: calc(var(--card-radius, 14px) + 4px);
+      background: color-mix(in srgb, var(--card) 70%, transparent);
+      box-shadow: var(--card-shadow);
+    }
+    @media (max-width: 759.98px) {
+      .home__section {
+        padding: var(--space-3, 12px);
+      }
+    }
+    /* Numbers as compact cards: two across on phones, more on wider screens. A lone last card spans the row on phones. */
+    .home__summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3, 12px);
+      margin: 0;
+    }
+    .home__summary > app-widget:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    @media (min-width: 760px) {
+      .home__summary {
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      }
+      .home__summary > app-widget:last-child:nth-child(odd) {
+        grid-column: auto;
+      }
+    }
+    .home__attention {
+      margin: 0;
+    }
+    .home__attention .list-row {
+      min-height: var(--touch-target, 44px);
+      gap: var(--space-3, 12px);
+      --icon-size: 20px;
+    }
+    .home__attention .list-row > app-icon:first-child {
+      color: var(--warn);
     }
     .home__updated {
       margin: 0 0 10px;
@@ -43,6 +98,9 @@ import { HomeStore } from './home-store';
     .home__grid--two {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .home__grid--panel {
+      row-gap: var(--space-3, 12px);
+    }
     .home__full {
       grid-column: 1 / -1;
     }
@@ -51,27 +109,41 @@ import { HomeStore } from './home-store';
       flex-direction: column;
       gap: 6px;
     }
+    /* A panel's heading, marked by a short bar in the organisation's colour. */
     .home__h {
-      margin: 6px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2, 8px);
+      margin: 0 0 var(--space-3, 12px);
       font-size: 0.95rem;
       font-weight: 700;
     }
+    .home__h::before {
+      content: '';
+      flex: 0 0 auto;
+      width: 4px;
+      height: 1em;
+      border-radius: 2px;
+      background: var(--brand);
+    }
     .home__tasks {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-      gap: 10px;
-      margin: 0 0 16px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+      gap: var(--space-2, 8px);
+      margin: 0;
       padding: 0;
       list-style: none;
     }
     .home__task {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      justify-content: center;
+      gap: 2px;
       height: 100%;
-      padding: 12px 14px;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 14px;
+      min-height: 56px;
+      padding: 10px 12px;
+      border: 1px solid var(--card-border);
+      border-radius: var(--card-radius, 14px);
       background: var(--card);
       color: var(--fg);
       text-decoration: none;
@@ -102,22 +174,51 @@ import { HomeStore } from './home-store';
       color: var(--brand);
     }
     .home__browse {
-      margin: 6px 0 12px;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 14px;
+      margin: var(--space-2, 8px) 0 var(--space-3, 12px);
+      border: 1px solid var(--card-border);
+      border-radius: var(--card-radius, 14px);
       background: var(--card);
     }
     .home__browse > summary {
-      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      padding: 0 var(--space-4, 16px);
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
       cursor: pointer;
+      list-style: none;
+    }
+    .home__browse > summary::-webkit-details-marker {
+      display: none;
+    }
+    .home__browse > summary::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+      transition: transform 0.15s ease;
+    }
+    .home__browse[open] > summary::after {
+      transform: rotate(-135deg);
+    }
+    .home__browse > summary:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: -2px;
     }
     .home__browse[open] > summary {
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      border-bottom: 1px solid var(--divider);
     }
     .home__browse-body {
-      padding: 12px;
+      padding: var(--space-1, 4px) var(--space-4, 16px) var(--space-3, 12px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .home__browse > summary::after {
+        transition: none;
+      }
     }
   `,
   template: `
@@ -136,7 +237,9 @@ import { HomeStore } from './home-store';
         <div class="notice info">{{ 'ui.pages.noAccess' | t }}</div>
       } @else {
         @if (store.isHome()) {
-          <p class="home__welcome">{{ store.welcome() }}</p>
+          <div class="home__hero">
+            <h1 class="home__welcome">{{ store.welcome() }}</h1>
+          </div>
           @if (store.noRecords()) {
             <div class="notice info">{{ 'ui.home.noAccess' | t }}</div>
           }
@@ -153,37 +256,74 @@ import { HomeStore } from './home-store';
             (input)="search($event)" />
         }
 
-        @if (store.pinned().length) {
-          <h2 class="home__h">{{ 'ui.home.pinned' | t }}</h2>
-          <div class="home__grid" [class.home__grid--two]="!store.narrow()">
-            @for (w of store.pinned(); track w.id) {
-              <ng-container [ngTemplateOutlet]="widgetTpl" [ngTemplateOutletContext]="{ $implicit: w }" />
+        @for (s of store.summarySections(); track $index) {
+          <section class="home__section">
+            @if (s.heading) {
+              <h2 class="home__h">{{ s.heading }}</h2>
             }
-          </div>
+            <div class="home__summary">
+              @for (w of s.items; track w.id) {
+                <ng-container [ngTemplateOutlet]="widgetTpl" [ngTemplateOutletContext]="{ $implicit: w }" />
+              }
+            </div>
+          </section>
         }
 
-        @if (store.areas().length) {
-          <h2 class="home__h">{{ 'ui.home.start' | t }}</h2>
-          @if (store.areas().length > 1) {
-            <app-chip-filter-bar [chips]="store.areaChips()" [activeId]="store.area() ?? ''" (chipSelect)="store.area.set($event || null)" />
-          }
-          @if (store.tasks().length) {
-            <ul class="home__tasks">
-              @for (c of store.tasks(); track c.area + c.to + c.label) {
+        @if (store.attention().length) {
+          <section class="home__section">
+            <h2 class="home__h">{{ 'ui.home.attention' | t }}</h2>
+            <ul class="panel list-rows home__attention">
+              @for (a of store.attention(); track a.id) {
                 <li>
-                  <a class="home__task" [attr.href]="c.to" (click)="follow($event, c.to)">
-                    <span class="home__task-area">{{ c.area }}</span>
-                    <span class="home__task-label">
-                      <span>{{ c.label }}</span>
-                      <app-icon name="next" />
+                  <a class="list-row" [attr.href]="a.to" (click)="follow($event, a.to)">
+                    <app-icon [name]="a.icon" />
+                    <span class="list-row__text">
+                      <strong>{{ a.label }}</strong>
                     </span>
+                    <span class="badge warn">{{ a.count }}</span>
+                    <app-icon name="next" />
                   </a>
                 </li>
               }
             </ul>
-          } @else {
-            <p class="muted" role="status">{{ 'ui.home.searchEmpty' | t }}</p>
-          }
+          </section>
+        }
+
+        @if (store.pinned().length) {
+          <section class="home__section">
+            <h2 class="home__h">{{ 'ui.home.pinned' | t }}</h2>
+            <div class="home__grid home__grid--panel" [class.home__grid--two]="!store.narrow()">
+              @for (w of store.pinned(); track w.id) {
+                <ng-container [ngTemplateOutlet]="widgetTpl" [ngTemplateOutletContext]="{ $implicit: w }" />
+              }
+            </div>
+          </section>
+        }
+
+        @if (store.areas().length) {
+          <section class="home__section">
+            <h2 class="home__h">{{ 'ui.home.start' | t }}</h2>
+            @if (store.areas().length > 1) {
+              <app-chip-filter-bar [chips]="store.areaChips()" [activeId]="store.area() ?? ''" (chipSelect)="store.area.set($event || null)" />
+            }
+            @if (store.tasks().length) {
+              <ul class="home__tasks">
+                @for (c of store.tasks(); track c.area + c.to + c.label) {
+                  <li>
+                    <a class="home__task" [attr.href]="c.to" (click)="follow($event, c.to)">
+                      <span class="home__task-area">{{ c.area }}</span>
+                      <span class="home__task-label">
+                        <span>{{ c.label }}</span>
+                        <app-icon name="add" />
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted" role="status">{{ 'ui.home.searchEmpty' | t }}</p>
+            }
+          </section>
         }
 
         @if (store.others().length) {
@@ -226,7 +366,7 @@ import { HomeStore } from './home-store';
           <app-mobile-form-sheet [open]="true" [title]="'ui.pins.renameTitle' | t" [saving]="store.saving()" (dismissed)="store.renaming.set(null)" (save)="store.saveRename()">
             <label class="home__field">
               <span>{{ 'ui.pins.name' | t }}</span>
-              <input type="text" maxlength="80" [value]="r.label" (input)="rename(r.id, $event)" (keydown.enter)="store.saveRename()" />
+              <input [placeholder]="'ui.placeholder.enterName' | t" type="text" maxlength="80" [value]="r.label" (input)="rename(r.id, $event)" (keydown.enter)="store.saveRename()" />
             </label>
           </app-mobile-form-sheet>
         }

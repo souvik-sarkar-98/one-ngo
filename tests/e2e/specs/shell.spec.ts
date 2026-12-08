@@ -174,6 +174,28 @@ test('MT-ACC-04 two-step shows Off and offers no setup code', async ({ page }) =
   await expect(page.getByRole('button', { name: /QR|setup code|authenticator/i })).toHaveCount(0);
 });
 
+test('MT-NAV-15 Settings offers Install app, and the page links the signed-in organisation\'s manifest', async ({ page }) => {
+  await signIn(page, accounts.admin.email, accounts.admin.name);
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: label('ui.pwa.install') })).toBeVisible();
+
+  // The browser's own install dialog cannot be driven here, so check what it would read.
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(href).toMatch(/^\/api\/auth\/organisations\/[a-z0-9-]+\/manifest\.webmanifest$/);
+  const code = href!.split('/')[4]!;
+  const manifestResponse = await page.request.get(href!);
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = (await manifestResponse.json()) as { name: string; start_url: string; icons: { src: string; purpose?: string }[] };
+  expect(manifest.name.trim()).not.toBe('');
+  expect(manifest.start_url).toBe(`/o/${code}/sign-in`);
+  expect(manifest.icons.some((icon) => icon.purpose === 'maskable')).toBe(true);
+  for (const icon of manifest.icons) {
+    const res = await page.request.get(icon.src);
+    expect(res.ok(), icon.src).toBe(true);
+    expect(res.headers()['content-type'], icon.src).toBe('image/png');
+  }
+});
+
 test('MT-ACC-05 About this app shows a version', async ({ page }) => {
   await signIn(page, accounts.finance.email, accounts.finance.name);
   await page.goto('/settings');

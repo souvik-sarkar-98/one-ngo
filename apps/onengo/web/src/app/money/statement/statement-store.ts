@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { t } from '../../core/i18n/i18n';
 import { rangeIssue, statementCsv, statementFileName, statementRow, statementTotals, statementUrl, type StatementLine, type StatementView } from '../../core/money/statement';
 import { Api } from '../../services/api';
+import { Files } from '../../services/files';
 import { I18n } from '../../services/i18n';
 import { ScreenMeta } from '../../services/screen-meta';
 import { saveTextFile } from '../../ui/save-file';
@@ -14,6 +15,7 @@ import { failureText } from '../money-store';
 @Injectable()
 export class StatementStore {
   private readonly api = inject(Api);
+  private readonly files = inject(Files);
   private readonly i18n = inject(I18n);
   private readonly meta = inject(ScreenMeta);
 
@@ -85,6 +87,15 @@ export class StatementStore {
       this.error.set(failureText(e));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Saves a transfer's evidence file to the device, from the tap on its line. */
+  async downloadEvidence(fileId: string): Promise<void> {
+    try {
+      await this.files.download(fileId);
+    } catch (e) {
+      this.error.set(failureText(e) || t('ui.common.somethingWentWrong'));
     }
   }
 

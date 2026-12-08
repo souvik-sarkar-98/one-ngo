@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readFlag, writeFlag } from '../../core/admin/address';
 import type { ConnectorKind } from '../../core/admin/admin';
 import { CONNECTOR_KINDS, ConnectorSession, ConnectorsList, deliveryLabel, kindLabel, type ConnectorSnapshot, type ConnectorsSnapshot } from '../../core/admin/connectors';
-import { t } from '../../core/i18n/i18n';
+import { enterPlaceholder, t } from '../../core/i18n/i18n';
 import type { FormValues } from '../../core/records/record/forms';
 import type { CfFieldDef } from '../../ui/cf-types';
 import { AdminBase } from '../admin-store';
@@ -44,7 +44,7 @@ export class ConnectorsStore extends AdminBase {
   });
   readonly newFields = computed<CfFieldDef[]>(() => {
     this.i18n.locale();
-    return [{ key: 'key', label: t('ui.admin.connectors.key'), type: 'text', required: true, readOnly: false, options: [] }];
+    return [{ key: 'key', label: t('ui.admin.connectors.key'), type: 'text', required: true, readOnly: false, options: [], placeholder: enterPlaceholder('ui.admin.connectors.key') }];
   });
 
   constructor() {

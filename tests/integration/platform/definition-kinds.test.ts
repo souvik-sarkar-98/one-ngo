@@ -78,6 +78,14 @@ describe('schemas', () => {
     expect(valid('page', { key: 'p', label: 'P', widgets: [{ type: 'stat', label: 'S', recordType: 'donation' }] })).not.toEqual([]);
   });
 
+  it('accept a metric group on numbers and balances, and refuse an empty or long one', () => {
+    const stat = { type: 'stat', label: 'Donations', recordType: 'donation', measure: 'count', group: 'Org metrics' };
+    expect(valid('page', { key: 'home', label: 'Home', widgets: [stat, { type: 'balance', label: 'Balance', group: 'Org metrics' }] })).toEqual([]);
+    expect(valid('page', { key: 'home', label: 'Home', widgets: [{ ...stat, group: '' }] })).not.toEqual([]);
+    expect(valid('page', { key: 'home', label: 'Home', widgets: [{ ...stat, group: 'x'.repeat(61) }] })).not.toEqual([]);
+    expect(valid('page', { key: 'home', label: 'Home', widgets: [{ type: 'links', label: 'Go', items: [{ label: 'x', to: '/x' }], group: 'Org metrics' }] })).not.toEqual([]);
+  });
+
   it('describe every property, so the generic editor has hints', async () => {
     const { readFile } = await import('node:fs/promises');
     const missing: string[] = [];

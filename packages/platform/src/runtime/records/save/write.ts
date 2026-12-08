@@ -3,7 +3,8 @@ import { conflict, validationFailed, type FieldIssue } from '@onengo/kernel/erro
 import type { Tx } from '../../../domain/ports/transaction.js';
 import { fiscalYearKey, formatNumber, numberingPeriod } from '../../definitions/number-format.js';
 import type { FieldDef, RecordTypeDef } from '../../definitions/types.js';
-import { kindOfMime } from '../file-kinds.js';
+import type { FileLinkRef } from '../../../domain/files/link-access.js';
+import { fileFitProblem } from '../file-kinds.js';
 import type { RecordStore } from '../ports/record-store.js';
 import { searchText, type RecordRow } from '../query.js';
 import { maintainRollups, ownRollups } from '../rollups.js';
@@ -75,8 +76,10 @@ async function allocateNumber(store: RecordStore, tx: Tx, type: RecordTypeDef): 
 /**
  * Links the files held by file and signature fields to the record and field,
  * inside the save transaction, and unlinks files the record no longer holds
- * (the clean-up job removes those later). A newly attached file must exist,
- * be uploaded by the person saving, not be attached elsewhere, and fit the field.
+ * (the clean-up job removes those later). A file nobody links yet must exist and
+ * be uploaded by the person saving. A file already linked elsewhere may be shared
+ * only by someone who can read it through one of its links (`readable`). Any file
+ * must fit the field.
  */
 export async function linkRecordFiles(
   store: RecordStore,
@@ -85,6 +88,7 @@ export async function linkRecordFiles(
   type: RecordTypeDef,
   recordId: string,
   data: Record<string, unknown>,
+  readable: (link: FileLinkRef) => Promise<boolean>,
 ): Promise<void> {
   const fields = type.fields.filter((f) => f.type === 'file' || f.type === 'signature');
   if (!fields.length) return;
@@ -105,23 +109,27 @@ export async function linkRecordFiles(
   for (const [id, f] of wanted) {
     const file = found.get(id);
     const path = `/${f.key}`;
-    if (file?.record_id === recordId && file.field_key === f.key) continue;
-    if (!file || (!file.record_id && file.created_by !== ctx.actor.id)) {
+    if (file?.links.some((l) => l.kind === 'record' && l.ownerId === recordId && l.fieldKey === f.key)) continue;
+    if (!file) {
       issues.push({ path, message: 'refers to a file that was not found' });
       continue;
     }
-    if (file.record_id) {
-      issues.push({ path, message: 'refers to a file that is attached elsewhere' });
+    if (file.links.some((l) => l.kind === 'record' && l.ownerId === recordId)) {
+      issues.push({ path, message: 'refers to a file this record already holds in another field' });
+      continue;
+    }
+    if (!file.links.length && file.created_by !== ctx.actor.id) {
+      issues.push({ path, message: 'refers to a file that was not found' });
+      continue;
+    }
+    if (file.links.length && !(await anyReadable(file.links, readable))) {
+      issues.push({ path, message: 'refers to a file you cannot share' });
       continue;
     }
     if (f.type === 'file') {
-      const kind = kindOfMime(file.mime);
-      if (f.accept?.length && (!kind || !f.accept.includes(kind))) {
-        issues.push({ path, message: `accepts only ${f.accept.join(', ')} files` });
-        continue;
-      }
-      if (f.maxSizeMb && Number(file.size) > f.maxSizeMb * 1024 * 1024) {
-        issues.push({ path, message: `accepts files of at most ${f.maxSizeMb} MB` });
+      const problem = fileFitProblem(file, f);
+      if (problem) {
+        issues.push({ path, message: problem });
         continue;
       }
     }
@@ -129,5 +137,10 @@ export async function linkRecordFiles(
   }
   if (issues.length) throw validationFailed('Some files cannot be attached.', issues);
   await store.unlinkFiles(tx, recordId, fields.map((f) => f.key), [...wanted.keys()]);
-  for (const [fieldKey, ids] of link) await store.linkFiles(tx, recordId, fieldKey, ids);
+  for (const [fieldKey, ids] of link) await store.linkFiles(tx, recordId, fieldKey, ids, ctx.actor.id);
+}
+
+async function anyReadable(links: FileLinkRef[], readable: (link: FileLinkRef) => Promise<boolean>): Promise<boolean> {
+  for (const link of links) if (await readable(link)) return true;
+  return false;
 }

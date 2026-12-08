@@ -38,7 +38,7 @@ describe('install on this page', () => {
 });
 
 describe('home-screen icon', () => {
-  it('uses the organisation logo, and the shared heart when there is none', () => {
+  it('uses the organisation logo, and the OneNGO mark when there is none', () => {
     expect(appleTouchHref('/api/auth/organisations/asha/logo?v=3')).toBe('/api/auth/organisations/asha/logo?v=3');
     expect(appleTouchHref(null)).toBe('/icons/apple-touch-icon.png');
     expect(appleTouchHref('  ')).toBe('/icons/apple-touch-icon.png');
@@ -46,7 +46,6 @@ describe('home-screen icon', () => {
     expect(appleTouchHref('//cdn.example/logo.png')).toBe('/icons/apple-touch-icon.png');
   });
 });
-
 describe('iPhone and iPad', () => {
   it('recognises an iPhone, an iPad, and an iPad that reports itself as a Mac', () => {
     expect(isIos('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe(true);

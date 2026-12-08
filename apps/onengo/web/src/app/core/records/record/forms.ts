@@ -122,6 +122,8 @@ export interface FieldOptions {
   calculated?: boolean;
   /** Nothing can be changed, e.g. the record is locked or the person may not edit. */
   readOnly?: boolean;
+  /** The status the record is in before this save. A conditional requirement is asked only on the move that makes it hold. */
+  from?: string | null;
 }
 
 /**
@@ -143,7 +145,8 @@ export function fieldModels(
     const f = type.fields.find((x) => x.key === key);
     if (!f || (isComputed(f) && !opts.calculated) || !conditionHolds(f.visibleWhen, record, status, viewer)) continue;
     const connector = filledBy.get(f.key);
-    const m = model(f, !!opts.readOnly || isComputed(f) || !!f.follow || connector !== undefined || !conditionHolds(f.editableWhen, record, status, viewer), type.key);
+    const base = model(f, !!opts.readOnly || isComputed(f) || !!f.follow || connector !== undefined || !conditionHolds(f.editableWhen, record, status, viewer), type.key, offered(f, record, status, viewer));
+    const m = base.required || isComputed(f) || !requiredNow(f, record, status, opts.from ?? null, viewer) ? base : { ...base, required: true };
     const href = m.readOnly ? undefined : addPersonHref(f, record);
     const shown = href ? { ...m, addPersonHref: href } : m;
     out.push(connector === undefined ? shown : { ...shown, help: [f.help, t('ui.records.lookupFilled', { connector })].filter(Boolean).join(' ') });
@@ -151,7 +154,23 @@ export function fieldModels(
   return out;
 }
 
-function model(f: FieldDef, readOnly: boolean, typeKey?: string): FieldModel {
+/**
+ * Required on this move: the condition holds for the status being moved to but not for the status the record
+ * is in, so a field that is required only once paid is asked on marking paid, and not when a paid record is edited.
+ */
+function requiredNow(f: FieldDef, record: Record<string, unknown>, status: string | null, from: string | null, viewer: Viewer): boolean {
+  return !!f.requiredWhen && conditionHolds(f.requiredWhen, record, status, viewer) && !conditionHolds(f.requiredWhen, record, from, viewer);
+}
+
+/** The options a choice field offers for the record: those without a condition, or whose condition holds. The option the record holds stays, so it never shows blank. */
+function offered(f: FieldDef, record: Record<string, unknown>, status: string | null, viewer: Viewer): { value: string; label: string }[] {
+  const held = record[f.key];
+  return (f.choices ?? [])
+    .filter((c) => !c.visibleWhen || c.value === held || conditionHolds(c.visibleWhen, record, status, viewer))
+    .map(({ value, label }) => ({ value, label }));
+}
+
+function model(f: FieldDef, readOnly: boolean, typeKey?: string, options?: { value: string; label: string }[]): FieldModel {
   const computed = isComputed(f);
   return {
     key: f.key,
@@ -160,7 +179,7 @@ function model(f: FieldDef, readOnly: boolean, typeKey?: string): FieldModel {
     required: !!f.required && !computed,
     readOnly,
     calculated: computed,
-    options: f.choices ?? [],
+    options: options ?? f.choices ?? [],
     help: f.help,
     ...(f.placeholder ? { placeholder: f.placeholder } : {}),
     min: f.min,

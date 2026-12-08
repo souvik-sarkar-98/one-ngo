@@ -71,7 +71,7 @@ export async function oidc(origin: string, log: FixtureLog): Promise<Oidc> {
 ${error ? `<p class="err">${escapeHtml(error)}</p>` : ''}
 <form method="post" action="${PATHS.authorize}">
 ${[...params].map(([k, v]) => `<input type="hidden" name="${escapeHtml(k)}" value="${escapeHtml(v)}">`).join('\n')}
-<p><label>Email<br><input type="email" name="email" required autofocus></label></p>
+<p><label>Email<br><input placeholder="name@example.org" type="email" name="email" required autofocus></label></p>
 <p><button name="decision" value="allow">Sign in</button> <button name="decision" value="deny" formnovalidate>Cancel</button></p>
 </form></body></html>`;
 

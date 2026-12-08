@@ -72,8 +72,8 @@ export class RolePicker {
         <section class="sheet" aria-labelledby="add-title">
           <h2 id="add-title">Add operator</h2>
           @if (stepUpReady()) { <p class="notice ok" role="status">Verification is complete. Add the operator.</p> }
-          <label>Name<input name="displayName" [(ngModel)]="displayName"></label>
-          <label>Subject id<input name="subject" [(ngModel)]="subject"></label>
+          <label>Name<input placeholder="Enter name" name="displayName" [(ngModel)]="displayName"></label>
+          <label>Subject id<input placeholder="Enter subject id" name="subject" [(ngModel)]="subject"></label>
           <p class="muted">The login is this console's identity provider plus the subject id.</p>
           <op-role-picker [actions]="chosen()" (pick)="chosen.set($event)" />
           @for (action of actions; track action) {
@@ -89,8 +89,8 @@ export class RolePicker {
         <section class="sheet" aria-labelledby="invite-title">
           <h2 id="invite-title">Invite by email</h2>
           @if (stepUpReady()) { <p class="notice ok" role="status">Verification is complete. Send the invitation.</p> }
-          <label>Name<input name="inviteName" [(ngModel)]="displayName"></label>
-          <label>Email address<input name="inviteEmail" type="email" [(ngModel)]="email" autocomplete="off"></label>
+          <label>Name<input placeholder="Enter name" name="inviteName" [(ngModel)]="displayName"></label>
+          <label>Email address<input placeholder="Enter email address" name="inviteEmail" type="email" [(ngModel)]="email" autocomplete="off"></label>
           <p class="muted">Nothing is sent from here. When this person signs in to the console with a login whose email their provider has verified as this address, their account is made with the actions below. The invitation lasts 7 days.</p>
           <op-role-picker [actions]="chosen()" (pick)="chosen.set($event)" />
           @for (action of actions; track action) {
@@ -293,14 +293,14 @@ export class OperatorsScreen {
           <section class="card"><h2>Login</h2>
             @if (sheet() === 'login') {
               @if (stepUpReady() === 'login') { <p class="notice ok">Verification is complete. Save the new subject id.</p> }
-              <label>New subject id<input name="subject" [(ngModel)]="subject"></label>
+              <label>New subject id<input placeholder="Enter new subject id" name="subject" [(ngModel)]="subject"></label>
               <div class="row"><button appBtn type="button" (click)="sheet.set('')">Cancel</button><button appBtn="primary" type="button" (click)="relink()">Save login</button></div>
             } @else { <button appBtn type="button" (click)="sheet.set('login')">Change login</button> }
           </section>
           <section class="card"><h2>Disable</h2>
             @if (sheet() === 'disable') {
               @if (stepUpReady() === 'disable') { <p class="notice ok">Verification is complete. Confirm to disable this operator.</p> }
-              <label>Reason<textarea name="reason" [(ngModel)]="reason"></textarea></label>
+              <label>Reason<textarea placeholder="Enter a reason" name="reason" [(ngModel)]="reason"></textarea></label>
               <div class="row"><button appBtn type="button" (click)="sheet.set('')">Cancel</button><button appBtn="destructive" type="button" [disabled]="!reason.trim()" (click)="disable()">Disable</button></div>
             } @else { <button appBtn="danger" type="button" (click)="sheet.set('disable')">Disable</button> }
           </section>
@@ -318,7 +318,7 @@ export class OperatorsScreen {
           <p class="muted">Brings this operator back with the actions they had. Their earlier sessions stay ended, so they sign in again.</p>
           @if (sheet() === 'enable') {
             @if (stepUpReady() === 'enable') { <p class="notice ok">Verification is complete. Confirm to re-enable this operator.</p> }
-            <label>Reason<textarea name="reason" [(ngModel)]="reason"></textarea></label>
+            <label>Reason<textarea placeholder="Enter a reason" name="reason" [(ngModel)]="reason"></textarea></label>
             <div class="row"><button appBtn type="button" (click)="sheet.set('')">Cancel</button><button appBtn="primary" type="button" [disabled]="!reason.trim()" (click)="enable()">Re-enable</button></div>
           } @else { <button appBtn="primary" type="button" (click)="sheet.set('enable')">Re-enable</button> }
         </section>

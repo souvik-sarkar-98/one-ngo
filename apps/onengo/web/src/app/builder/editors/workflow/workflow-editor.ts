@@ -1,3 +1,4 @@
+import { LoadingState } from '@onengo/web-kit';
 import { Component, computed, inject } from '@angular/core';
 import { conditionOf, roleOf } from '../../../core/builder/ops/workflow';
 import { edgeStep } from '../../../core/builder/workflow-view';
@@ -19,7 +20,7 @@ import { WorkflowsList } from './workflows-list';
  */
 @Component({
   selector: 'app-workflow-editor',
-  imports: [TranslatePipe, Diagram, EditableTable, ExpressionField, WorkflowStepPanel, WorkflowsList],
+  imports: [LoadingState, TranslatePipe, Diagram, EditableTable, ExpressionField, WorkflowStepPanel, WorkflowsList],
   providers: [WorkflowSetStore, WorkflowEditorStore],
   styleUrl: './workflow.css',
   template: `
@@ -30,12 +31,14 @@ import { WorkflowsList } from './workflows-list';
             <div class="field">
               <label for="wf-type">{{ 'ui.builder.workflow.recordType' | t }}</label>
               <select id="wf-type" (change)="store.setRecordType(val($event))">
+                <option value="" disabled [selected]="!b.recordType">{{ 'ui.placeholder.selectRecordType' | t }}</option>
                 @for (rt of recordTypes(); track rt) { <option [value]="rt" [selected]="rt === b.recordType">{{ rt }}</option> }
               </select>
             </div>
             <div class="field">
               <label for="wf-role">{{ 'ui.builder.schema.prop.role' | t }}</label>
               <select id="wf-role" (change)="store.setRole($any(val($event)))">
+                <option value="" disabled>{{ 'ui.placeholder.selectRole' | t }}</option>
                 <option value="primary" [selected]="!parallel()">{{ 'ui.builder.schema.enum.primary' | t }}</option>
                 <option value="parallel" [selected]="parallel()">{{ 'ui.builder.schema.enum.parallel' | t }}</option>
               </select>
@@ -80,11 +83,11 @@ import { WorkflowsList } from './workflows-list';
             <div rowPanel class="wf-panel">
               <div class="field">
                 <label for="wf-state-label">{{ 'ui.builder.label' | t }}</label>
-                <input id="wf-state-label" [value]="s.label" (input)="store.setStateLabel(store.stateIndex(), val($event))" />
+                <input [placeholder]="'ui.placeholder.enterLabel' | t" id="wf-state-label" [value]="s.label" (input)="store.setStateLabel(store.stateIndex(), val($event))" />
               </div>
               <div class="field">
                 <label for="wf-state-key">{{ 'ui.builder.key' | t }}</label>
-                <input id="wf-state-key" [value]="s.key" [disabled]="store.fixedStates().includes(s.key)" (change)="store.renameState(store.stateIndex(), val($event))" />
+                <input [placeholder]="'ui.placeholder.enterKey' | t" id="wf-state-key" [value]="s.key" [disabled]="store.fixedStates().includes(s.key)" (change)="store.renameState(store.stateIndex(), val($event))" />
               </div>
               <label class="wf-check"><input type="radio" name="wf-initial" [checked]="s.key === b.initial" (change)="store.setInitial(s.key)" /> {{ 'ui.builder.schema.prop.initial' | t }}</label>
               <label class="wf-check"><input type="checkbox" [checked]="!!s.final" (change)="store.setStateFlags(store.stateIndex(), { final: chk($event) })" /> {{ 'ui.builder.workflow.final' | t }}</label>
@@ -112,7 +115,7 @@ import { WorkflowsList } from './workflows-list';
         </app-editable-table>
       </section>
     } @else {
-      <p class="muted">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     }
   `,
 })

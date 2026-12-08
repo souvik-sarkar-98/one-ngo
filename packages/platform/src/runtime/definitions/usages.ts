@@ -100,6 +100,9 @@ function recordTypeUsages(defs: AnyDefinition[], type: string, field: string | u
             if (mentionsField(f.calculated, field)) c.add(d, `${at}/calculated`, `calculation of '${f.label}'`);
             if (mentionsField(f.visibleWhen, field)) c.add(d, `${at}/visibleWhen`, `condition of '${f.label}'`);
             if (mentionsField(f.editableWhen, field)) c.add(d, `${at}/editableWhen`, `condition of '${f.label}'`);
+            f.choices?.forEach((ch, j) => {
+              if (mentionsField(ch.visibleWhen, field)) c.add(d, `${at}/choices/${j}/visibleWhen`, `condition of the choice '${ch.label}' of '${f.label}'`);
+            });
             if (f.copyFrom?.reference === field) c.add(d, `${at}/copyFrom`, `'${f.label}' is copied through it`);
             if (f.follow?.via === field) c.add(d, `${at}/follow`, `'${f.label}' follows through it`);
           }
@@ -259,6 +262,7 @@ function listViewFieldUses(c: Collector, d: AnyDefinition, v: ListViewDef, field
       if (k === field) c.add(d, `/${prop}/${i}`, prop === 'filters' ? 'filter' : prop === 'columns' ? 'column' : 'tablet column');
     });
   }
+  v.chips?.forEach((ch, i) => ch.columns?.forEach((k, j) => k === field && c.add(d, `/chips/${i}/columns/${j}`, `chip '${ch.label}' column`)));
   for (const k of ['title', 'meta', 'badge'] as const) if (v.row?.[k] === field) c.add(d, `/row/${k}`, `row ${k}`);
   v.row?.subtitle?.forEach((k, i) => k === field && c.add(d, `/row/subtitle/${i}`, 'row subtitle'));
   v.detail?.sections.forEach((s, i) => {
@@ -286,6 +290,16 @@ function workflowUsages(defs: AnyDefinition[], key: string, field: string | unde
         d.body.chips?.forEach((ch, i) => {
           if (ch.workflowState?.workflow === key && (!field || ch.workflowState.in.includes(field))) c.add(d, `/chips/${i}/workflowState`, `chip '${ch.label}'`);
           if (isState && names(undefined) && ch.statusIn?.includes(field!)) c.add(d, `/chips/${i}/statusIn`, `chip '${ch.label}'`);
+        });
+        break;
+      }
+      case 'page': {
+        if (!isState || !names(undefined)) break;
+        const lvType = (listView: string) => (defs.find((x) => x.kind === 'listView' && x.key === listView)?.body as ListViewDef | undefined)?.recordType;
+        d.body.widgets.forEach((w, i) => {
+          if (w.type !== 'stat' && w.type !== 'chart' && w.type !== 'list') return;
+          if ((w.type === 'list' ? lvType(w.listView) : w.recordType) !== type) return;
+          if (w.view?.statusIn?.includes(field!)) c.add(d, `/widgets/${i}/view/statusIn`, `widget '${w.label}'`);
         });
         break;
       }

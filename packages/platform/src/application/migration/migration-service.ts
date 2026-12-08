@@ -189,7 +189,7 @@ interface Prepared {
   /** Person columns whose legacy user id nothing loaded stands for; the field is left blank (`onMissing: 'blank'`). */
   unresolved: { column: string; oldId: string }[];
   /** The attachments the row's file columns name, found. */
-  attached: { fileId: string; size: number; recordId: string | null; name: string; column: string; field: string }[];
+  attached: { fileId: string; size: number; linked: boolean; name: string; column: string; field: string }[];
   /** Names no attachment has, left out (`onMissing: 'skip'`). */
   skippedFiles: { column: string; name: string }[];
   /** The legacy dates and the status the row's record is saved with; empty when the target has none of them. */
@@ -638,8 +638,7 @@ export class MigrationService {
     // Records are checked as a run saves them: a suspended member may fill a person field.
     const checkCtx: TenantContext = { ...ctx, migrating: true };
     const refs = new Map<string, Promise<string>>();
-    // Attachment file id to the record (`type:old id`) an earlier row of this check will link it to; and the sizes still to link.
-    const claimed = new Map<string, string>();
+    // Attachments no record holds yet, by file id, with their sizes: linking them adds nothing to the quota, which they already count against.
     const toLinkBytes = new Map<string, number>();
     for (const source of mapped) {
       const full = source.mapping!;
@@ -709,8 +708,8 @@ export class MigrationService {
         const rowLeftOut: { target: string; sample: string }[] = [];
         const rowUnresolved: { column: string; oldId: string }[] = [];
         const rowSkipped: { column: string; name: string }[] = [];
-        // Files this row's targets take, by file id to the record they are for; added to the profile-wide claims once the row is ready.
-        const rowClaims = new Map<string, { key: string; size: number; free: boolean }>();
+        // The attachments this row's targets take; the ones no record holds yet are counted once the row is ready.
+        const rowAttached: Prepared['attached'] = [];
         // The money the row's postings move by, on top of the rows checked before it; kept only when the row is ready.
         let rowPending = new Map(pending);
         let guarded = false;
@@ -734,17 +733,6 @@ export class MigrationService {
           let problems = p.problems;
           const existing = known.get(t.type)?.get(p.oldId);
           const recordKey = `${t.type}:${p.oldId}`;
-          if (!problems.length && p.attached.length) {
-            // One attachment links once: a file a record holds, or an earlier row of this check takes, is refused.
-            const taken = (a: Prepared['attached'][number]) => {
-              const by = claimed.get(a.fileId) ?? rowClaims.get(a.fileId)?.key;
-              return by !== undefined && by !== recordKey;
-            };
-            problems = [
-              ...heldElsewhere(p, r.row, existing?.recordId),
-              ...p.attached.filter((a) => a.recordId === null && taken(a)).map((a) => ({ row: r.row, column: a.column, field: a.field, message: `File '${a.name}' is used by another row` })),
-            ];
-          }
           let saved: Record<string, unknown> = {};
           if (!problems.length) {
             const tokenOf = (w: Waiting) => ('person' in w ? `person:${w.person}` : `record:${'record' in w ? w.record : rowKeys.get(w.target)}`);
@@ -787,7 +775,7 @@ export class MigrationService {
           }
           rowUnresolved.push(...p.unresolved);
           rowSkipped.push(...p.skippedFiles);
-          for (const a of p.attached) rowClaims.set(a.fileId, { key: recordKey, size: a.size, free: a.recordId === null });
+          rowAttached.push(...p.attached);
           // A record an earlier row of this check creates is updated by this one, as the run will do.
           if (existing || plannedOf(recordKey)) updates++;
           else creates++;
@@ -819,10 +807,7 @@ export class MigrationService {
         }
         for (const u of rowUnresolved) unresolved.set(u.column, (unresolved.get(u.column) ?? new Set<string>()).add(u.oldId));
         for (const s of rowSkipped) missingSkipped.set(s.column, (missingSkipped.get(s.column) ?? new Set<string>()).add(s.name));
-        for (const [fileId, c] of rowClaims) {
-          claimed.set(fileId, c.key);
-          if (c.free) toLinkBytes.set(fileId, c.size);
-        }
+        for (const a of rowAttached) if (!a.linked) toLinkBytes.set(a.fileId, a.size);
         counts.ready++;
         counts.creates += creates;
         counts.updates += updates;
@@ -1138,13 +1123,6 @@ export class MigrationService {
             continue;
           }
           const existing = (await this.store.keys(tx, t.type, [p.oldId])).get(p.oldId);
-          // One attachment links once: a file another record holds is refused here, in plain words.
-          const held = heldElsewhere(p, r.row, existing?.recordId);
-          if (held.length) {
-            if (t.required) throw new RowFailure(held);
-            leaveOut(t, held);
-            continue;
-          }
           if (p.unresolved.length || p.skippedFiles.length) warned = 1;
           const supp = !existing ? supplement.get(`${t.type}:${p.oldId}`) : undefined;
           const data = supp ? { ...supp, ...p.data } : p.data;
@@ -1471,7 +1449,7 @@ export class MigrationService {
           continue;
         }
         // A file a record already holds was checked when it was linked; one still free must fit this field.
-        if (!a.recordId) {
+        if (!a.linked) {
           const kind = kindOfMime(a.mime);
           if (a.uploadedBy !== ctx.actor.id) {
             bad(`File '${name}' was uploaded by another person; upload again`);
@@ -1487,7 +1465,7 @@ export class MigrationService {
           }
         }
         ids.push(a.fileId);
-        out.attached.push({ fileId: a.fileId, size: a.size, recordId: a.recordId, name, column: m.column, field: f.key });
+        out.attached.push({ fileId: a.fileId, size: a.size, linked: a.linked, name, column: m.column, field: f.key });
       }
       if (ids.length) out.data[f.key] = f.multiple ? ids : ids[0];
     }
@@ -1754,13 +1732,6 @@ function fileNames(raw: string, f: FieldDef, m: { separator?: string }): string[
     }
   }
   return out;
-}
-
-/** Problems for attachments a record other than the one being written already holds (one attachment links once). */
-function heldElsewhere(p: Prepared, row: number, existingId: string | undefined): CellProblem[] {
-  return p.attached
-    .filter((a) => a.recordId !== null && a.recordId !== existingId)
-    .map((a) => ({ row, column: a.column, field: a.field, message: `File '${a.name}' is used by another row` }));
 }
 
 /**

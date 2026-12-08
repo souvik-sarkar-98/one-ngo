@@ -1,7 +1,7 @@
 import { contracted, type ApiKeyView, type CreateApiKeyRequest, type CreatedApiKey, type DeletedPage, type RestoredRecord, type RestoreRecordRequest, type RoleMembersRequest, type SettingsRequest } from '../contracts';
 import type { HttpLike } from '../http/http';
 import type { PersonItem } from '../people/people';
-import type { AdminGateway, AuditEntry, ConnectorSummary, ConnectorView, Delivery, JobItem, JobRow, OrganisationLayout, OrganisationSettings, Paged, PublishedLayout, RoleMembersPage, RoleSummary, SaveConnector } from './admin';
+import type { AdminGateway, AuditEntry, ConnectorSummary, ConnectorView, Delivery, JobItem, JobRow, OrganisationLayout, OrganisationSettings, OutboxRow, Paged, PublishedLayout, RoleMembersPage, RoleSummary, SaveConnector } from './admin';
 import type { ThemeTokens } from '../models';
 
 const enc = encodeURIComponent;
@@ -62,6 +62,7 @@ export function httpAdmin(http: HttpLike): AdminGateway {
     job: (id) => http.get<JobRow>(`/api/jobs/${enc(id)}`),
     failedItems: async (id) => (await http.get<{ items: JobItem[] }>(`/api/jobs/${enc(id)}/items?status=failed`)).items,
     cancelJob: (id) => http.post<JobRow>(`/api/jobs/${enc(id)}/cancel`),
+    outbox: (q) => http.get<Paged<OutboxRow>>(`/api/admin/outbox?${qs({ status: q.status, limit: q.limit, offset: q.offset })}`),
     audit: (q) => http.get<Paged<AuditEntry>>(`/api/admin/audit?${qs({ ...q })}`),
     deletedRecords: (q) => http.get<DeletedPage>(`/api/admin/recycle-bin?${qs({ ...q })}`),
     restoreRecord: (id, version) => send('POST /api/admin/recycle-bin/:id/restore', { id }, { expectedVersion: version }),

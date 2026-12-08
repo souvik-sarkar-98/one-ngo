@@ -48,7 +48,7 @@ interface CataloguePage {
             @for (field of references(); track field.key) {
               <div class="pub__ref">
                 <label [attr.for]="'ref-' + field.key">{{ field.label }}</label>
-                <input [id]="'ref-' + field.key" [value]="query()" (input)="query.set(text($event))" (change)="search(field)" />
+                <input [placeholder]="'ui.public.search' | t" [id]="'ref-' + field.key" [value]="query()" (input)="query.set(text($event))" (change)="search(field)" />
                 <ul class="pub__hits">
                   @for (hit of hits(); track hit.id) {
                     <li><button appBtn type="button" [attr.aria-pressed]="values()[field.key] === hit.id" (click)="choose(field.key, hit)">{{ hit.text }}</button></li>

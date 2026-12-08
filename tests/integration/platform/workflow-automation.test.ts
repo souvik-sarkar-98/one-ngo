@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Actor } from '../../../packages/platform/src/infrastructure/postgres/db.js';
-import { admin, completeIdentity, createWorld, expectCode, today, type TestWorld } from '../../support/platform/helpers.js';
+import type { Actor } from '../../../packages/platform/src/infrastructure/postgres/db.js';import { admin, completeIdentity, createWorld, expectCode, today, type TestWorld } from '../../support/platform/helpers.js';
 
 let w: TestWorld;
 let maker: Actor;

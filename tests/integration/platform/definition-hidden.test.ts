@@ -14,6 +14,8 @@ let app: ReturnType<typeof buildServer>;
 
 beforeAll(async () => {
   w = await createWorld({ autoRunJobs: false });
+  // These tests need the donations module at its shipped version, which needs members.
+  for (const key of ['members', 'donations']) await w.platform.definitions.enableModule(w.as(w.ngoA, admin), (await w.platform.publishShippedModule(key)).manifest);
   app = buildServer(w.platform, { devAuth: true });
 });
 

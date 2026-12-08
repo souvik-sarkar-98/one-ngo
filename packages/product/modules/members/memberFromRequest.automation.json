@@ -24,7 +24,10 @@
         "state": "record.state",
         "country": "record.country",
         "designation": "isEmpty(record.designation) ? 'Member' : record.designation",
-        "joiningFee": "record.feeApplies == false ? null : 100"
+        "joiningFee": "record.feeApplies == false ? null : 100",
+        "pan": "record.pan",
+        "monthlyDonation": "record.preferredDonation == 'none' ? null : number(record.preferredDonation)",
+        "createDonor": "record.createDonor == false ? false : true"
       }
     }
   ]

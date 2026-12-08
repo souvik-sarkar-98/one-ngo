@@ -34,7 +34,7 @@
   box-sizing: border-box;
 }
 .shell--bottom .shell__content {
-  padding: 0.75rem 0.75rem calc(70px + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-4, 16px) var(--page-padding, 16px) calc(var(--nav-height, 64px) + var(--space-5, 20px) + env(safe-area-inset-bottom, 0px));
 }
 .shell__bottom {
   position: fixed;

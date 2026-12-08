@@ -1,3 +1,4 @@
+import { LoadingState } from '@onengo/web-kit';
 import { Component, inject } from '@angular/core';
 import { kindName } from '../../../core/starters';
 import { TranslatePipe } from '../../../services/i18n';
@@ -6,12 +7,12 @@ import { RecordTypeStore } from './record-type-store';
 /** The published definitions that use this record type: workflows, list views, references from other record types and more. */
 @Component({
   selector: 'app-record-type-used-by',
-  imports: [TranslatePipe],
+  imports: [LoadingState, TranslatePipe],
   styleUrl: './record-type.css',
   template: `
     @let used = store.usages();
     @if (used === null) {
-      <p class="muted">{{ 'ui.common.loading' | t }}</p>
+      <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     } @else if (used.length) {
       <div class="rt-table">
         <table>

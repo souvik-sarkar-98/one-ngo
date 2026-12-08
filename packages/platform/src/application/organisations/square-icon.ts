@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import sharp from 'sharp';
 
 const decodeJpeg = createRequire(import.meta.url)('jpeg-js').decode as (
   jpegData: Buffer,
@@ -7,12 +8,34 @@ const decodeJpeg = createRequire(import.meta.url)('jpeg-js').decode as (
 ) => { width: number; height: number; data: Uint8Array };
 
 /** Sizes the install manifest asks for. Each file is a square PNG of that many pixels. */
-export const INSTALL_ICON_SIZES = [180, 192, 512] as const;
+export const INSTALL_ICON_SIZES = [180, 192, 256, 384, 512] as const;
 
 export type InstallIconSize = (typeof INSTALL_ICON_SIZES)[number];
 
-const BRAND: readonly [number, number, number] = [0x1f, 0x5f, 0x8b];
+/**
+ * `any` fits the logo into the middle 80% of a white square. `maskable` fills the
+ * whole square and keeps the logo inside the 56% that no icon mask can cut: the
+ * mask is a circle of 40% radius, and a square of that side fits inside it.
+ */
+export type InstallIconPurpose = 'any' | 'maskable';
+
+const ANY_FILL = 0.8;
+const MASKABLE_FILL = 0.56;
+
+export function isInstallIconPurpose(value: unknown): value is InstallIconPurpose {
+  return value === 'any' || value === 'maskable';
+}
+
 const WHITE: readonly [number, number, number] = [0xff, 0xff, 0xff];
+
+// The OneNGO mark (web/public/brand/onengo-mark.svg), drawn on its 512-unit grid.
+const MARK_GRID = 512;
+const MARK_TOP: readonly [number, number, number] = [0x2a, 0x74, 0xa6];
+const MARK_BOTTOM: readonly [number, number, number] = [0x17, 0x4b, 0x6e];
+const MARK_DOT: readonly [number, number, number] = [0xf6, 0xb6, 0x4e];
+const RING = { radius: 150, halfStroke: 29, dotRadius: 36, rotate: 20, arc: 50, period: 90, corner: 116 } as const;
+// Largest image this process will decode. The upload limit is 1 MB, so this is generous.
+const MAX_LOGO_PIXELS = 16_000_000;
 
 export function isInstallIconSize(value: number): value is InstallIconSize {
   return (INSTALL_ICON_SIZES as readonly number[]).includes(value);
@@ -27,16 +50,17 @@ interface Rgba {
 /**
  * A square PNG the browser can install. The logo is fitted whole inside the
  * square, on white, so a wide or tall mark is not cropped into a letter.
- * A logo this process cannot read becomes the shared heart. Windows Chrome
+ * A logo this process cannot read becomes the OneNGO mark. Windows Chrome
  * still installs a letter instead of this image; that is a known bug
  * (docs/documents.html#ui-design, Installable and store app).
  */
-export function squareInstallIcon(body: Buffer, mime: string, size: InstallIconSize): Buffer {
-  const logo = decodeLogo(body, mime);
-  return encodePng(logo ? contain(logo, size) : heart(size));
+export async function squareInstallIcon(body: Buffer, mime: string, size: InstallIconSize, purpose: InstallIconPurpose = 'any'): Promise<Buffer> {
+  const logo = await decodeLogo(body, mime);
+  if (purpose === 'maskable') return encodePng(logo ? contain(logo, size, MASKABLE_FILL) : oneNgoMark(size, true));
+  return encodePng(logo ? contain(logo, size, ANY_FILL) : oneNgoMark(size, false));
 }
 
-function decodeLogo(body: Buffer, mime: string): Rgba | null {
+async function decodeLogo(body: Buffer, mime: string): Promise<Rgba | null> {
   try {
     const type = mime.trim().toLowerCase();
     if (type === 'image/png' || (body.length >= 8 && body[0] === 0x89 && body[1] === 0x50)) return decodePng(body);
@@ -45,15 +69,30 @@ function decodeLogo(body: Buffer, mime: string): Rgba | null {
       if (!raw.width || !raw.height) return null;
       return { width: raw.width, height: raw.height, pixels: raw.data };
     }
+    if (isWebp(body)) return await decodeWebp(body);
     return null;
   } catch {
     return null;
   }
 }
 
-/** Fits the whole logo in the middle 80%, which is the maskable safe zone. */
-function contain(logo: Rgba, size: number): Rgba {
-  const inner = Math.max(1, Math.round(size * 0.8));
+function isWebp(body: Buffer): boolean {
+  return body.length >= 12 && body.toString('ascii', 0, 4) === 'RIFF' && body.toString('ascii', 8, 12) === 'WEBP';
+}
+
+/** WebP is decoded by sharp (libvips); the output is raw RGBA, so no further decoding is needed. */
+async function decodeWebp(body: Buffer): Promise<Rgba | null> {
+  const { data, info } = await sharp(body, { limitInputPixels: MAX_LOGO_PIXELS })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  if (!info.width || !info.height || info.channels !== 4) return null;
+  return { width: info.width, height: info.height, pixels: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
+}
+
+/** Fits the whole logo in the middle `fill` of a white square. */
+function contain(logo: Rgba, size: number, fill: number): Rgba {
+  const inner = Math.max(1, Math.round(size * fill));
   const scale = Math.min(inner / logo.width, inner / logo.height);
   const dw = Math.max(1, Math.round(logo.width * scale));
   const dh = Math.max(1, Math.round(logo.height * scale));
@@ -82,22 +121,32 @@ function contain(logo: Rgba, size: number): Rgba {
   return { width: size, height: size, pixels };
 }
 
-/** The shared heart, for an organisation that has no logo the browser can draw. */
-function heart(size: number): Rgba {
+/**
+ * The OneNGO mark, for an organisation that has no logo the browser can draw:
+ * a diagonal brand gradient, four round-ended ring segments and a warm centre dot.
+ * The 180 icon stays square because iOS applies its own corners, and so does
+ * a maskable icon, which the platform masks itself.
+ */
+function oneNgoMark(size: number, square: boolean): Rgba {
   const pixels = new Uint8Array(size * size * 4);
   const samples = 4;
-  const corner = size === 512 || size === 192 ? 0.44 : 0;
-  const mark = size === 512 ? (corner === 0 ? 0.4 : 0.5) : size === 192 ? 0.5 : 0.46;
+  const k = size / MARK_GRID;
+  const corner = square || size === 180 ? 0 : RING.corner * k;
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       let covered = 0;
       const rgb: [number, number, number] = [0, 0, 0];
       for (let sy = 0; sy < samples; sy++) {
         for (let sx = 0; sx < samples; sx++) {
-          const x = ((px + (sx + 0.5) / samples) / size) * 2 - 1;
-          const y = ((py + (sy + 0.5) / samples) / size) * 2 - 1;
-          if (!inSquare(x, y, corner)) continue;
-          const colour = inHeart(x, y, mark) ? WHITE : BRAND;
+          const x = px + (sx + 0.5) / samples;
+          const y = py + (sy + 0.5) / samples;
+          if (!insideRounded(x, y, size, corner)) continue;
+          const dx = x - size / 2;
+          const dy = y - size / 2;
+          let colour: readonly [number, number, number];
+          if (Math.hypot(dx, dy) <= RING.dotRadius * k) colour = MARK_DOT;
+          else if (onRing(dx, dy, k)) colour = WHITE;
+          else colour = mix(MARK_TOP, MARK_BOTTOM, (x + y) / (2 * size));
           covered++;
           rgb[0] += colour[0];
           rgb[1] += colour[1];
@@ -115,17 +164,41 @@ function heart(size: number): Rgba {
   return { width: size, height: size, pixels };
 }
 
-function inSquare(x: number, y: number, r: number): boolean {
-  const dx = Math.max(Math.abs(x) - (1 - r), 0);
-  const dy = Math.max(Math.abs(y) - (1 - r), 0);
+/** Inside a square of the given size whose corners are rounded by `r` pixels. */
+function insideRounded(x: number, y: number, size: number, r: number): boolean {
+  const c = size / 2;
+  const dx = Math.max(Math.abs(x - c) - (c - r), 0);
+  const dy = Math.max(Math.abs(y - c) - (c - r), 0);
   return dx * dx + dy * dy <= r * r;
 }
 
-function inHeart(x: number, y: number, s: number): boolean {
-  const hx = x / s;
-  const hy = -y / s + 0.125;
-  const q = hx * hx + hy * hy - 1;
-  return q * q * q - hx * hx * hy * hy * hy <= 0;
+/**
+ * Inside one of the four round-ended ring segments. Each segment is an arc of
+ * `RING.arc` degrees with a round cap at both ends, so a point is covered when
+ * its distance from the arc is within half the stroke.
+ */
+function onRing(dx: number, dy: number, k: number): boolean {
+  const radius = RING.radius * k;
+  const half = RING.halfStroke * k;
+  const distance = Math.hypot(dx, dy);
+  const angle = (((Math.atan2(dy, dx) * 180) / Math.PI) % 360 + 360) % 360;
+  for (let j = 0; j < 4; j++) {
+    const start = RING.rotate + j * RING.period;
+    const from = (((angle - start) % 360) + 360) % 360;
+    let gap: number;
+    if (from <= RING.arc) gap = Math.abs(distance - radius);
+    else {
+      const past = Math.min(from - RING.arc, 360 - from) * (Math.PI / 180);
+      gap = Math.sqrt(distance * distance + radius * radius - 2 * distance * radius * Math.cos(past));
+    }
+    if (gap <= half) return true;
+  }
+  return false;
+}
+
+function mix(a: readonly [number, number, number], b: readonly [number, number, number], t: number): [number, number, number] {
+  const u = Math.min(1, Math.max(0, t));
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 }
 
 function decodePng(buf: Buffer): Rgba | null {

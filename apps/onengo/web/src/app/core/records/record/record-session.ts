@@ -20,7 +20,7 @@ import {
 import { asSignature, dataUrlBlob, type FileUploader } from '../../fields/files';
 import { peopleSource, type PeopleGateway, type PersonOption, type PersonSuggestion } from '../../people/people';
 import type { Suggestion, SuggestionSource } from '../../ui-logic/autocomplete';
-import { changedOnly, fieldModels, formProblems, fromFormValues, newRecordValues, splitIssues, stepKeys, toFormValues, withDefaults, type FieldModel, type FieldOptions, type FormValues, type Viewer } from './forms';
+import { changedOnly, conditionHolds, fieldModels, formProblems, fromFormValues, newRecordValues, splitIssues, stepKeys, toFormValues, withDefaults, type FieldModel, type FieldOptions, type FormValues, type Viewer } from './forms';
 import { asGatewayError, type RecordsGateway } from '../gateway/gateway';
 import { recordTitle, type DetailSection } from './present';
 import { copyPicked, followPerson, personTitles, pickReference, recordSource, referenceTitles, type PickOption } from './references';
@@ -164,7 +164,8 @@ export class RecordSession {
    * cleared) at once. The server copies again on save.
    */
   pickReference(key: string, picked: RecordView | null): void {
-    this.set({ values: pickReference(this.spec.type, this.snap.values, key, picked) });
+    // The copied values can feed a suggestion (an amount from the donor's monthly donation), so bring those up to date too.
+    this.set({ values: this.withSuggestions(pickReference(this.spec.type, this.snap.values, key, picked)) });
   }
 
   /**
@@ -291,7 +292,17 @@ export class RecordSession {
         : mode?.kind === 'step'
           ? (this.spec.workflow?.transitions.find((t) => t.key === mode.step)?.to ?? record?.status ?? null)
           : (record?.status ?? null);
-    return fieldModels(this.spec.type, keys, data, status, this.viewer(), opts);
+    return fieldModels(this.spec.type, keys, data, status, this.viewer(), { ...opts, from: record?.status ?? null });
+  }
+
+  /**
+   * The create steps the form goes through, as indexes into the list view's steps. A step whose
+   * `visibleWhen` is false for what has been filled in so far is left out, so it is neither shown nor counted.
+   */
+  shownCreateSteps(): number[] {
+    const data = { ...(this.snap.record?.data ?? {}), ...fromFormValues(this.spec.type, this.snap.values) };
+    const status = this.spec.workflow?.initial ?? null;
+    return this.spec.createSteps.flatMap((s, i) => (conditionHolds(s.visibleWhen, data, status, this.viewer()) ? [i] : []));
   }
 
   /** Whether any editable value among `fields` differs from the stored record. */
@@ -349,9 +360,14 @@ export class RecordSession {
     }
   }
 
-  /** Creates a record from the create fields; on a stepper, checks only the current step. */
+  /**
+   * Creates a record from the create fields; on a stepper, checks only the current step. Only the
+   * editable fields are sent: a read-only field, such as one copied from the chosen donor, is filled
+   * in by the server, which refuses a value sent for a field that cannot be changed.
+   */
   create(fields: FieldModel[]): Promise<void> {
-    return this.run(fields, () => createRecord(this.gateway, this.spec, this.snap.values, this.spec.createKeys));
+    const keys = editable(this.fields(this.spec.createKeys));
+    return this.run(fields, () => createRecord(this.gateway, this.spec, this.snap.values, keys));
   }
 
   /** Checks the given fields before moving to the next create step. Returns whether it may move on. */
@@ -470,6 +486,7 @@ export class RecordSession {
       let values = this.snap.values;
       if (this.snap.mode?.kind === 'create' && this.modeKey === modeKey) {
         for (const r of records) for (const f of fields) if (f.type === 'reference' && values[f.key] === r.id) values = copyPicked(this.spec.type, values, f.key, r);
+        if (values !== this.snap.values) values = this.withSuggestions(values);
       }
       this.set({ titles: { ...this.snap.titles, ...titles }, values });
     });

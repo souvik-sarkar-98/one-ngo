@@ -225,7 +225,7 @@ export class SharePanel {
   private readonly box = viewChild.required(Autocomplete);
   readonly accessId = `app-share-access-${nextId++}`;
   readonly endFields = computed<CfFieldDef[]>(() => [
-    { key: 'expiresOn', label: t('ui.share.endsOn'), type: 'date', required: false, readOnly: this.busy(), options: [], hint: t('ui.share.endsOnHint') },
+    { key: 'expiresOn', label: t('ui.share.endsOn'), type: 'date', required: false, readOnly: this.busy(), options: [], hint: t('ui.share.endsOnHint'), placeholder: t('ui.placeholder.selectDate') },
   ]);
   readonly endValues = computed<FormValues>(() => ({ expiresOn: this.expiresOn() }));
   readonly endErrors = computed(() => {

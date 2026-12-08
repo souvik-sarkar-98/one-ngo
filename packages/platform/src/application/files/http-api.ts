@@ -1,5 +1,6 @@
 import type { ExportStarter, FileTransfer, ImportRuns } from './ports/file-ports.js';
 import type { HttpLogger, RequestContext } from '../shared/http-api.js';
+import type { OwnerFiles } from './owner-files.js';
 
 /** Background jobs as the routes read and cancel them. */
 export interface JobsPort {
@@ -29,6 +30,8 @@ export interface TenantExport {
 /** Uploads and downloads, CSV imports and exports, their jobs, storage use and the whole-NGO export. */
 export interface FilesApi {
   files: FileTransfer;
+  /** Files held by login accounts and money accounts, by slot. */
+  owners: OwnerFiles;
   imports: ImportRuns;
   exports: ExportStarter;
   jobs: Pick<JobsPort, 'get' | 'items' | 'cancel'>;

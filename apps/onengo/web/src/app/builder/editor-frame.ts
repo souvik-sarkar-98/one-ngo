@@ -1,9 +1,10 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { EDITOR_TABS, frameTab, type EditorTab } from '../core/builder/address';
 import { canDelete, canTurnOff } from '../core/builder/catalogue';
 import { summarySections } from '../core/builder/summary';
+import { HOME_PAGE } from '../core/pages';
 import { formatDate, t } from '../core/i18n/i18n';
 import { DEFINITION_KINDS, type DefinitionKind } from '../core/models';
 import type { RowView } from '../core/rows';
@@ -28,7 +29,7 @@ import { JsonEditor } from './json-editor';
  */
 @Component({
   selector: 'app-editor-frame',
-  imports: [Btn, NgComponentOutlet, TranslatePipe, ChipFilterBar, RowMenu, TableRows, MobileFormSheet, ListDetailSections, JsonEditor, NoticeFocus, PageBack, PageFrame],
+  imports: [LoadingState, Btn, NgComponentOutlet, TranslatePipe, ChipFilterBar, RowMenu, TableRows, MobileFormSheet, ListDetailSections, JsonEditor, NoticeFocus, PageBack, PageFrame],
   providers: [BuilderStore],
   styleUrl: './builder.css',
   template: `
@@ -38,9 +39,19 @@ import { JsonEditor } from './json-editor';
         <div class="notice error">{{ 'ui.builder.loadOneFailed' | t }}</div>
       } @else if (s?.missing) {
         <div class="notice info">
-          {{ 'ui.builder.missing' | t }}
+          @if (isHomeMissing()) {
+            <span>{{ 'ui.builder.homeMissing' | t }}</span>
+            @if (store.canPublish()) {
+              <button appBtn="primary" size="sm" type="button" (click)="store.startHome()">{{ 'ui.builder.homeStart' | t }}</button>
+            }
+          } @else {
+            {{ 'ui.builder.missing' | t }}
+          }
           <button appBtn size="sm" type="button" (click)="store.backToCatalogue()">{{ 'ui.builder.backToCatalogue' | t }}</button>
         </div>
+        @if (store.startError()) {
+          <div class="notice error" role="alert">{{ store.startError() }}</div>
+        }
       } @else if (s && !s.loading && s.detail) {
         <header class="builder-head">
           <app-page-back />
@@ -111,7 +122,7 @@ import { JsonEditor } from './json-editor';
                   <app-chip-filter-bar [chips]="changeChips()" [activeId]="s.changesAgainst" (chipSelect)="store.showChanges($any($event))" />
                 }
                 @if (s.changesLoading) {
-                  <p class="muted">{{ 'ui.common.loading' | t }}</p>
+                  <app-loading-state showLabel [label]="'ui.common.loading' | t" />
                 } @else if (s.changes; as ch) {
                   @if (ch.lines.length) {
                     <ul class="builder-lines">@for (line of ch.lines; track $index) { <li>{{ line }}</li> }</ul>
@@ -175,7 +186,7 @@ import { JsonEditor } from './json-editor';
       } @else if (s?.error) {
         <div class="notice error" role="alert" appNotice appNoticeError>{{ s?.error }}</div>
       } @else {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       }
     </app-page-frame>
   `,
@@ -187,6 +198,8 @@ export class EditorFrame {
 
   readonly knownKind = computed(() => (DEFINITION_KINDS as readonly string[]).includes(this.kind()));
   readonly kindLabel = computed(() => (this.knownKind() ? kindName(this.kind() as DefinitionKind) : ''));
+  /** The Home page before its first draft: it is built in, so the notice offers to start it. */
+  readonly isHomeMissing = computed(() => this.kind() === 'page' && this.key() === HOME_PAGE);
   readonly editor = computed(() => (this.knownKind() ? visualEditor(this.kind() as DefinitionKind) : null));
   readonly tabs = computed(() => EDITOR_TABS.map((id) => ({ id, label: t(`ui.builder.tabs.${id}`) })));
   readonly tab = computed(() => frameTab(this.store.address().tab));

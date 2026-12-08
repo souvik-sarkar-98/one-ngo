@@ -97,6 +97,8 @@ describe('production server bundle', () => {
       PUBLIC_BASE_URL: base,
       WEB_ROOT: work,
       BREACHED_PASSWORD_CHECK: 'off',
+      // No module ships by default; name the one this test expects to see published.
+      SHIPPED_MODULES: 'donations',
     };
     const roleUrl = (role: string) => {
       const value = new URL(databaseUrl);

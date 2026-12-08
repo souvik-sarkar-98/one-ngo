@@ -1,4 +1,4 @@
-import { t } from '../../i18n/i18n';
+import { enterPlaceholder, selectPlaceholder, t } from '../../i18n/i18n';
 import type { FieldDef, RecordQueryBody, RecordView } from '../../models';
 import { recordActions } from '../record/actions';
 import { fromFormValues, type FormValues, type Viewer } from '../record/forms';
@@ -136,12 +136,12 @@ export function operationFields(spec: ListSpec, op: BulkOperation, values: FormV
       return byKey(spec.editKeys, false);
     case 'share':
       return [
-        { key: 'shareWith', label: t('ui.bulk.shareWith'), type: 'choice', required: true, choices: SHARE_WITH.map((v) => ({ value: v, label: t(`ui.bulk.${v}`) })) },
+        { key: 'shareWith', label: t('ui.bulk.shareWith'), type: 'choice', placeholder: selectPlaceholder('ui.bulk.shareWith'), required: true, choices: SHARE_WITH.map((v) => ({ value: v, label: t(`ui.bulk.${v}`) })) },
         values['shareWith'] === 'role'
-          ? { key: 'role', label: t('ui.bulk.role'), type: 'text', required: true }
-          : { key: 'person', label: t('ui.bulk.user'), type: 'person', required: true },
-        { key: 'access', label: t('ui.bulk.access'), type: 'choice', required: true, choices: (['read', 'edit'] as const).map((v) => ({ value: v, label: t(`ui.bulk.${v}`) })) },
-        { key: 'expiresAt', label: t('ui.bulk.until'), type: 'date' },
+          ? { key: 'role', label: t('ui.bulk.role'), type: 'text', placeholder: enterPlaceholder('ui.bulk.role'), required: true }
+          : { key: 'person', label: t('ui.bulk.user'), type: 'person', placeholder: selectPlaceholder('ui.bulk.user'), required: true },
+        { key: 'access', label: t('ui.bulk.access'), type: 'choice', placeholder: selectPlaceholder('ui.bulk.access'), required: true, choices: (['read', 'edit'] as const).map((v) => ({ value: v, label: t(`ui.bulk.${v}`) })) },
+        { key: 'expiresAt', label: t('ui.bulk.until'), type: 'date', placeholder: t('ui.placeholder.selectDate') },
       ];
     case 'export':
       return [];

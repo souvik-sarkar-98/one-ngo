@@ -20,6 +20,7 @@ const ADMIN_AREAS: Routes = [
   { path: 'connectors/:key', canActivate: [may('connectors')], loadComponent: () => import('./connectors/connector.screen').then((m) => m.ConnectorScreen) },
   { path: 'api-keys', canActivate: [may('apiKeys')], loadComponent: () => import('./api-keys/api-keys.screen').then((m) => m.ApiKeysScreen) },
   { path: 'jobs', canActivate: [may('jobs')], loadComponent: () => import('./jobs/jobs.screen').then((m) => m.JobsScreen) },
+  { path: 'outbox', canActivate: [may('outbox')], loadComponent: () => import('./outbox/outbox.screen').then((m) => m.OutboxScreen) },
   { path: 'audit', canActivate: [may('audit')], loadComponent: () => import('./audit/audit.screen').then((m) => m.AuditScreen) },
   { path: 'recycle-bin', canActivate: [may('recordBin')], loadComponent: () => import('./recycle-bin/recycle-bin.screen').then((m) => m.RecycleBinScreen) },
   // Migration explains a refusal on its own screen rather than sending the person back to Administration.

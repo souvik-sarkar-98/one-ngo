@@ -43,7 +43,7 @@ function readState(): InstallState {
 
 const DEFAULT_APPLE_TOUCH_ICON = '/icons/apple-touch-icon.png';
 
-/** The apple-touch-icon address: the organisation logo, or the shared heart when it has none. */
+/** The apple-touch-icon address: the organisation logo, or the OneNGO mark when it has none. */
 export function appleTouchHref(logoUrl: string | null | undefined): string {
   const value = logoUrl?.trim() ?? '';
   if (value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\')) return value;
@@ -52,7 +52,7 @@ export function appleTouchHref(logoUrl: string | null | undefined): string {
 
 /**
  * Safari reads this link, not the manifest, when adding the page to the home screen.
- * A null logo restores the shared heart.
+ * A null logo restores the OneNGO mark.
  */
 export function pointAppleTouchIcon(logoUrl: string | null | undefined): void {
   let link = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
@@ -62,6 +62,35 @@ export function pointAppleTouchIcon(logoUrl: string | null | undefined): void {
     document.head.append(link);
   }
   link.href = appleTouchHref(logoUrl);
+}
+
+const ORGANISATION_CODE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** The install manifest address for an organisation code, or null when the code is not a sign-in code. */
+export function manifestHref(code: string | null | undefined): string | null {
+  const value = code?.trim().toLowerCase() ?? '';
+  return ORGANISATION_CODE.test(value) ? `/api/auth/organisations/${encodeURIComponent(value)}/manifest.webmanifest` : null;
+}
+
+/**
+ * Points the page's manifest link at the signed-in organisation, so the install
+ * from Settings carries that organisation's name and logo even when the page
+ * loaded before the code was known. A null code removes the link.
+ */
+export function pointManifest(code: string | null | undefined): void {
+  const href = manifestHref(code);
+  let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (!href) {
+    link?.remove();
+    return;
+  }
+  if (link && link.getAttribute('href') === href) return;
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'manifest';
+    document.head.append(link);
+  }
+  link.href = href;
 }
 
 /** The instructions to show when this browser has no install dialog. */

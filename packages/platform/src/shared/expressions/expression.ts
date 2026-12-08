@@ -303,6 +303,22 @@ function nameWords(v: unknown): string[] {
   return typeof v === 'string' ? v.split(/\s+/).filter(Boolean) : [];
 }
 
+/** The year and month (1-12) of a date given as YYYY-MM-DD, null for a blank value. */
+function monthOf(v: unknown, fn: string): { year: number; month: number } | null {
+  if (v === null || v === undefined || v === '') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
+  if (m) {
+    const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day) return { year, month };
+  }
+  throw new ExpressionError(`${fn} needs a date`);
+}
+
+const dateText = (year: number, month: number, day: number): string => `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 const FUNCTIONS: Record<string, (...args: unknown[]) => unknown> = {
   len: (v) => (typeof v === 'string' || Array.isArray(v) ? v.length : 0),
   isEmpty: (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0),
@@ -335,6 +351,38 @@ const FUNCTIONS: Record<string, (...args: unknown[]) => unknown> = {
     const t = Date.parse(String(d));
     if (Number.isNaN(t)) throw new ExpressionError('addDays needs a date');
     return new Date(t + num(n, 'addDays') * 86_400_000).toISOString().slice(0, 10);
+  },
+  startOfMonth: (d) => {
+    const p = monthOf(d, 'startOfMonth');
+    return p ? dateText(p.year, p.month, 1) : null;
+  },
+  endOfMonth: (d) => {
+    const p = monthOf(d, 'endOfMonth');
+    return p ? dateText(p.year, p.month, new Date(Date.UTC(p.year, p.month, 0)).getUTCDate()) : null;
+  },
+  monthNames: (from, to) => {
+    const a = monthOf(from, 'monthNames');
+    if (!a) return null;
+    const b = monthOf(to, 'monthNames') ?? a;
+    const names: string[] = [];
+    let year = a.year;
+    let month = a.month;
+    while (year * 12 + month <= b.year * 12 + b.month) {
+      names.push(`${MONTH_NAMES[month - 1]!} ${year}`);
+      if (month === 12) {
+        month = 1;
+        year += 1;
+      } else {
+        month += 1;
+      }
+    }
+    return names.join(', ');
+  },
+  monthCount: (from, to) => {
+    const a = monthOf(from, 'monthCount');
+    if (!a) return null;
+    const b = monthOf(to, 'monthCount') ?? a;
+    return Math.max(0, b.year * 12 + b.month - (a.year * 12 + a.month) + 1);
   },
   text: (v) => (v === null || v === undefined ? '' : String(v)),
   number: (v) => (v === null || v === undefined || v === '' ? null : Number(v)),
@@ -495,6 +543,10 @@ const RETURNS: Record<string, ValueType> = {
   now: 'text',
   daysBetween: 'number',
   addDays: 'date',
+  monthNames: 'text',
+  monthCount: 'number',
+  startOfMonth: 'date',
+  endOfMonth: 'date',
   text: 'text',
   number: 'number',
   sum: 'number',

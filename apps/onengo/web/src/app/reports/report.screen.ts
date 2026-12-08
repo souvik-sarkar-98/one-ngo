@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { t } from '../core/i18n/i18n';
 import type { FormValues } from '../core/records/record/forms';
 import { Api, ApiError } from '../services/api';
@@ -49,7 +49,7 @@ interface PublishedFile {
  */
 @Component({
   selector: 'app-report-screen',
-  imports: [Btn, PageFrame, TranslatePipe, ScreenHeading, ListCreateSheet, CreateButton],
+  imports: [LoadingState, Btn, PageFrame, TranslatePipe, ScreenHeading, ListCreateSheet, CreateButton],
   styleUrls: ['../ui/styles/na-list-dashboard.css', '../ui/styles/title-action.css'],
   styles: `
     :host { display: block; }
@@ -77,7 +77,7 @@ interface PublishedFile {
       @if (error()) {
         <div class="notice error" role="alert">{{ error() }}</div>
       } @else if (loading()) {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (report(); as item) {
         <p class="muted report__format">{{ (item.format === 'excel' ? 'ui.reports.formatExcel' : 'ui.reports.formatPdf') | t }}</p>
         @if (justPublished()) {

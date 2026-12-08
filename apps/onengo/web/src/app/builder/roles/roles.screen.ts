@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { roleKey } from '../../core/builder/permission-grid';
 import { t } from '../../core/i18n/i18n';
 import type { RowView } from '../../core/rows';
@@ -14,7 +14,7 @@ import { RolesStore } from './roles-store';
 /** Builder › Roles: every role with its member count; who has a role is managed in Administration. */
 @Component({
   selector: 'app-roles-screen',
-  imports: [Btn, TranslatePipe, TableRows, InfiniteListRow, MobileFormSheet, PageBack, PageFrame],
+  imports: [LoadingState, Btn, TranslatePipe, TableRows, InfiniteListRow, MobileFormSheet, PageBack, PageFrame],
   providers: [RolesStore],
   styleUrl: '../builder.css',
   template: `
@@ -33,7 +33,7 @@ import { RolesStore } from './roles-store';
       @if (store.message()) { <div class="notice ok" role="status">{{ store.message() }}</div> }
 
       @if (store.loading()) {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (store.narrow()) {
         <div class="builder-cards">
           @for (r of store.rows(); track r.id) {
@@ -57,7 +57,7 @@ import { RolesStore } from './roles-store';
         (save)="store.create(name())">
         <div class="field">
           <label for="new-role">{{ 'ui.builder.roles.name' | t }}</label>
-          <input id="new-role" [value]="name()" (input)="name.set($any($event.target).value)" />
+          <input [placeholder]="'ui.placeholder.enterRoleName' | t" id="new-role" [value]="name()" (input)="name.set($any($event.target).value)" />
           @if (newKey()) { <div class="help">{{ 'ui.builder.keyHint' | t: { key: newKey() } }}</div> }
         </div>
         @if (store.createError()) { <div class="error" role="alert">{{ store.createError() }}</div> }

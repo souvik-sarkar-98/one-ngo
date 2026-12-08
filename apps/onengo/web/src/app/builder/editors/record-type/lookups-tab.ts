@@ -29,19 +29,19 @@ import { Btn } from '@onengo/web-kit';
         @if (selected(); as l) {
           <div class="field">
             <label for="lookup-key">{{ 'ui.builder.key' | t }}</label>
-            <input id="lookup-key" class="rt-code" [value]="l.key" (change)="store.renameLookup(l.key, text($event))" />
+            <input [placeholder]="'ui.placeholder.enterKey' | t" id="lookup-key" class="rt-code" [value]="l.key" (change)="store.renameLookup(l.key, text($event))" />
           </div>
           <div class="field">
             <label for="lookup-connector">{{ 'ui.builder.recordType.lookupConnector' | t }}</label>
             @if (connectorOptions().length) {
               <select id="lookup-connector" (change)="set(l.key, { connector: text($event) })">
-                <option value="" [selected]="!l.connector">—</option>
+                <option value="" disabled [selected]="!l.connector">{{ 'ui.placeholder.selectConnector' | t }}</option>
                 @for (c of connectorOptions(); track c) {
                   <option [value]="c" [selected]="c === l.connector">{{ c }}</option>
                 }
               </select>
             } @else {
-              <input id="lookup-connector" class="rt-code" required [value]="l.connector" (input)="set(l.key, { connector: text($event) })" />
+              <input [placeholder]="'ui.placeholder.enterConnector' | t" id="lookup-connector" class="rt-code" required [value]="l.connector" (input)="set(l.key, { connector: text($event) })" />
             }
             <div class="help">{{ 'ui.builder.recordType.lookupConnectorHint' | t }}</div>
           </div>
@@ -57,13 +57,14 @@ import { Btn } from '@onengo/web-kit';
             @for (m of mapRows(l); track m.field) {
               <div class="rt-choice">
                 <select [attr.aria-label]="'ui.builder.recordType.lookupField' | t" (change)="setValue(l.key, m.field, { field: text($event), value: m.value })">
+                  <option value="" disabled [selected]="!m.field">{{ 'ui.placeholder.selectField' | t }}</option>
                   @for (f of store.fields(); track f.key) {
                     @if (f.key === m.field || !(f.key in l.map || l.inputs.includes(f.key))) {
                       <option [value]="f.key" [selected]="f.key === m.field">{{ f.label || f.key }}</option>
                     }
                   }
                 </select>
-                <input class="rt-code" [attr.aria-label]="'ui.builder.recordType.lookupValue' | t" [value]="m.value" (input)="setValue(l.key, m.field, { field: m.field, value: text($event) })" />
+                <input [placeholder]="'ui.placeholder.enterValue' | t" class="rt-code" [attr.aria-label]="'ui.builder.recordType.lookupValue' | t" [value]="m.value" (input)="setValue(l.key, m.field, { field: m.field, value: text($event) })" />
                 <button appBtn="danger" size="sm" type="button" [attr.aria-label]="'ui.common.remove' | t" (click)="store.edit(removeValue(l.key, m.field))">✕</button>
               </div>
             }

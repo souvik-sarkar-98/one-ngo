@@ -80,6 +80,14 @@ export interface TransferInput {
   reference?: string;
   /** Why the sending account may go below zero although it does not allow that. Kept on the audit trail. */
   overrideReason?: string;
+  /** The transfer's evidence file, at most one: a file the person uploaded for it, or one they may share. */
+  evidenceFileIds?: string[];
+}
+
+/** The evidence file of a transfer: checked before the transfer is posted, then linked to it. */
+export interface TransferEvidenceFiles {
+  check(tx: Tx, ctx: TenantContext, raw: unknown): Promise<string[]>;
+  attach(tx: Tx, ctx: TenantContext, transferId: string, ids: string[]): Promise<void>;
 }
 
 /**
@@ -92,6 +100,7 @@ export class MoneyAccountService {
     private readonly transactions: TransactionManager,
     private readonly store: MoneyAccountStore,
     private readonly ledger: LedgerService,
+    private readonly evidence: TransferEvidenceFiles,
   ) {}
 
   async open(ctx: TenantContext, input: OpenAccountInput): Promise<MoneyAccount> {
@@ -241,6 +250,7 @@ export class MoneyAccountService {
       if (!from.allowNegative && toPaise(from.balance) < paise && !reason) {
         throw ruleViolation(`${from.name} has only ${from.balance} available.`);
       }
+      const evidenceIds = await this.evidence.check(tx, ctx, input.evidenceFileIds);
       const journalEntryId = await this.ledger.post(tx, ctx.actor, {
         date: input.date,
         overdraftReason: reason,
@@ -263,6 +273,7 @@ export class MoneyAccountService {
         },
         { from: from.key, to: to.key },
       );
+      await this.evidence.attach(tx, ctx, transferId, evidenceIds);
       return { transferId, journalEntryId };
     });
   }
