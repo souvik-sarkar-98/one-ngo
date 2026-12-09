@@ -8,7 +8,7 @@ import { ANOTHER_ORGANISATION } from '../core/organisation/sign-in';
 import { Btn, safeNext } from '@onengo/web-kit';
 import { organisationLogo } from '../core/shell/shell';
 import { applyTheme } from '../core/theme';
-import { pointAppleTouchIcon, pointManifest } from '../pwa/install';
+import { pointAppleTitle, pointAppleTouchIcon, pointManifest } from '../pwa/install';
 import { ApiError } from '../services/api';
 import { TranslatePipe } from '../services/i18n';
 import { Session } from '../services/session';
@@ -270,6 +270,7 @@ export class SignInPage {
       const found = await this.store.organisationFor(code);
       if (found === 'not-found') {
         pointAppleTouchIcon(null);
+        pointAppleTitle(null);
         pointManifest(null);
         this.paintTheme(null);
         this.orgState.set('not-found');
@@ -282,6 +283,7 @@ export class SignInPage {
       const logo = organisationLogo(found.logoUrl);
       this.logo.set(logo);
       pointAppleTouchIcon(logo ? `/api/auth/organisations/${found.code}/icon/180` : null);
+      pointAppleTitle(found.displayName);
       pointManifest(found.code);
       this.paintTheme(found);
       this.title.setTitle(browserTitle(found.displayName));

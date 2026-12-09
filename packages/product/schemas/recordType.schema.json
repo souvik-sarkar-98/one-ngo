@@ -18,7 +18,7 @@
       "description": "How records are numbered",
       "properties": {
         "sequence": { "$ref": "#/definitions/key", "description": "Counter the numbers come from" },
-        "format": { "type": "string", "minLength": 1, "description": "Tokens: {seq}, {seq:5}, {fy}, {period}" },
+        "format": { "type": "string", "minLength": 1, "description": "Tokens: {seq}, {seq:5}, {fy}, {period}, {rand:N} for N random digits, {alpha:N} for N random capital letters. Keep {seq} so each number stays unique" },
         "reset": { "enum": ["fiscal_year", "never"], "description": "Start again from 1 each financial year, or never" }
       }
     },

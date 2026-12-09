@@ -79,13 +79,14 @@ describe('organisation install manifest', () => {
     expect(icons[0]).toBe('/api/auth/organisations/asha/icon/192?v=2&i=4');
   });
 
-  it('uses the organisation code when the display name is too long for a home screen', () => {
+  it('keeps the organisation name as the home-screen label even when it is long, never the code', () => {
     const manifest = organisationManifest({
       code: 'asha',
       displayName: 'Asha Charitable Foundation',
       theme: null,
     });
-    expect(manifest['short_name']).toBe('asha');
+    expect(manifest['name']).toBe('Asha Charitable Foundation');
+    expect(manifest['short_name']).toBe('Asha Charitable Foundation');
     expect(manifest['theme_color']).toBe('#1f5f8b');
   });
 

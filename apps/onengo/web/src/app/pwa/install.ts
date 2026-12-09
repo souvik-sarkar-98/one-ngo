@@ -64,6 +64,29 @@ export function pointAppleTouchIcon(logoUrl: string | null | undefined): void {
   link.href = appleTouchHref(logoUrl);
 }
 
+const DEFAULT_APPLE_TITLE = 'OneNGO';
+
+/** The name iPhone gives the home-screen icon: the organisation's name, or the product name when there is none. */
+export function appleTitle(name: string | null | undefined): string {
+  const value = name?.trim() ?? '';
+  return value || DEFAULT_APPLE_TITLE;
+}
+
+/**
+ * Safari reads this meta tag, not the page title, for the home-screen label
+ * when it is present. Without it iPhone uses `<title>`, which carries
+ * `| OneNGO` on every page. A null name restores the product name.
+ */
+export function pointAppleTitle(name: string | null | undefined): void {
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'apple-mobile-web-app-title';
+    document.head.append(meta);
+  }
+  meta.content = appleTitle(name);
+}
+
 const ORGANISATION_CODE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** The install manifest address for an organisation code, or null when the code is not a sign-in code. */

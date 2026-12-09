@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { appleTouchHref, beginInstall, installHelp, installOffer, installState, isIos } from '../../../../../apps/onengo/web/src/app/pwa/install';
+import { appleTitle, appleTouchHref, beginInstall, installHelp, installOffer, installState, isIos } from '../../../../../apps/onengo/web/src/app/pwa/install';
+
+describe('iPhone home-screen title', () => {
+  it('uses the organisation name, and the product name when there is none', () => {
+    expect(appleTitle('Nabarun Foundation')).toBe('Nabarun Foundation');
+    expect(appleTitle('  Asha Trust  ')).toBe('Asha Trust');
+    expect(appleTitle(null)).toBe('OneNGO');
+    expect(appleTitle('   ')).toBe('OneNGO');
+  });
+});
 
 describe('install link', () => {
   it('hides the link once the app is installed', () => {

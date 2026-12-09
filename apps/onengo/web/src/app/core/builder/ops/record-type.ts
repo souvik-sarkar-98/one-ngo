@@ -109,7 +109,7 @@ export function setNumbering(b: RecordTypeDef, numbering: RecordTypeDef['numberi
 /** Why a number format cannot be used, or null. */
 export function numberFormatProblem(format: string): string | null {
   if (!/\{seq(?::\d+)?\}/.test(format)) return t('ui.builder.recordType.needsSeq', { token: '{seq}' });
-  const unknown = format.match(/\{(?!(?:seq(?::\d+)?|fy|period)\})[^}]*\}/);
+  const unknown = format.match(/\{(?!(?:seq(?::\d+)?|fy|period|rand(?::\d+)?|alpha(?::\d+)?)\})[^}]*\}/);
   return unknown ? t('ui.builder.recordType.unknownToken', { token: unknown[0] }) : null;
 }
 

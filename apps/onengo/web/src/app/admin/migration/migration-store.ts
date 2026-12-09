@@ -62,6 +62,7 @@ import {
   type FileDraft,
   type ImportKind,
   type MigrationColumn,
+  type MigrationLogLine,
   type MigrationSnapshot,
   type MigrationSource,
   type MigrationStep,
@@ -377,6 +378,48 @@ export class MigrationStore extends AdminBase {
     const job = this.snap().job;
     return job?.total ? Math.min(100, Math.round((job.progress / job.total) * 100)) : 0;
   });
+  /** What the server is doing now, for the running check or run; empty until it reports. */
+  readonly activity = computed(() => this.snap().job?.result?.live?.activity ?? '');
+  /** The check's log, newest first, kept after the check ends (the log box draws from the bottom up, so the newest stays in view). */
+  readonly checkLogLines = computed<MigrationLogLine[]>(() => [...(this.snap().checkLog?.log ?? [])].reverse());
+  /** The run's log, newest first, kept after the run ends. */
+  readonly runLogLines = computed<MigrationLogLine[]>(() => [...(this.snap().runLog?.log ?? [])].reverse());
+
+  /** The problems dialog: open, and the file it is limited to (null lists every file). */
+  readonly problemsOpen = signal(false);
+  readonly problemsSource = signal<string | null>(null);
+
+  /** Opens the problems of the check; a file id limits the list to that file. */
+  openProblems(sourceId?: string): void {
+    this.problemsSource.set(sourceId ?? null);
+    this.problemsOpen.set(true);
+  }
+
+  closeProblems(): void {
+    this.problemsOpen.set(false);
+  }
+
+  /** The problems the dialog lists. */
+  readonly shownProblems = computed(() => {
+    const all = this.snap().profile?.check?.problems ?? [];
+    const id = this.problemsSource();
+    return id ? all.filter((p) => p.sourceId === id) : all;
+  });
+
+  /** Rows with problems that the list does not show (it keeps the first of the check). */
+  readonly problemsMore = computed(() => {
+    const c = this.snap().profile?.check;
+    if (!c) return 0;
+    const id = this.problemsSource();
+    const invalid = id ? c.sources.filter((s) => s.sourceId === id).reduce((n, s) => n + s.invalid, 0) : c.invalid;
+    return Math.max(0, invalid - this.shownProblems().length);
+  });
+
+  /** The time of day of a log line. */
+  time(at: string): string {
+    const d = new Date(at);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString();
+  }
 
   readonly books = signal<BooksInput>({});
   readonly balance = computed(() => booksBalance(this.books().lines ?? []));

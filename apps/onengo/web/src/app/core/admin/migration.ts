@@ -182,6 +182,8 @@ export interface MigrationCheck {
   problems: MigrationProblem[];
   warnings: MigrationWarning[];
   checkedAt: string;
+  /** The job that made this check, so its log can be read after it ends. */
+  jobId?: string;
 }
 
 export interface ProfileSummary {
@@ -235,6 +237,20 @@ export interface AttachmentQuery {
   offset?: number;
 }
 
+/** One line of the server's live log of a check or a run. */
+export interface MigrationLogLine {
+  /** ISO time the server wrote it. */
+  at: string;
+  message: string;
+  level: 'info' | 'warn' | 'error';
+}
+
+/** What the server is doing now and its latest log lines, oldest first; present while the job runs. */
+export interface MigrationLive {
+  activity?: string;
+  log?: MigrationLogLine[];
+}
+
 export interface MigrationJob {
   id: string;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
@@ -242,6 +258,8 @@ export interface MigrationJob {
   total: number | null;
   error: string | null;
   cancelRequested: boolean;
+  /** `live` while the job runs (and after it stopped without a result); a finished job holds its own result. */
+  result?: { live?: MigrationLive } | null;
 }
 
 /** What the data migration screens need from the server. The only implementation that talks HTTP is `httpMigrationGateway`. */
@@ -953,14 +971,18 @@ export interface MigrationSnapshot {
   upload: { done: number; total: number } | null;
   /** Attachments the last batch could not add, each with the reason. */
   refused: { name: string; message: string }[];
+  /** The check's log, kept after the check ends. Null until the server reports one. */
+  checkLog: MigrationLive | null;
+  /** The run's log, kept after the run ends. Null until the server reports one. */
+  runLog: MigrationLive | null;
 }
 
-const POLL_MS = 1500;
+const POLL_MS = 1000;
 const FINISHED = new Set<MigrationJob['status']>(['done', 'failed', 'cancelled']);
 
 /** Data migration screens: the profiles, the open profile, every change to it, and the run's progress while it runs. */
 export class MigrationSession {
-  readonly state = new Snapshots<MigrationSnapshot>({ list: [], profile: null, job: null, loading: false, busy: false, error: '', issues: [], message: '', attachmentList: null, upload: null, refused: [] });
+  readonly state = new Snapshots<MigrationSnapshot>({ list: [], profile: null, job: null, loading: false, busy: false, error: '', issues: [], message: '', attachmentList: null, upload: null, refused: [], checkLog: null, runLog: null });
   private timer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
 
@@ -988,8 +1010,9 @@ export class MigrationSession {
     this.state.set({ loading: true, error: '', issues: [] });
     try {
       const profile = await this.gateway.get(id);
-      this.state.set({ profile, loading: false });
+      this.state.set({ profile, loading: false, job: null, checkLog: null, runLog: null });
       this.follow(profile);
+      void this.loadFinishedLogs(profile);
     } catch (e) {
       this.state.set({ loading: false, error: asGatewayError(e, t('ui.common.loadFailed')).message });
     }
@@ -1133,7 +1156,8 @@ export class MigrationSession {
 
   /**
    * While the profile runs, or a check of it is pending, reads the job and the profile again until the job ends.
-   * A run's job is shown as its progress; a check's job only moves the profile on when it ends.
+   * The job of a run or of a check is kept in the state as it is read, for its progress and live log; a check's
+   * job moves the profile on when it ends.
    */
   private follow(profile: MigrationProfile): void {
     if (this.timer) clearTimeout(this.timer);
@@ -1141,12 +1165,16 @@ export class MigrationSession {
     const running = profile.status === 'running';
     const jobId = running ? profile.jobId : profile.checkJobId;
     if (!jobId || this.disposed) return;
+    // The job of an earlier check or run is not this one's progress, and its log is not this one's.
+    if (this.state.value.job && this.state.value.job.id !== jobId) this.state.set(running ? { job: null, runLog: null } : { job: null, checkLog: null });
     const tick = async () => {
       this.timer = null;
       if (this.disposed || this.state.value.profile?.id !== profile.id) return;
       try {
         const job = await this.gateway.job(jobId);
-        if (running) this.state.set({ job });
+        // A finished job keeps its log in its result; a read that has none leaves the log already kept.
+        const live = job.result?.live;
+        this.state.set({ job, ...(live ? (running ? { runLog: live } : { checkLog: live }) : {}) });
         if (FINISHED.has(job.status)) {
           const latest = await this.gateway.get(profile.id);
           this.state.set({ profile: latest });
@@ -1163,6 +1191,21 @@ export class MigrationSession {
       if (!this.disposed) this.timer = this.schedule(() => void tick(), POLL_MS);
     };
     this.timer = this.schedule(() => void tick(), 0);
+  }
+
+  /** A check or run that already ended: read its job once, for the log it kept. */
+  private async loadFinishedLogs(profile: MigrationProfile): Promise<void> {
+    const take = async (jobId: string, key: 'checkLog' | 'runLog') => {
+      try {
+        const live = (await this.gateway.job(jobId)).result?.live;
+        if (!live || this.disposed || this.state.value.profile?.id !== profile.id) return;
+        this.state.set({ [key]: live });
+      } catch {
+        // The log is only an extra; the result stands without it.
+      }
+    };
+    if (profile.check?.jobId && !profile.checkJobId) await take(profile.check.jobId, 'checkLog');
+    if (profile.jobId && profile.status !== 'running') await take(profile.jobId, 'runLog');
   }
 
   /** Reads the profile (its totals and status changed) and the first page of attachments again. */

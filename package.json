@@ -51,6 +51,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
     "playwright": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",

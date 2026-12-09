@@ -252,7 +252,9 @@ export class ScriptPool {
     slot.current = p;
     slot.startedAt = performance.now();
     slot.worker.ref();
-    slot.killTimer = setTimeout(() => this.overrun(slot, p), Math.max(0, p.task.timeoutMs + this.graceMs));
+    // On a busy main thread this timer is overdue together with the worker's reply, and timers run before messages.
+    // Waiting one turn of the event loop lets a reply that has already arrived win over a late timer.
+    slot.killTimer = setTimeout(() => setImmediate(() => this.overrun(slot, p)), Math.max(0, p.task.timeoutMs + this.graceMs));
     slot.worker.postMessage({ ...p.task, id: p.id } satisfies WorkerTask);
   }
 

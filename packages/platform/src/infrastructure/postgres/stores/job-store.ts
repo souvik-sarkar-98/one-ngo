@@ -221,6 +221,22 @@ export class PostgresJobStore implements JobStore {
     });
   }
 
+  async saveLive(jobId: string, live: JobData, progress: number | null, total: number | null): Promise<void> {
+    await this.db.asSystem((tx) =>
+      typed(tx)
+        .updateTable('job')
+        .set((eb) => ({
+          result: JSON.stringify({ live }),
+          progress: eb.fn.coalesce(eb.val(progress), 'progress'),
+          total: eb.fn.coalesce(eb.val(total), 'total'),
+          locked_until: LEASE_END,
+        }))
+        .where('id', '=', jobId)
+        .where('status', '=', 'running')
+        .execute(),
+    );
+  }
+
   finish(jobId: string, status: 'done' | 'failed' | 'cancelled', result: string | null, error: string | null): Promise<JobRow | undefined> {
     return this.db.asSystem((tx) =>
       typed(tx)

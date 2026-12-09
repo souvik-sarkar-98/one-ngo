@@ -102,6 +102,42 @@ describe('background jobs', () => {
     expect((await runner.get(w.as(w.ngoA, owner), created.id)).progress).toBe(4);
   });
 
+  it('show what a batch reports while the job runs: progress, the line it is on, and a log that survives a resume', async () => {
+    const runner = new JobRunner(new PostgresJobStore(w.platform.db), { autoRun: false });
+    runner.register<{ n: number }, { next?: number }>('reporting', {
+      label: 'Reporting',
+      batchSize: 1,
+      async run({ input, state, report }) {
+        const next = (state.next ?? 0) + 1;
+        report({ progress: next - 1, total: input.n, activity: `Working on step ${next}`, log: `Started step ${next}` });
+        if (next === 2) report({ log: { message: 'Step 2 is slow', level: 'warn' } });
+        if (next >= input.n) throw new Error(`step ${next} broke`);
+        return { state: { next }, progress: next, total: input.n, done: false };
+      },
+    });
+    const created = await runner.create(w.as(w.ngoA, owner), 'reporting', { n: 3 });
+    // One batch, then the run stops at its budget; the job is left running with its live view saved.
+    await runner.runOnce({ timeBudgetMs: 0 });
+    const live = async () => (await runner.get(w.as(w.ngoA, owner), created.id)).result as { live: { activity: string; log: { message: string; level: string }[] } };
+    expect(await runner.get(w.as(w.ngoA, owner), created.id)).toMatchObject({ status: 'running', progress: 1, total: 3 });
+    expect((await live()).live.activity).toBe('Working on step 1');
+    expect((await live()).live.log.map((l) => l.message)).toEqual(['Started step 1']);
+
+    // The next batches resume with the log they had, and the job that fails keeps its view ending with why it stopped.
+    await runner.runOnce();
+    const failed = await runner.get(w.as(w.ngoA, owner), created.id);
+    expect(failed).toMatchObject({ progress: 2, error: 'step 3 broke' });
+    const { log, activity } = (await live()).live;
+    expect(activity).toBe('Stopped');
+    expect(log.map((l) => [l.level, l.message])).toEqual([
+      ['info', 'Started step 1'],
+      ['info', 'Started step 2'],
+      ['warn', 'Step 2 is slow'],
+      ['info', 'Started step 3'],
+      ['error', 'Stopped: step 3 broke'],
+    ]);
+  });
+
   it('tell the creator once when another runner finished the job after the lease ran out', async () => {
     const other = new JobRunner(new PostgresJobStore(w.platform.db), {
       autoRun: false,
