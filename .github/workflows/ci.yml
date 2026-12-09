@@ -14,6 +14,13 @@ name: CI
 on:
   pull_request:
   workflow_call:
+    inputs:
+      skip-integration-tests:
+        description: 'Skip integration tests'
+        required: false
+        type: boolean
+        default: true
+    
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -90,6 +97,11 @@ jobs:
       # Migrations may change schema, never write data (see the script for the allowed rows).
       - run: node .github/scripts/check-migrations.mjs
       - run: npm run ci --skip-integration-tests
+        if: inputs.skip-integration-tests
+      - run: npm run ci 
+        if: !inputs.skip-integration-tests
+
+        
 
   # Known vulnerabilities in production dependencies, high severity and above.
   audit:
