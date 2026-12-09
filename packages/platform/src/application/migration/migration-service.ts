@@ -4,12 +4,13 @@ import type { MemberDirectory } from '../../domain/identity/ports/identity-direc
 import type { RoleStore } from '../../domain/identity/ports/role-store.js';
 import { can, demand, mayGrant } from '../../domain/permissions.js';
 import type { AuditTrail } from '../../domain/ports/audit-trail.js';
+import { ScriptFailure } from '../../domain/script-failure.js';
 import type { TenantContext } from '../../domain/ports/tenant-context.js';
 import type { TransactionManager, Tx } from '../../domain/ports/transaction.js';
 import type { ReceiptService } from '../../domain/receipts/receipt-service.js';
 import type { DefinitionReader } from '../../runtime/definitions/definition-service.js';
 import type { FieldDef, RecordTypeDef } from '../../runtime/definitions/types.js';
-import type { JobBatch, JobItemResult, JobRun, JobRunner, JobView } from '../../runtime/records/ports/job-runner.js';
+import type { JobBatch, JobItemResult, JobReport, JobRun, JobRunner, JobView } from '../../runtime/records/ports/job-runner.js';
 import { SHIPPED_LOCALES } from '../../runtime/definitions/messages.js';
 import type { RecordService } from '../../runtime/records/record-service.js';
 import type { FileService, UploadInput } from '../files/file-service.js';
@@ -40,6 +41,12 @@ export const MIGRATION_MAX_ROWS = 20_000;
 /** Job items of one file are numbered from its place in the run times this, plus the row. */
 const SEQ_PER_SOURCE = 1_000_000;
 const PROBLEMS_SHOWN = 200;
+/**
+ * A check runs a script for every row, so over thousands of rows one run is likely to meet a busy machine and pass its
+ * wall-clock limit though the script is tiny. A row whose script ran out of time is tried again, up to this many times in all,
+ * before it is called a problem; a script that really overruns fails every time and is still reported (named, with its limit).
+ */
+const SCRIPT_ATTEMPTS = 3;
 const SAMPLES = 3;
 const WARNING_SAMPLES = 5;
 /**
@@ -59,6 +66,18 @@ export const MIGRATE_PEOPLE = 'data:migrate:people';
 export const MIGRATE_STATE = 'data:migrate:state';
 const MEMBERS_MANAGE = 'members:manage';
 const DONE_READ_ONLY = 'This migration is done, so its files, mappings and order are read-only. Start a new migration to load more.';
+
+/** Runs `attempt`, again when a script ran out of time (see SCRIPT_ATTEMPTS); any other failure, and the last attempt's, is thrown. */
+export async function retryingScriptTimeouts<T>(attempt: () => Promise<T>): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await attempt();
+    } catch (e) {
+      const timedOut = e instanceof ScriptFailure && e.code === 'script_limit' && e.message.includes('time limit');
+      if (!timedOut || n >= SCRIPT_ATTEMPTS) throw e;
+    }
+  }
+}
 
 export type ProfileStatus = 'draft' | 'checked' | 'running' | 'done' | 'failed';
 
@@ -114,6 +133,8 @@ export interface MigrationCheck {
   /** Missing in checks stored before warnings existed; read as empty. */
   warnings: MigrationWarning[];
   checkedAt: string;
+  /** The job that made this check, so its log can be read after it ends. Missing on checks stored before. */
+  jobId?: string;
 }
 
 export interface SourceView {
@@ -211,6 +232,9 @@ type Waiting = { target: string } | { record: string } | { person: string };
 
 const iso = (v: string | Date) => new Date(v).toISOString();
 const reasonOf = (problems: CellProblem[]) => problems.map((p) => p.message).join('; ');
+
+/** The rows a check goes through: a file holding people and records is checked once for each. */
+const checkUnits = (mapped: readonly SourceRow[]) => mapped.reduce((n, s) => n + (peopleOf(s.mapping) ? s.row_count : 0) + (targetsOf(s.mapping).length ? s.row_count : 0), 0);
 
 /**
  * Data migration: CSV files exported from another system, each mapped onto one or more record
@@ -575,19 +599,23 @@ export class MigrationService {
   }
 
   /** The check job: checks the rows of the profile as it stands when the job starts, and saves the result if nothing changed since. */
-  private async runCheck({ ctx, jobId, input }: JobRun<{ profileId: string }, Record<string, never>>): Promise<JobBatch<Record<string, never>>> {
+  private async runCheck({ ctx, jobId, input, report }: JobRun<{ profileId: string }, Record<string, never>>): Promise<JobBatch<Record<string, never>>> {
     const profile = await this.load(ctx, input.profileId);
     if (pendingOf(profile) !== jobId) throw conflict('This migration changed before it was checked. Check it again.');
+    let total = 0;
     try {
       const sources = await this.tm.withTenant(ctx.tenantId, (tx) => this.store.sources(tx, profile.id));
-      const result = await this.buildCheck(ctx, profile, sources);
-      const saved = await this.tm.withTenant(ctx.tenantId, (tx) => this.store.saveCheck(tx, profile.id, result, jobId));
+      total = checkUnits(sources.filter((s) => s.mapping));
+      const result = await this.buildCheck(ctx, profile, sources, report);
+      report({ progress: total, activity: 'Saving the check result' });
+      const saved = await this.tm.withTenant(ctx.tenantId, (tx) => this.store.saveCheck(tx, profile.id, { ...result, jobId }, jobId));
       if (!saved) throw conflict('This migration changed while it was being checked. Check it again.');
+      report({ activity: 'Check finished', log: `Check finished: ${result.rows} rows, ${result.ready} ready, ${result.invalid} with problems.` });
     } catch (e) {
       await this.tm.withTenant(ctx.tenantId, (tx) => this.store.clearChecking(tx, profile.id, jobId));
       throw e;
     }
-    return { state: {}, progress: 1, total: 1, done: true, result: { profileId: profile.id } };
+    return { state: {}, progress: total, total, done: true, result: { profileId: profile.id } };
   }
 
   private checkNotice(job: JobView) {
@@ -599,9 +627,13 @@ export class MigrationService {
   }
 
   /** Every row of every mapped file through the record engine's checks, in load order, without saving. Runs in the check job. */
-  private async buildCheck(ctx: TenantContext, profile: ProfileRow, sources: readonly SourceRow[]): Promise<MigrationCheck> {
+  private async buildCheck(ctx: TenantContext, profile: ProfileRow, sources: readonly SourceRow[], report: (update: JobReport) => void = () => {}): Promise<MigrationCheck> {
     const types = await this.types(ctx);
     const mapped = sources.filter((s) => s.mapping);
+    // Rows gone through so far, across files, for the check's progress bar.
+    const total = checkUnits(mapped);
+    let seen = 0;
+    report({ progress: 0, total, activity: 'Preparing the check', log: `Check started: ${mapped.length} ${mapped.length === 1 ? 'file' : 'files'}, ${total} rows.` });
     const result: MigrationCheck = { rows: 0, ready: 0, invalid: 0, creates: 0, updates: 0, sources: [], problems: [], warnings: [], checkedAt: new Date().toISOString() };
     const guards = await typeGuards(this.defs, ctx.tenantId, types, mapped.flatMap((s) => targetsOf(s.mapping).map((t) => t.type)));
     const peopleEnv = mapped.some((s) => peopleOf(s.mapping)) ? await this.personEnv(ctx) : null;
@@ -610,10 +642,14 @@ export class MigrationService {
     let pending = new Map<string, number>();
     if (profile.books.lines?.length && !profile.books_applied_at) {
       const books = profile.books;
+      report({ activity: 'Checking the opening balances', log: 'Checking the opening balances.' });
       const why = await this.tm.withTenant(ctx.tenantId, (tx) =>
         this.ledger.checkPlanned(tx, [{ date: books.cutoverDate!, overdraftReason: 'Opening balances (data migration)', lines: books.lines! }], pending),
       );
-      if (why) result.problems.push({ row: 0, message: `The books cannot be applied: ${why}`, sourceId: '', fileName: 'Books', severity: 'error' });
+      if (why) {
+        result.problems.push({ row: 0, message: `The books cannot be applied: ${why}`, sourceId: '', fileName: 'Books', severity: 'error' });
+        report({ log: { message: `The opening balances cannot be applied: ${why}`, level: 'error' } });
+      }
     }
     const planned = new Map<string, Set<string>>();
     // The data each record an earlier ready row of this check creates or updates will hold, as its save would leave it: a later row for it is checked as an update of that.
@@ -640,14 +676,21 @@ export class MigrationService {
     const refs = new Map<string, Promise<string>>();
     // Attachments no record holds yet, by file id, with their sizes: linking them adds nothing to the quota, which they already count against.
     const toLinkBytes = new Map<string, number>();
-    for (const source of mapped) {
+    for (const [fileNo, source] of mapped.entries()) {
       const full = source.mapping!;
+      const where = `file ${fileNo + 1} of ${mapped.length}`;
+      report({ activity: `Reading ${source.file_name} (${where})`, log: `Reading ${source.file_name} (${where}).` });
       const { rows } = await this.read(ctx, source.file_id);
       const at = columnIndex(source);
       // A file that holds people is checked as people first, as it is run; then, if it also fills records, as records.
       const spec = peopleOf(full);
       if (spec) {
-        const checked = await this.checkPeople(ctx, source, { kind: 'people', people: spec }, rows, at, peopleEnv!, result, plannedPeople);
+        report({ activity: `Checking people in ${source.file_name}: looking up the people already here`, log: `Checking the people in ${source.file_name} (${rows.length} rows).` });
+        const checked = await this.checkPeople(ctx, source, { kind: 'people', people: spec }, rows, at, peopleEnv!, result, plannedPeople, (row) => {
+          seen++;
+          report({ progress: seen, activity: `Checking people in ${source.file_name}: row ${row} of ${rows.length}` });
+        });
+        report({ log: { message: `${source.file_name} (people): ${checked.ready} ready, ${checked.invalid} with problems.`, level: checked.invalid ? 'warn' : 'info' } });
         result.sources.push(targetsOf(full).length ? { ...checked, kind: 'people' } : checked);
         result.rows += checked.rows;
         result.ready += checked.ready;
@@ -657,6 +700,7 @@ export class MigrationService {
       }
       if (!targetsOf(full).length) continue;
       const mapping: RecordsMapping = { targets: targetsOf(full) };
+      report({ activity: `Checking ${source.file_name}: looking up the records already here`, log: `Checking the records in ${source.file_name} (${rows.length} rows).` });
       const known = await this.knownKeys(ctx, mapping, types, rows, at);
       const lookup: OldIdLookup = async (typeKey, oldId) => known.get(typeKey)?.get(oldId)?.recordId ?? (planned.get(typeKey)?.has(oldId) ? 'pending' : null);
       const counts: SourceCheck = { sourceId: source.id, ...(spec ? { kind: 'records' as const } : {}), fileName: source.file_name, rows: rows.length, ready: 0, invalid: 0, creates: 0, updates: 0 };
@@ -695,7 +739,10 @@ export class MigrationService {
         }
       }
       result.warnings.push(...warned.values());
+      let rowNo = 0;
       for (const r of rows) {
+        seen++;
+        report({ progress: seen, activity: `Checking ${source.file_name}: row ${++rowNo} of ${rows.length}` });
         const written = new Map<string, string>();
         const rowProblems: MigrationProblem[] = [];
         let creates = 0;
@@ -745,7 +792,7 @@ export class MigrationService {
             try {
               // A new record is checked in its legacy status, with the entries its posting rules would make.
               const history = Object.keys(p.history).length ? p.history : undefined;
-              const checked = await this.records.check(checkCtx, t.type, existing ? { data, id: existing.recordId } : prior ? { data, planned: prior } : { data, history });
+              const checked = await retryingScriptTimeouts(() => this.records.check(checkCtx, t.type, existing ? { data, id: existing.recordId } : prior ? { data, planned: prior } : { data, history }));
               saved = { ...checked.data };
               postings = checked.postings ?? [];
               for (const [fieldKey, w] of p.waiting) saved[fieldKey] = standIn(tokenOf(w));
@@ -820,6 +867,7 @@ export class MigrationService {
       }
       result.warnings.push(...leftOut.values());
       result.sources.push(counts);
+      report({ log: { message: `${source.file_name}${spec ? ' (records)' : ''}: ${counts.ready} ready, ${counts.invalid} with problems, ${counts.creates} to create, ${counts.updates} to update.`, level: counts.invalid ? 'warn' : 'info' } });
       result.rows += counts.rows;
       result.ready += counts.ready;
       result.invalid += counts.invalid;
@@ -983,7 +1031,7 @@ export class MigrationService {
 
   // -------------------------------------------------------------- the job
 
-  private async runBatch({ ctx, jobId, input, state, batchSize }: JobRun<{ profileId: string }, RunState>): Promise<JobBatch<RunState>> {
+  private async runBatch({ ctx, jobId, input, state, batchSize, report }: JobRun<{ profileId: string }, RunState>): Promise<JobBatch<RunState>> {
     const profile = await this.load(ctx, input.profileId);
     const sources = await this.tm.withTenant(ctx.tenantId, (tx) => this.store.sources(tx, profile.id));
     // The order is a list of units: a file, or for a file holding people and records its people (`id#people`) and then its records (`id#records`).
@@ -997,12 +1045,18 @@ export class MigrationService {
 
     if (index >= order.length) {
       const parents = [...deferred];
+      if (parents.length) {
+        const left = `${parents.length} ${parents.length === 1 ? 'record' : 'records'}`;
+        report({ progress, total, activity: `Recomputing the totals of ${left}`, log: `Recomputing the totals of ${left} that others add up.` });
+      }
       await this.records.recomputeRollups(ctx.tenantId, parents.slice(0, ROLLUPS_PER_BATCH));
       const rest = parents.slice(ROLLUPS_PER_BATCH);
       if (rest.length) return { state: { ...state, parents: rest }, progress, total, done: false };
+      report({ progress, total, activity: 'Finishing the migration' });
       await this.tm.withTenant(ctx.tenantId, (tx) => this.store.setStatus(tx, profile.id, 'done'));
       let booksError: string | undefined;
       if (hasBooks(profile.books) && !profile.books_applied_at) {
+        report({ activity: 'Applying the opening balances and receipt numbers', log: 'Applying the opening balances and receipt numbers.' });
         if (can(ctx.actor, MIGRATE_BOOKS)) {
           const outcome = await this.putBooks(ctx, profile.id);
           if ('error' in outcome) booksError = outcome.error.message;
@@ -1012,6 +1066,7 @@ export class MigrationService {
         }
       }
       const sum = sumCounts(await this.tm.withTenant(ctx.tenantId, (tx) => this.store.counts(tx, jobId)));
+      report({ activity: 'Migration finished', log: `Migration finished: ${sum.created} created, ${sum.updated} updated, ${sum.failed} failed.` });
       return { state: { ...state, parents: [] }, progress, total, done: true, result: { profileId: profile.id, ...sum, ...(booksError ? { booksError } : {}) } };
     }
 
@@ -1028,6 +1083,20 @@ export class MigrationService {
     const items: JobItemResult[] = [];
     const batch = rows.slice(next, next + batchSize);
     const spec = peopleOf(source.mapping);
+    const unitName = `${source.file_name}${spec && targetsOf(source.mapping).length ? (part === 'records' ? ' (records)' : ' (people)') : ''}`;
+    if (next === 0) {
+      report({ progress, total, activity: `Starting ${unitName}`, log: `Starting ${unitName}: ${rows.length} rows (file ${index + 1} of ${order.length}).` });
+    }
+    // After each row: the bar moves and the line says which row is done; a refused row is logged with why.
+    const rowDone = (i: number, r: CsvRow, item: JobItemResult) => {
+      const position = next + i + 1;
+      report({
+        progress: progress + i + 1,
+        total,
+        activity: `Saving ${unitName}: row ${position} of ${rows.length}`,
+        ...(item.status === 'failed' ? { log: { message: `${unitName}, row ${r.row} was not loaded: ${item.message ?? 'refused'}`, level: 'error' as const } } : {}),
+      });
+    };
     if (spec && part !== 'records') {
       // The creator's access is read again every batch (the job runs with their current roles).
       if (!can(ctx.actor, MIGRATE_PEOPLE) || !can(ctx.actor, MEMBERS_MANAGE)) {
@@ -1037,7 +1106,9 @@ export class MigrationService {
       const known = await this.linkedPeople(ctx, batch.map((r) => (r.cells[at.get(spec.oldId) ?? -1] ?? '').trim()).filter(Boolean));
       for (const [i, r] of batch.entries()) {
         const seq = index * SEQ_PER_SOURCE + next + i + 1;
-        items.push(await this.runPersonRow(ctx, profile.id, source, spec, at, r, env, known, seq));
+        const item = await this.runPersonRow(ctx, profile.id, source, spec, at, r, env, known, seq);
+        items.push(item);
+        rowDone(i, r, item);
       }
       // Each membership and role insert bumped the organisation's access version; this instance forgets its cached people once.
       this.identity.forgetActors();
@@ -1065,12 +1136,15 @@ export class MigrationService {
       );
       for (const [i, r] of batch.entries()) {
         const seq = index * SEQ_PER_SOURCE + next + i + 1;
-        items.push(await this.runRow(ctx, saveCtx, profile.id, source, records, types, at, r, refs, people, seq, supplement));
+        const item = await this.runRow(ctx, saveCtx, profile.id, source, records, types, at, r, refs, people, seq, supplement);
+        items.push(item);
+        rowDone(i, r, item);
       }
     }
     progress += batch.length;
     next += batch.length;
     if (next >= rows.length) {
+      report({ progress, total, log: `Finished ${unitName}: ${rows.length} rows.` });
       index++;
       next = 0;
     }
@@ -1300,6 +1374,8 @@ export class MigrationService {
     env: PersonEnv,
     result: MigrationCheck,
     planned: Set<string>,
+    /** Called before each row is read, with its position in the file (1 for the first). */
+    onRow: (position: number) => void = () => {},
   ): Promise<SourceCheck> {
     const spec = mapping.people;
     const counts: SourceCheck = { sourceId: source.id, fileName: source.file_name, rows: rows.length, ready: 0, invalid: 0, creates: 0, updates: 0 };
@@ -1323,7 +1399,9 @@ export class MigrationService {
     const seenOldIds = new Set<string>();
     let alreadyMembers = 0;
     const suspendedWithRoles: string[] = [];
+    let position = 0;
     for (const r of rows) {
+      onRow(++position);
       // Read in order, so a roles-only row sees the people the earlier rows of this file (and earlier files) add.
       const { person, supplement, problems } = readPersonRow(spec, cellOf(r), env, (oldId) => linked.has(oldId) || planned.has(oldId));
       const found: { column?: string; message: string }[] = [...problems];

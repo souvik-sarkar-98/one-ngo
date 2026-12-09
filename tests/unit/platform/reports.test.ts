@@ -68,6 +68,50 @@ describe('report workbooks', () => {
     expect(shared).toContain('***');
     expect(sheet2).toContain('SUM(A2:A2)');
   });
+
+  it('keeps sheet names unique, filters only the data rows and freezes the header', async () => {
+    const column = [{ field: 'amount', header: 'Amount', format: 'money' as const, total: true }];
+    const def: ReportDef = {
+      ...sample(),
+      datasets: [
+        { key: 'a', label: 'Same', source: 'query', recordType: 'donation', fields: ['amount'] },
+        { key: 'b', label: 'same', source: 'query', recordType: 'donation', fields: ['amount'] },
+      ],
+      outputs: { excel: { sheets: [{ dataset: 'a', columns: column }, { dataset: 'b', columns: column }] } },
+    };
+    const twoSets: ReportModel = {
+      ...model(1),
+      datasets: {
+        a: { label: 'Same', rows: [{ amount: 1 }, { amount: 2 }], total: 3 },
+        b: { label: 'same', rows: [{ amount: 5 }], total: 5 },
+      },
+    };
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(await renderWorkbook(def, twoSets));
+    const workbook = (await zip.file('xl/workbook.xml')?.async('string')) ?? '';
+    expect(workbook).toContain('name="Same"');
+    expect(workbook).toContain('name="same (2)"');
+    expect(workbook).toContain('Same!$A$1:$A$3');
+    expect(workbook).toContain("'same (2)'!$A$1:$A$2");
+    const first = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+    expect(first).toContain('<autoFilter ref="A1:A3"/>');
+    expect(first).toContain('topLeftCell="A2"');
+    expect(first).toContain('activePane="bottomLeft"');
+    expect(first).toContain('<f>SUM(A2:A3)</f>');
+  });
+
+  it('writes a date column as its day serial, whatever the server time zone', async () => {
+    const def: ReportDef = {
+      ...sample(),
+      outputs: { excel: { sheets: [{ dataset: 'rows', columns: [{ field: 'paid', header: 'Paid', format: 'date' }] }] } },
+    };
+    const dated: ReportModel = { ...model(1), datasets: { rows: { label: 'Rows', rows: [{ paid: '2026-04-01' }], total: 1 } } };
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(await renderWorkbook(def, dated));
+    const sheet = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+    // 2026-04-01 is day 46113 in Excel's 1900 date system.
+    expect(sheet).toMatch(/<c r="A2"[^>]*><v>46113<\/v><\/c>/);
+  });
 });
 
 describe('report groups and formats', () => {

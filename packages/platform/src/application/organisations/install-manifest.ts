@@ -44,13 +44,6 @@ function colour(value: string | undefined, fallback: string): string {
   return text;
 }
 
-/** Home-screen labels are short. A long name falls back to the organisation code, then to a cut name. */
-function shortName(name: string, code: string): string {
-  if (name.length <= 12) return name;
-  if (code.length <= 12) return code;
-  return name.slice(0, 12);
-}
-
 const LOGO = /^\/api\/auth\/organisations\/([a-z0-9][a-z0-9-]{0,39})\/logo\?v=(\d+)$/;
 
 /**
@@ -87,7 +80,8 @@ const LOGO = /^\/api\/auth\/organisations\/([a-z0-9][a-z0-9-]{0,39})\/logo\?v=(\
     const name = org.displayName.trim() || org.code;
     return {
       name,
-      short_name: shortName(name, org.code),
+      // The home-screen label is the organisation name. Launchers shorten a long label themselves, so the code is never shown in its place.
+      short_name: name,
       description: `${name} on OneNGO`,
       lang: 'en',
       id: `/o/${org.code}/`,

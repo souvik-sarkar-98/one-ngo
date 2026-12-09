@@ -333,6 +333,7 @@ describe('mapping a file of any columns', () => {
       expect(gateway.jobReads).toBe(2);
       expect(session.state.value.job).toMatchObject({ status: 'done', progress: 2, total: 2 });
       expect(session.state.value.profile!.status).toBe('done');
+      expect(session.state.value.runLog?.activity).toBe('Migration finished');
       session.dispose();
     });
 
@@ -368,6 +369,38 @@ describe('mapping a file of any columns', () => {
       expect(session.state.value.job).toBeNull();
       await settle();
       expect(session.state.value.profile!).toMatchObject({ checkJobId: null, status: 'checked', check: { rows: 2 } });
+      session.dispose();
+    });
+
+    it('keeps the check’s job while it runs, so its progress and what the server is doing show', async () => {
+      const gateway = memoryMigrations();
+      gateway.backgroundChecks = true;
+      const finish = gateway.job.bind(gateway);
+      let reads = 0;
+      gateway.job = async (jobId) =>
+        reads++ === 0
+          ? { id: jobId, status: 'running', progress: 1, total: 2, error: null, cancelRequested: false, result: { live: { activity: 'Checking people.csv: row 1 of 2', log: [{ at: '2026-11-06T10:00:00.000Z', message: 'Reading people.csv (file 1 of 1).', level: 'info' }] } } }
+          : finish(jobId);
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
+      const seen: string[] = [];
+      session.state.subscribe((s) => {
+        if (s.job?.result?.live) seen.push(`${s.job.progress}/${s.job.total} ${s.job.result.live.activity} | ${s.job.result.live.log?.[0]?.message}`);
+      });
+      const id = (await session.create('Live check'))!;
+      await session.open(id);
+      await session.addFiles([{ body: new Blob(['Id,Name\n1,A\n2,B\n']), name: 'people.csv' }]);
+      await session.check();
+      await settle();
+      expect(seen[0]).toBe('1/2 Checking people.csv: row 1 of 2 | Reading people.csv (file 1 of 1).');
+      expect(session.state.value.profile!).toMatchObject({ checkJobId: null, status: 'checked' });
+      // The log stays after the result, and opening the migration again reads it back.
+      expect(session.state.value.checkLog?.activity).toBe('Check finished');
+      await session.open(id);
+      await settle();
+      expect(session.state.value.checkLog?.log?.[0]?.message).toBe('Check finished.');
+      // The check's job is not the run's: starting the run drops it until the run's own job is read.
+      await session.run();
+      expect(session.state.value.job).toBeNull();
       session.dispose();
     });
 

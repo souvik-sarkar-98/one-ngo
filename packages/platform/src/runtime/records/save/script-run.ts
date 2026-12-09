@@ -122,10 +122,12 @@ export async function runScript(
     s.scripts.push(run(durationMs, 'ok', null, effectSummary(checked.effects)));
     return { record: checked.record, effects: checked.effects, logs: out.logs };
   } catch (e) {
-    if (e instanceof ScriptFailure && !s.dryRun) {
-      failedScripts.set(e, [...s.scripts, run(e.durationMs, e.code === 'script_limit' ? 'limit' : 'failed', e.message)]);
+    // A limit says nothing of which script reached it; a person reading a migration check or a save needs the name.
+    const err = e instanceof ScriptFailure && e.code === 'script_limit' ? new ScriptFailure('script_limit', `Script '${def.key}': ${e.message}`, e.logs, e.durationMs) : e;
+    if (err instanceof ScriptFailure && !s.dryRun) {
+      failedScripts.set(err, [...s.scripts, run(err.durationMs, err.code === 'script_limit' ? 'limit' : 'failed', err.message)]);
     }
-    throw e;
+    throw err;
   }
 }
 

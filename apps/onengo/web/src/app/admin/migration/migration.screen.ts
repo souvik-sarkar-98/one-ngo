@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { Btn, Icon, PageFrame, LoadingState } from '@onengo/web-kit';
 import { MIGRATION_STEPS, ROLE_SEPARATORS, type ImportKind, type MigrationStep, type ProfileStatus } from '../../core/admin/migration';
@@ -14,11 +15,33 @@ import { MigrationStore } from './migration-store';
  */
 @Component({
   selector: 'app-admin-migration',
-  imports: [LoadingState, Btn, Icon, ScreenHeading, TranslatePipe, PageFrame, DialogFocus, DateInput],
+  imports: [LoadingState, Btn, Icon, ScreenHeading, TranslatePipe, PageFrame, DialogFocus, DateInput, NgTemplateOutlet],
   providers: [MigrationStore],
   styleUrls: ['../admin.css', './migration.css', './migration-steps.css', './migration-files.css'],
   template: `
     <app-page-frame>
+      <!-- The progress bar and what the server is doing now, while a check or a run is going on. -->
+      <ng-template #jobProgress>
+        @let live = store.snap().job;
+        <div class="migration__progress">
+          <div class="migration__progress-top">
+            <strong>{{ 'ui.admin.migration.progress' | t: { done: live?.progress ?? 0, total: live?.total ?? 0 } }}</strong>
+            <b>{{ store.percent() }}%</b>
+          </div>
+          <div class="admin__bar" role="progressbar" [attr.aria-label]="'ui.admin.migration.progress' | t: { done: live?.progress ?? 0, total: live?.total ?? 0 }" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="store.percent()"><i [style.width.%]="store.percent()"></i></div>
+        </div>
+        <p class="migration__activity" role="status">{{ store.activity() || ('ui.admin.migration.liveWaiting' | t) }}</p>
+      </ng-template>
+      <!-- The server's log. It stays after the result; the newest line is drawn at the bottom. -->
+      <ng-template #serverLog let-lines>
+        @if (lines.length) {
+          <div class="migration__serverlog" role="log" aria-live="off" tabindex="0" [attr.aria-label]="'ui.admin.migration.serverLog' | t">
+            @for (line of lines; track line.at + $index) {
+              <div class="migration__logline" [attr.data-level]="line.level"><time>{{ store.time(line.at) }}</time><span>{{ line.message }}</span></div>
+            }
+          </div>
+        }
+      </ng-template>
       @let s = store.snap();
       @let p = s.profile;
       <app-screen-heading [text]="p?.name ?? ('ui.crumbs.admin.migration' | t)" />
@@ -928,11 +951,18 @@ import { MigrationStore } from './migration-store';
             @case ('check') {
               @if (store.checking()) {
                 <div class="notice info" role="status">{{ 'ui.admin.migration.checkingBackground' | t }}</div>
+                <ng-container [ngTemplateOutlet]="jobProgress" />
               } @else if (p.check; as c) {
                 <div class="migration__counts">
                   <div class="migration__stat"><b>{{ c.rows }}</b>{{ 'ui.admin.migration.rows' | t }}</div>
                   <div class="migration__stat" data-tone="ok"><b>{{ c.ready }}</b>{{ 'ui.admin.migration.ready' | t }}</div>
-                  <div class="migration__stat" [attr.data-tone]="c.invalid ? 'bad' : null"><b>{{ c.invalid }}</b>{{ 'ui.admin.migration.problems' | t }}</div>
+                  @if (c.invalid) {
+                    <button type="button" class="migration__stat" data-tone="bad" (click)="store.openProblems()">
+                      <b>{{ c.invalid }}</b>{{ 'ui.admin.migration.problems' | t }}
+                    </button>
+                  } @else {
+                    <div class="migration__stat"><b>{{ c.invalid }}</b>{{ 'ui.admin.migration.problems' | t }}</div>
+                  }
                   <div class="migration__stat" data-tone="brand"><b>{{ c.creates }}</b>{{ 'ui.admin.migration.willCreate' | t }}</div>
                   <div class="migration__stat" data-tone="brand"><b>{{ c.updates }}</b>{{ 'ui.admin.migration.willUpdate' | t }}</div>
                   <div class="migration__stat" [attr.data-tone]="c.warnings.length ? 'warn' : null"><b>{{ c.warnings.length }}</b>{{ 'ui.admin.migration.warningCount' | t }}</div>
@@ -957,17 +987,14 @@ import { MigrationStore } from './migration-store';
                         <strong>{{ x.fileName }}@if (x.kind) { · {{ (x.kind === 'people' ? 'ui.admin.migration.kindPeople' : 'ui.admin.migration.checkPart.records') | t }}}</strong>
                         <span class="muted">{{ 'ui.admin.migration.sourceCheck' | t: { ready: x.ready, invalid: x.invalid, creates: x.creates, updates: x.updates } }}</span>
                       </span>
-                      <span [class]="'badge ' + (x.invalid ? 'bad' : 'ok')">{{ (x.invalid ? 'ui.admin.migration.problems' : 'ui.admin.migration.ready') | t }}</span>
+                      @if (x.invalid) {
+                        <button type="button" class="badge bad" (click)="store.openProblems(x.sourceId)">{{ 'ui.admin.migration.problems' | t }}</button>
+                      } @else {
+                        <span class="badge ok">{{ 'ui.admin.migration.ready' | t }}</span>
+                      }
                     </li>
                   }
                 </ul>
-                @if (c.problems.length) {
-                  <ul class="migration__problems">
-                    @for (x of c.problems; track $index) {
-                      <li>{{ (x.row > 0 ? 'ui.admin.migration.problem' : 'ui.admin.migration.problemFile') | t: { file: x.fileName, row: x.row, message: x.message } }}</li>
-                    }
-                  </ul>
-                }
                 @if (c.warnings.length) {
                   <p class="migration__hint">{{ 'ui.admin.migration.warnings' | t }}</p>
                   @for (g of store.warningGroups(); track g.kind) {
@@ -987,13 +1014,31 @@ import { MigrationStore } from './migration-store';
                     </ul>
                   }
                 }
-                @if (c.invalid > c.problems.length) {
-                  <p class="migration__hint">{{ 'ui.admin.migration.moreProblems' | t: { shown: c.problems.length } }}</p>
-                }
               } @else {
                 <div class="migration__empty">
                   <span class="migration__icon"><app-icon name="check" /></span>
                   <span>{{ 'ui.admin.migration.notChecked' | t }}</span>
+                </div>
+              }
+              <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.checkLogLines() }" />
+              @if (store.problemsOpen()) {
+                <div class="migration__shade" data-dialog-shade role="presentation">
+                  <div class="card migration__dialog migration__dialog--wide" appDialog role="dialog" aria-labelledby="migration-problems-title" (escape)="store.closeProblems()">
+                    <h2 id="migration-problems-title">{{ 'ui.admin.migration.problemsTitle' | t }}</h2>
+                    @if (store.shownProblems().length) {
+                      <ul class="migration__problems">
+                        @for (x of store.shownProblems(); track $index) {
+                          <li>{{ (x.row > 0 ? 'ui.admin.migration.problem' : 'ui.admin.migration.problemFile') | t: { file: x.fileName, row: x.row, message: x.message } }}</li>
+                        }
+                      </ul>
+                    }
+                    @if (store.problemsMore()) {
+                      <p class="migration__hint">{{ 'ui.admin.migration.moreProblems' | t: { shown: store.shownProblems().length } }}</p>
+                    }
+                    <div class="admin__line">
+                      <button appBtn type="button" (click)="store.closeProblems()">{{ 'ui.common.close' | t }}</button>
+                    </div>
+                  </div>
                 </div>
               }
               @if (p.status === 'checked' && store.checkErrors()) {
@@ -1011,29 +1056,8 @@ import { MigrationStore } from './migration-store';
               @if (p.status === 'running') {
                 @let job = s.job;
                 <div class="notice info" role="status">{{ 'ui.admin.migration.runningBackground' | t }}</div>
-                <div class="migration__progress">
-                  <div class="migration__progress-top">
-                    <strong>{{ 'ui.admin.migration.progress' | t: { done: job?.progress ?? 0, total: job?.total ?? 0 } }}</strong>
-                    <b>{{ store.percent() }}%</b>
-                  </div>
-                  <div class="admin__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="store.percent()"><i [style.width.%]="store.percent()"></i></div>
-                </div>
-                @if (p.recentFailures?.length) {
-                  <div class="migration__log" role="log" aria-live="polite">
-                    <strong>{{ 'ui.admin.migration.liveLog' | t }}</strong>
-                    <ul class="admin__list migration__list">
-                      @for (f of p.recentFailures; track $index) {
-                        <li class="admin__row">
-                          <span class="migration__icon" data-status="problems"><app-icon name="file" /></span>
-                          <span class="admin__label">
-                            <strong>{{ f.fileName }}</strong>
-                            <span class="muted">{{ f.message }}</span>
-                          </span>
-                        </li>
-                      }
-                    </ul>
-                  </div>
-                }
+                <ng-container [ngTemplateOutlet]="jobProgress" />
+                <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.runLogLines() }" />
                 <div class="migration__actions"><button appBtn="danger" type="button" [disabled]="s.busy || !!job?.cancelRequested" (click)="store.cancel()">{{ 'ui.admin.migration.cancel' | t }}</button></div>
               } @else if (p.status === 'done') {
                 <div class="notice ok" role="status">{{ 'ui.admin.migration.finished' | t }}</div>
@@ -1044,6 +1068,9 @@ import { MigrationStore } from './migration-store';
                   <span class="migration__icon"><app-icon name="forward" /></span>
                   <span>{{ 'ui.admin.migration.notRun' | t }}</span>
                 </div>
+              }
+              @if (p.status !== 'running') {
+                <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.runLogLines() }" />
               }
               @if (p.jobId) {
                 <ul class="admin__list migration__list">

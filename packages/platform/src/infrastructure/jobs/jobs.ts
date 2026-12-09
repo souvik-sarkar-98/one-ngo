@@ -9,12 +9,95 @@ import {
 } from '@onengo/kernel/errors';
 import type { Logger } from '@onengo/kernel/ports';
 
-import type { JobBatch, JobItemResult, JobKind, JobNotice, JobRun, JobStatus, JobView } from '../../runtime/records/ports/job-runner.js';
+import type { JobBatch, JobItemResult, JobKind, JobLive, JobLogEntry, JobNotice, JobReport, JobRun, JobStatus, JobView } from '../../runtime/records/ports/job-runner.js';
 
 export type NotifyCreator = (tenantId: string, userId: string, notice: JobNotice) => Promise<void>;
 
 /** Well inside the lease, so a slow batch keeps its job while the process is alive. */
 const HEARTBEAT_MS = 30_000;
+/** The live view is written at most this often: a batch may report for every row. */
+const LIVE_WRITE_MS = 500;
+/** Log lines kept in the live view, newest last. */
+const LIVE_LOG_LINES = 100;
+const LIVE_MESSAGE_CHARS = 500;
+
+/**
+ * The live view of one running job: what batches report is gathered here and written to the job row at most
+ * every `LIVE_WRITE_MS`, one write at a time, so a batch that reports for every row costs a few writes a second.
+ */
+class LiveReporter {
+  private activity = '';
+  private readonly log: JobLogEntry[];
+  private progress: number | null = null;
+  private total: number | null = null;
+  private dirty = false;
+  private writing: Promise<void> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private last = 0;
+  /** Whether the job reported anything (or had a live view when it resumed). */
+  reported = false;
+
+  constructor(
+    private readonly store: JobStore,
+    private readonly jobId: string,
+    private readonly logger: Logger,
+    seed: JobLogEntry[],
+  ) {
+    this.log = seed.slice(-LIVE_LOG_LINES);
+    this.reported = this.log.length > 0;
+  }
+
+  /** Takes a report; it is written soon. */
+  report(update: JobReport): void {
+    this.reported = true;
+    if (update.progress !== undefined) this.progress = update.progress;
+    if (update.total !== undefined) this.total = update.total;
+    if (update.activity !== undefined) this.activity = update.activity.slice(0, LIVE_MESSAGE_CHARS);
+    if (update.log !== undefined) {
+      const line = typeof update.log === 'string' ? { message: update.log } : update.log;
+      this.log.push({ at: new Date().toISOString(), message: line.message.slice(0, LIVE_MESSAGE_CHARS), level: 'level' in line && line.level ? line.level : 'info' });
+      if (this.log.length > LIVE_LOG_LINES) this.log.splice(0, this.log.length - LIVE_LOG_LINES);
+    }
+    this.dirty = true;
+    this.schedule();
+  }
+
+  /** A batch was saved with its own progress: later reports never take the bar back. */
+  settle(progress: number, total: number | null): void {
+    this.progress = progress;
+    if (total !== null) this.total = total;
+  }
+
+  private schedule(): void {
+    if (this.timer || this.writing) return;
+    this.timer = setTimeout(() => void this.flush(), Math.max(0, this.last + LIVE_WRITE_MS - Date.now()));
+    this.timer.unref();
+  }
+
+  /** The view as last reported, for the result a finished job keeps. */
+  view(): JobLive {
+    return { activity: this.activity, log: [...this.log] };
+  }
+
+  /** Writes what was reported and has not been written yet, and waits for it. */
+  async flush(): Promise<void> {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    while (this.writing) await this.writing;
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.last = Date.now();
+    const live: JobLive = { activity: this.activity, log: [...this.log] };
+    this.writing = this.store
+      .saveLive(this.jobId, live as unknown as JobData, this.progress, this.total)
+      .catch((error) => this.logger.log('WARNING', 'Could not save the live view of a background job', { jobId: this.jobId }, error))
+      .then(() => {
+        this.writing = null;
+        if (this.dirty) this.schedule();
+      });
+    await this.writing;
+  }
+}
 const iso = (d: Date | null) => (d === null ? null : d.toISOString());
 function toView(r: JobRow): JobView {
   return {
@@ -234,9 +317,16 @@ export class JobRunner {
     let checkedAt: number | undefined;
     let state = job.state;
     let batches = 0;
+    // A resumed job keeps the log it had.
+    const seed = (job.result as { live?: { log?: JobLogEntry[] } } | null)?.live?.log;
+    const live = new LiveReporter(this.store, job.id, this.logger, Array.isArray(seed) ? seed : []);
     try {
       for (;;) {
         if (await this.store.cancelRequested(job.id)) {
+          if (live.reported) {
+            live.report({ activity: 'Cancelled', log: { message: 'Cancelled before the next batch.', level: 'warn' } });
+            await live.flush();
+          }
           await this.finish(job, 'cancelled', {});
           return batches;
         }
@@ -257,15 +347,20 @@ export class JobRunner {
         heartbeat.unref();
         let batch: JobBatch<unknown>;
         try {
-          batch = await kind.run({ ctx, jobId: job.id, input: job.input as never, state: state as never, batchSize: kind.batchSize ?? 100 });
+          batch = await kind.run({ ctx, jobId: job.id, input: job.input as never, state: state as never, batchSize: kind.batchSize ?? 100, report: (update) => live.report(update) });
         } finally {
           clearInterval(heartbeat);
         }
         batches++;
         state = batch.state as JobData;
+        // What the batch reported is written before the batch is saved, so the batch's own progress is the last word.
+        await live.flush();
+        live.settle(batch.progress, batch.total ?? null);
         await this.store.saveBatch(job, state, batch.items ?? [], batch.progress, batch.total ?? null);
         if (batch.done) {
-          await this.finish(job, 'done', { result: batch.result ?? null });
+          // The log stays with the result, so the screen can show it after the job ends.
+          const result = live.reported ? { ...(batch.result ?? {}), live: live.view() } : (batch.result ?? null);
+          await this.finish(job, 'done', { result });
           return batches;
         }
         if (Date.now() >= deadline) {
@@ -276,6 +371,11 @@ export class JobRunner {
     } catch (error) {
       this.logger.log('ERROR', 'Background job failed', { alert: ALERT.jobFailed, jobId: job.id, kind: job.kind, tenantId: job.tenant_id }, error);
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
+      // A job that reported keeps its live view, ending with why it stopped.
+      if (live.reported) {
+        live.report({ activity: 'Stopped', log: { message: `Stopped: ${message}`, level: 'error' } });
+        await live.flush();
+      }
       await this.finish(job, 'failed', { error: message });
       return batches;
     }

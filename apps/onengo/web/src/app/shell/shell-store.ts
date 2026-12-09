@@ -7,7 +7,7 @@ import { trail } from '../core/shell/breadcrumbs';
 import { changesApprovals, changesNotifications, httpShell, unreadNotifications } from '../core/http/http-shell';
 import { browserTitle } from '../core/organisation/organisation';
 import { organisationCode } from '../core/organisation/sign-in';
-import { pointAppleTouchIcon, pointManifest } from '../pwa/install';
+import { pointAppleTitle, pointAppleTouchIcon, pointManifest } from '../pwa/install';
 import { languageName } from '../core/i18n/languages';
 import { ApprovalsBadge, PHONE_SLOTS, activeNavItem, appTitle, isTopLevel, navFor, navigationLayout, organisationLogo, railCapacity, shellRoute } from '../core/shell/shell';
 import { applyTheme } from '../core/theme';
@@ -107,6 +107,7 @@ export class ShellStore {
     effect(() => {
       const code = organisationCode(this.session.me()?.tenant.key);
       pointAppleTouchIcon(code && this.logo() ? `/api/auth/organisations/${code}/icon/180` : null);
+      pointAppleTitle(code ? this.organisation() : null);
       pointManifest(code);
     });
     effect(() => {

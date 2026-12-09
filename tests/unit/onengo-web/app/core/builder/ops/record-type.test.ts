@@ -78,6 +78,16 @@ describe('record type: general and numbering', () => {
     expect(numberFormatProblem('DON/{fy}/{seq:4}')).toBeNull();
   });
 
+  it('accepts random digits and capital letters in a number format, with the running number kept', () => {
+    expect(numberFormatProblem('NMRQ/{rand:3}/{seq:5}')).toBeNull();
+    expect(numberFormatProblem('NMRQ/{alpha:2}/{rand}/{seq}')).toBeNull();
+    expect(numberFormatProblem('NMRQ/{rand:3}')).toMatch(/\{seq\}/);
+    expect(numberFormatProblem('NMRQ/{alnum:2}/{seq:5}')).toContain('{alnum:2}');
+    const mixed = { sequence: 'donation', format: 'NMRQ/{rand:3}/{alpha:2}/{seq:5}', reset: 'never' as const };
+    expect(numberPreview(mixed, 45, '2026-27')).toMatch(/^NMRQ\/\d{3}\/[A-Z]{2}\/00045$/);
+    expect(numberPreview({ ...mixed, format: 'NMRQ/{alpha}/{seq}' }, 7, '2026-27')).toMatch(/^NMRQ\/[A-Z]\/7$/);
+  });
+
   it('numbers every record type, including a person record', () => {
     expect(allows(person())).toEqual({ numbering: true, workflows: true, remove: true });
     expect(allows(donation())).toEqual({ numbering: true, workflows: true, remove: true });
