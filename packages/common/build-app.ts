@@ -10,6 +10,7 @@ type Dependencies = Record<string, string>;
 
 interface PackageJson {
   name?: string;
+  version?: string;
   dependencies?: Dependencies;
   exports?: Record<string, string>;
 }
@@ -89,6 +90,8 @@ function log(event: string, details: Record<string, string | number> = {}): void
 
 const readPackage = async (directory: string): Promise<PackageJson> =>
   JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')) as PackageJson;
+const workspacePackage = await readPackage(root);
+if (!workspacePackage.version) throw new Error('Set version in package.json.');
 const platformPackage = await readPackage(platformDir);
 const kernelPackage = await readPackage(kernelDir);
 const serverDir = join(root, app.serverDir);
@@ -179,6 +182,7 @@ for (const name of Object.keys(dependencies)) {
 }
 await writeFile(join(dist, 'package.json'), `${JSON.stringify({
   name: app.artifactName,
+  version: workspacePackage.version,
   private: true,
   type: 'module',
   engines: { node: '>=22' },

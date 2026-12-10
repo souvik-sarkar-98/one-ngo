@@ -46,6 +46,7 @@ const ui = {
   purgeConfirm: label('ui.admin.migration.purge.confirm'),
   purged: label('ui.admin.migration.purged'),
   downloadFailed: label('ui.admin.migration.downloadFailed'),
+  downloadProblems: label('ui.admin.migration.downloadProblems'),
   unresolved: label('ui.admin.migration.warningGroup.unresolvedLegacyUsers'),
   missingFiles: label('ui.admin.migration.warningGroup.missingAttachments'),
   kindPeople: label('ui.admin.migration.kindPeople'),
@@ -172,7 +173,11 @@ test.describe.serial('FT-E2E-12 Legacy data migration', () => {
   test('FT-MIG-902 Check shows two warnings and one blocking problem, and fixing the file clears the problem', { tag: tags }, async () => {
     await page.goto(`/admin/migration/${profileId}/check`);
     await page.getByRole('button', { name: ui.checkNow, exact: true }).click();
-    await expect(page.getByText('Email is not a valid address').first()).toBeVisible();
+    // Problems are a CSV to download, not a list on the page.
+    await expect(page.getByRole('button', { name: ui.downloadProblems }).first()).toBeVisible();
+    const problems = await admin.get(`/api/migrations/${profileId}/problems.csv`);
+    expect(problems.status()).toBe(200);
+    expect(await problems.text()).toContain('Email is not a valid address');
     await expect(page.getByText(ui.unresolved, { exact: true })).toBeVisible();
     await expect(page.getByText(ui.missingFiles, { exact: true })).toBeVisible();
 
@@ -200,7 +205,7 @@ test.describe.serial('FT-E2E-12 Legacy data migration', () => {
 
     await page.goto(`/admin/migration/${profileId}/check`);
     await page.getByRole('button', { name: ui.checkNow, exact: true }).click();
-    await expect(page.getByText('Email is not a valid address')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: ui.downloadProblems })).toHaveCount(0);
     const fixed = await view(admin, profileId);
     expect(fixed.check!.invalid).toBe(0);
     expect(fixed.check!.warnings.map((w) => w.kind).sort()).toEqual(['missing-attachments', 'unresolved-legacy-users']);

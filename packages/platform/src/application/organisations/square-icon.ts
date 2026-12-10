@@ -28,6 +28,11 @@ export function isInstallIconPurpose(value: unknown): value is InstallIconPurpos
 
 const WHITE: readonly [number, number, number] = [0xff, 0xff, 0xff];
 
+// A browser fetches the manifest and every icon together, and fetches them again when it installs.
+// The mark drawn for a logo this process cannot read is expensive, so the PNG for one logo, size and purpose is kept.
+const RENDERED_MAX = 32;
+const rendered = new Map<string, Buffer>();
+
 // The OneNGO mark (web/public/brand/onengo-mark.svg), drawn on its 512-unit grid.
 const MARK_GRID = 512;
 const MARK_TOP: readonly [number, number, number] = [0x2a, 0x74, 0xa6];
@@ -55,9 +60,26 @@ interface Rgba {
  * (docs/documents.html#ui-design, Installable and store app).
  */
 export async function squareInstallIcon(body: Buffer, mime: string, size: InstallIconSize, purpose: InstallIconPurpose = 'any'): Promise<Buffer> {
+  const key = `${purpose}:${size}:${mime.trim().toLowerCase()}:${body.length}:${crc32(body)}`;
+  const kept = rendered.get(key);
+  if (kept) return kept;
   const logo = await decodeLogo(body, mime);
-  if (purpose === 'maskable') return encodePng(logo ? contain(logo, size, MASKABLE_FILL) : oneNgoMark(size, true));
-  return encodePng(logo ? contain(logo, size, ANY_FILL) : oneNgoMark(size, false));
+  const image =
+    purpose === 'maskable'
+      ? logo
+        ? contain(logo, size, MASKABLE_FILL)
+        : oneNgoMark(size, true)
+      : logo
+        ? contain(logo, size, ANY_FILL)
+        : oneNgoMark(size, false);
+  const png = encodePng(image);
+  rendered.delete(key);
+  rendered.set(key, png);
+  if (rendered.size > RENDERED_MAX) {
+    const oldest = rendered.keys().next().value;
+    if (oldest !== undefined) rendered.delete(oldest);
+  }
+  return png;
 }
 
 async function decodeLogo(body: Buffer, mime: string): Promise<Rgba | null> {

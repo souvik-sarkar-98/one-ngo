@@ -285,6 +285,19 @@ describe('uploading attachments', () => {
     expect(cleared).toMatchObject({ status: 'draft', attachments: { count: 0, bytes: 0 } });
   });
 
+  it('removes a file and its stored bytes at once, without waiting for the clean-up', async () => {
+    const view = await setup('Removal', csv('R-1,Removed,a.png,,'), PHOTO, [['a.png', png(21)]]);
+    const [src] = await sql<{ id: string; storage_key: string }>(
+      `select s.id, f.storage_key from migration_source s join file_object f on f.id = s.file_id where s.profile_id = $1`,
+      [view.id],
+    );
+    expect(onDisk(src!.storage_key)).toBe(true);
+    expect((await call(migrator, 'DELETE', `/api/migrations/${view.id}/sources/${src!.id}`)).statusCode).toBe(200);
+    expect(onDisk(src!.storage_key)).toBe(false);
+    expect(await count(`select count(*)::int as n from migration_source where profile_id = $1`, [view.id])).toBe(0);
+    expect((await sql<{ deleted_at: Date | null }>(`select deleted_at from file_object where storage_key = $1`, [src!.storage_key]))[0]!.deleted_at).not.toBeNull();
+  });
+
   it('keeps the attachments of two organisations apart, even with the same paths', async () => {
     const a = (await ok(await call(migrator, 'POST', '/api/migrations', { name: 'Same A' }), 201)).id;
     const b = (await ok(await call(tenantB, 'POST', '/api/migrations', { name: 'Same B' }, w.ngoB), 201)).id;
@@ -372,13 +385,13 @@ describe('running with files', () => {
     const view = await setup('Refused', csv('C-1,Kind,,,a.png', 'C-2,Big,big.png,,', 'C-3,Fine,a.png,,'), files, [['a.png', png(3)], ['big.png', png(1.5 * MB)]]);
     const checked = await check(view.id);
     expect(checked.check!.problems.map((p) => [p.row, p.message])).toEqual([
-      [2, 'Receipt scan accepts only pdf files'],
-      [3, 'Photo accepts files of at most 1 MB'],
+      [2, "Receipt scan accepts only pdf files. The value in the file is 'a.png'."],
+      [3, "Photo accepts files of at most 1 MB. The value in the file is 'big.png'."],
     ]);
     expect(checked.check).toMatchObject({ ready: 1, invalid: 2 });
     const done = await run(view.id);
     expect(done.sources[0]!.counts).toMatchObject({ created: 1, failed: 2 });
-    expect((await failures(done)).sort()).toEqual(['Photo accepts files of at most 1 MB', 'Receipt scan accepts only pdf files']);
+    expect((await failures(done)).sort()).toEqual(["Photo accepts files of at most 1 MB. The value in the file is 'big.png'.", "Receipt scan accepts only pdf files. The value in the file is 'a.png'."]);
     expect(await record('C-1')).toBeUndefined();
     expect(await record('C-2')).toBeUndefined();
     // Failed rows leave their attachments unlinked.
@@ -417,14 +430,14 @@ describe('running with files', () => {
     const failing = await setup('Missing fail', text, PHOTO, [['a.png', png(8)]]);
     const c1 = await check(failing.id);
     expect(c1.check!.problems.map((p) => [p.row, p.message, p.column])).toEqual([
-      [3, "File 'nope.png' was not uploaded", 'Photo'],
-      [4, "File 'nope.png' was not uploaded", 'Photo'],
-      [5, "File 'gone.png' was not uploaded", 'Photo'],
+      [3, "File 'nope.png' was not uploaded to this migration. Upload it, then check again.", 'Photo'],
+      [4, "File 'nope.png' was not uploaded to this migration. Upload it, then check again.", 'Photo'],
+      [5, "File 'gone.png' was not uploaded to this migration. Upload it, then check again.", 'Photo'],
     ]);
     expect(c1.check).toMatchObject({ ready: 1, invalid: 3, warnings: [] });
     const done1 = await run(failing.id);
     expect(done1.sources[0]!.counts).toMatchObject({ created: 1, failed: 3 });
-    expect(await failures(done1)).toEqual(["File 'nope.png' was not uploaded", "File 'nope.png' was not uploaded", "File 'gone.png' was not uploaded"]);
+    expect(await failures(done1)).toEqual(["File 'nope.png' was not uploaded to this migration. Upload it, then check again.", "File 'nope.png' was not uploaded to this migration. Upload it, then check again.", "File 'gone.png' was not uploaded to this migration. Upload it, then check again."]);
 
     const skipping = await setup('Missing skip', text.replace(/C-/g, 'S-'), { photo: { column: 'Photo', onMissing: 'skip' } }, [['a.png', png(9)]]);
     const c2 = await check(skipping.id);
@@ -498,21 +511,53 @@ describe('purge', () => {
     expect((await call(migrator, 'GET', `/api/migrations/${view.id}/attachments`)).json()).toEqual({ items: [], total: 0 });
   });
 
-  it('purges attachments of a profile that has only attachments, and the automatic purge does too', async () => {
+  it('refuses a purge of a migration that is not done, and leaves its attachments in place', async () => {
     const id = (await ok(await call(migrator, 'POST', '/api/migrations', { name: 'Only files' }), 201)).id;
     await attach(migrator, id, 'only.png', png(16));
     const only = await fileOf(id, 'only.png');
-    const purged = await ok(await call(migrator, 'POST', `/api/migrations/${id}/purge`));
-    expect(purged.attachments.count).toBe(0);
-    expect(onDisk(only.storage_key)).toBe(false);
+    const refused = await call(migrator, 'POST', `/api/migrations/${id}/purge`);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.body).toContain('marked Done');
+    expect(onDisk(only.storage_key)).toBe(true);
+    expect(await count(`select count(*)::int as n from migration_attachment where profile_id = $1`, [id])).toBe(1);
+  });
+});
 
-    const view = await setup('Auto purge', csv('A-1,Auto,auto.png,,'), PHOTO, [['auto.png', png(17)], ['left.png', png(18)]]);
-    await check(view.id);
-    await run(view.id);
-    const left = await fileOf(view.id, 'left.png');
-    await sql(`update migration_profile set updated_at = now() - interval '31 days' where id = $1`, [view.id]);
-    await w.platform.tick();
-    expect(await count(`select count(*)::int as n from migration_attachment where profile_id = $1`, [view.id])).toBe(0);
-    expect(onDisk(left.storage_key)).toBe(false);
+describe('replacing a file', () => {
+  const replaceCsv = (actor: Actor, id: string, sourceId: string, name: string, text: string) =>
+    app.inject({ method: 'POST', url: `/api/migrations/${id}/sources/${sourceId}/file`, headers: { ...headers(actor), 'content-type': 'text/csv', 'x-file-name': encodeURIComponent(name) }, payload: Buffer.from(text) });
+  const text = csv('C-1,Ada,,,', 'C-2,Grace,,,');
+
+  it('puts the corrected CSV in the file’s place, keeps its mapping, and the check reads the new rows', async () => {
+    const view = await setup('Corrected', text, PHOTO);
+    const source = view.sources[0]!;
+    const replaced = await ok(await replaceCsv(migrator, view.id, source.id, 'Corrected.csv', csv('C-1,Ada,,,', 'C-2,Grace,,,', 'C-3,Edsger,,,')));
+    expect(replaced.sources).toHaveLength(1);
+    expect(replaced.sources[0]).toMatchObject({ id: source.id, position: 0, fileName: 'Corrected.csv', rowCount: 3, mapping: source.mapping });
+    expect(replaced.status).toBe('draft');
+
+    const checked = await check(view.id);
+    expect(checked.status).toBe('checked');
+    expect(checked.check?.rows).toBe(3);
+  });
+
+  it('refuses a file without a column the mapping uses, names it, and changes nothing', async () => {
+    const view = await setup('Renamed', text, PHOTO);
+    const source = view.sources[0]!;
+    const refused = await replaceCsv(migrator, view.id, source.id, 'Renamed.csv', 'Id,Full name,Photo,Papers,Scan\r\nC-1,Ada,,,');
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.body).toContain(`'Name'`);
+
+    const after = await ok(await call(migrator, 'GET', `/api/migrations/${view.id}`));
+    expect(after.sources[0]).toMatchObject({ fileName: 'Renamed.csv', rowCount: 2, mapping: source.mapping });
+  });
+
+  it('refuses the name of another file of the migration', async () => {
+    const view = await setup('First', text, PHOTO);
+    const second = await ok(await addCsv(migrator, view.id, 'Second.csv', text), 201);
+    const clash = await replaceCsv(migrator, view.id, view.sources[0]!.id, 'second.csv', text);
+    expect(clash.statusCode, clash.body).toBe(409);
+    expect(second.sources).toHaveLength(2);
+    expect((await ok(await call(migrator, 'GET', `/api/migrations/${view.id}`))).sources[0]!.fileName).toBe('First.csv');
   });
 });
