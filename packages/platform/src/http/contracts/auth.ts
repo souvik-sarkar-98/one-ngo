@@ -138,6 +138,28 @@ export const authPolicyRequest = schemaOf<AuthPolicyRequest>({
   },
 });
 
+/** Switching the organisation's passkey sign-in and email-code sign-in on or off. Only the switches sent change; nothing else in the policy is touched. */
+export interface SignInMethodsRequest {
+  passkeyEnabled?: boolean;
+  emailCodeEnabled?: boolean;
+}
+
+export const signInMethodsRequest = schemaOf<SignInMethodsRequest>({
+  type: 'object',
+  required: [],
+  minProperties: 1,
+  additionalProperties: false,
+  properties: { passkeyEnabled: { type: 'boolean', nullable: true }, emailCodeEnabled: { type: 'boolean', nullable: true } },
+});
+
+/** The organisation's sign-in policy as the admin settings show it. */
+export interface SignInSettingsResponse {
+  passwordEnabled: boolean;
+  emailCodeEnabled: boolean;
+  passkeyEnabled: boolean;
+  minimumAssurance: AssuranceLevel;
+}
+
 /** Passkey sign-in, usernameless: the organisation's code, then the one-time ceremony id and the browser's response. */
 export interface PasskeyOptionsRequest {
   tenant: string;

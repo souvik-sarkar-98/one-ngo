@@ -140,6 +140,45 @@ export class FileService {
     }
   }
 
+  /**
+   * Writes the bytes of a stored file again under a new id, unlinked, in the organisation's current store, and
+   * counts them against the quota. For the owner of a file that needs its own copy (a data migration cloned from
+   * another, whose files the original's purge must not take away); the caller has checked its own permission.
+   */
+  async copy(ctx: TenantContext, id: string): Promise<FileView> {
+    if (!UUID.test(id)) throw notFound('File not found.');
+    const from = await this.tm.withTenant(ctx.tenantId, (tx) => this.catalog.file(tx, id), { readOnly: true });
+    if (!from) throw notFound('File not found.');
+    const { used, quota } = await this.usageOf(ctx.tenantId);
+    if (used + Number(from.size) > quota) throw ruleViolation(this.quotaMessage());
+
+    const newId = randomUUID();
+    const key = `${ctx.tenantId}/${newId}`;
+    const hash = createHash('sha256');
+    let size = 0;
+    async function* counted(body: AsyncIterable<Buffer | string>) {
+      for await (const part of body) {
+        const chunk = Buffer.isBuffer(part) ? part : Buffer.from(part);
+        size += chunk.length;
+        hash.update(chunk);
+        yield chunk;
+      }
+    }
+    const source = await this.read(ctx.tenantId, from);
+    const { ref: storeRef, store } = await this.stores.forTenant(ctx.tenantId);
+    try {
+      await store.put(key, Readable.from(counted(source)), 'application/octet-stream');
+      return await this.tm.withTenant(ctx.tenantId, async (tx) => {
+        if ((await this.catalog.usedBytes(tx)) + size > quota) throw ruleViolation(this.quotaMessage());
+        const row = await this.catalog.add(tx, { id: newId, name: from.name, mime: from.mime, size, sha256: hash.digest('hex'), storageKey: key, storeRef, createdBy: ctx.actor.id });
+        return toView(row);
+      });
+    } catch (error) {
+      await store.delete(key).catch(() => undefined);
+      throw error;
+    }
+  }
+
   /** The bytes of a stored file, from the store it was written to. The caller has checked access. */
   async read(tenantId: string, file: { storage_key: string; store_ref: string }): Promise<Readable> {
     return (await this.stores.byRef(tenantId, file.store_ref)).get(file.storage_key);

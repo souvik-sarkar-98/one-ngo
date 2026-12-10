@@ -1,4 +1,4 @@
-import { contracted, type ApiKeyView, type CreateApiKeyRequest, type CreatedApiKey, type DeletedPage, type RestoredRecord, type RestoreRecordRequest, type RoleMembersRequest, type SettingsRequest } from '../contracts';
+import { contracted, type ApiKeyView, type CreateApiKeyRequest, type CreatedApiKey, type DeletedPage, type RestoredRecord, type RestoreRecordRequest, type RoleMembersRequest, type SettingsRequest, type SignInMethodsRequest, type SignInSettingsResponse } from '../contracts';
 import type { HttpLike } from '../http/http';
 import type { PersonItem } from '../people/people';
 import type { AdminGateway, AuditEntry, ConnectorSummary, ConnectorView, Delivery, JobItem, JobRow, OrganisationLayout, OrganisationSettings, OutboxRow, Paged, PublishedLayout, RoleMembersPage, RoleSummary, SaveConnector } from './admin';
@@ -31,6 +31,8 @@ export interface AdminRoutes {
   'GET /api/admin/api-keys/feeds': { answer: { key: string; label: string }[] };
   'POST /api/admin/api-keys': { body: CreateApiKeyRequest; answer: CreatedApiKey };
   'PUT /api/admin/settings': { body: SettingsRequest; answer: OrganisationSettings };
+  'GET /api/admin/sign-in': { answer: SignInSettingsResponse };
+  'PATCH /api/admin/sign-in': { body: SignInMethodsRequest; answer: SignInSettingsResponse };
 }
 
 export function httpAdmin(http: HttpLike): AdminGateway {
@@ -68,6 +70,8 @@ export function httpAdmin(http: HttpLike): AdminGateway {
     restoreRecord: (id, version) => send('POST /api/admin/recycle-bin/:id/restore', { id }, { expectedVersion: version }),
     settings: () => http.get<OrganisationSettings>('/api/admin/settings'),
     saveSettings: (change) => send('PUT /api/admin/settings', change),
+    signInPolicy: () => send('GET /api/admin/sign-in'),
+    setSignInMethods: (change) => send('PATCH /api/admin/sign-in', change),
     saveTheme: (body) => http.put<ThemeTokens>('/api/admin/theme', body),
     layout: () => http.get<OrganisationLayout>('/api/admin/layout'),
     saveLayout: (body) => http.put<PublishedLayout>('/api/admin/layout', body),

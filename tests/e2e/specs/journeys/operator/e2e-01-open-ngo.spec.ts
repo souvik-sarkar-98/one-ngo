@@ -400,7 +400,7 @@ test.describe.serial('FT-E2E-01 Open a new NGO', () => {
       await page.goto(consoleBase!);
       await expect(page).toHaveURL(/\/sign-in/);
       await expect(page.getByText(/Two-factor authentication is required/)).toBeVisible();
-      if ((await page.title()) === 'NGOOne') knownDefect('C-03', 'The console tab title is "NGOOne"; the plan expects One NGO Console. The product name is an open document conflict.');
+      if ((await page.title()) === 'OneNGO') knownDefect('C-03', 'The console tab title is "OneNGO"; the plan expects One NGO Console. The product name is an open document conflict.');
       await expect(page).toHaveTitle('One NGO Console');
     } finally {
       await signedOut.close();

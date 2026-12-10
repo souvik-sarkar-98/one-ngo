@@ -211,6 +211,8 @@ html .table-rows.table-rows.table-rows td { height: var(--table-row-height); pad
 .auth .card { margin: 0; }
 .auth__more { margin: 10px 0 0; text-align: center; }
 .auth__more.switchorg { margin-top: 16px; }
+/* "Use another organisation" is a quiet escape hatch: small, muted and not bold, so the sign-in stays the focus. The phone tap area stays 44px (web kit). */
+.auth__more.switchorg .app-btn--link { font-size: .8rem; font-weight: 400; color: var(--muted); }
 .auth__hint { margin: 12px 4px 0; text-align: center; font-size: .82rem; line-height: 1.45; }
 
 /* Phone touch targets: at least 44px (buttons and fields get theirs from the web kit). `html` plus the parent class outranks the pinned toolkit styles. */

@@ -1,4 +1,5 @@
 import type { TenantContext } from '../../../domain/ports/tenant-context.js';
+import type { TenantAuthPolicy } from '../../../domain/identity/ports/assurance.js';
 import type { AppearanceLayout } from '../../../runtime/definitions/appearance.js';
 import type { DefinitionKind, PublishedDefinition, ThemeDef } from '../../../runtime/definitions/types.js';
 import type { AuditEntry, AuditQuery, OrganisationSettings, SettingsInput } from '../../administration/administration-service.js';
@@ -59,6 +60,12 @@ export interface AuditAndSettings {
   saveTheme(ctx: TenantContext, body: unknown): Promise<ThemeDef>;
   layout(ctx: TenantContext): Promise<{ items: string[] | null; listLayout: 'cards' | 'table'; icons: Record<string, string> | null }>;
   saveLayout(ctx: TenantContext, body: unknown): Promise<AppearanceLayout>;
+}
+
+/** Reads the organisation's sign-in policy and switches passkey and email-code sign-in on or off. */
+export interface SignInPolicyAdmin {
+  readAuthPolicy(ctx: TenantContext): Promise<TenantAuthPolicy>;
+  setSignInMethods(ctx: TenantContext, change: { passkeyEnabled?: boolean; emailCodeEnabled?: boolean }): Promise<TenantAuthPolicy>;
 }
 
 export type OutboxStatus = 'pending' | 'processing' | 'done' | 'failed';

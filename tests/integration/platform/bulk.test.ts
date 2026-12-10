@@ -103,7 +103,7 @@ describe('bulk edit', () => {
     expect(body).toMatchObject({ done: 1, failed: 2 });
     expect(body.results).toEqual([
       { id: led.id, ok: true },
-      { id: notLed.id, ok: false, message: 'Some fields cannot be changed now. notes: cannot be changed now.' },
+      { id: notLed.id, ok: false, message: 'Some fields cannot be changed now. notes: cannot be changed now: only the person named in Lead can change it.' },
       { id: hidden.id, ok: false, message: 'Record not found.' },
     ]);
     expect(await record(led.id)).toMatchObject({ version: led.version + 2, data: { notes: 'Checked', stamp: 'touched' } });

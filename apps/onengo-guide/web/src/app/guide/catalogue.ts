@@ -48,7 +48,7 @@ export const GUIDE: readonly GuideSection[] = [
             path: '/o/demo/sign-in',
             mobile: 'The sign-in card uses the full width. Buttons stack.',
             web: 'The same card sits in the centre of the page. There is no app bar yet.',
-            screen: { kind: 'signin', heading: 'Demo Foundation', detail: 'Sign in to NGOOne', action: 'Continue' },
+            screen: { kind: 'signin', heading: 'Demo Foundation', detail: 'Sign in to OneNGO', action: 'Continue' },
           },
           {
             title: 'Home',
@@ -727,7 +727,7 @@ export const GUIDE: readonly GuideSection[] = [
             path: '/sign-in',
             mobile: 'One card, full width.',
             web: 'The same card, centred.',
-            screen: { kind: 'signin', heading: 'NGOOne', detail: 'Organisation code', action: 'Continue' },
+            screen: { kind: 'signin', heading: 'OneNGO', detail: 'Organisation code', action: 'Continue' },
           },
           {
             title: 'That organisation',

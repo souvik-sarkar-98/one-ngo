@@ -13,5 +13,11 @@ export interface BuilderStore {
   countInPrimaryState(tx: Tx, typeKey: string, state: string, workflowKey: string, defaultPrimary: string): Promise<number>;
   /** Live records of the type in `state` of the parallel workflow `workflowKey`. */
   countInParallelState(tx: Tx, typeKey: string, workflowKey: string, state: string): Promise<number>;
+  /**
+   * Live records of the type that follow this workflow. Primary workflows also count records
+   * with no workflow key when this workflow is `defaultPrimary`. Parallel workflows count
+   * records that have started that workflow.
+   */
+  countOnWorkflow(tx: Tx, typeKey: string, workflowKey: string, parallel: boolean, defaultPrimary: string): Promise<number>;
   activeAccountCodes(tx: Tx): Promise<string[]>;
 }

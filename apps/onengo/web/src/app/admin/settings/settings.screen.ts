@@ -1,6 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
-import { SETTINGS_TABS, type SettingsTab } from '../../core/admin/settings';
+import { SETTINGS_TABS, type SettingsTab, type SignInSwitches } from '../../core/admin/settings';
 import { TranslatePipe } from '../../services/i18n';
 import { Session } from '../../services/session';
 import { CfForm } from '../../ui/cf-form';
@@ -20,7 +20,7 @@ const TAB_TITLE: Record<SettingsTab, string> = {
 /**
  * Organisation settings by topic, one tab each: storage, mail, sign-in emails, API and data feeds, books and numbering,
  * and sign-in methods. The tabs and the one Save share a card; Save sends the edits from every tab in a single request. Sign-in methods are
- * read-only; the platform operator sets them.
+ * read-only, as the platform operator sets them, except passkey and email-code sign-in: their switches are part of Save, which sends them to the sign-in endpoint and every other edit to the settings endpoint.
  */
 @Component({
   selector: 'app-admin-settings',
@@ -107,6 +107,52 @@ const TAB_TITLE: Record<SettingsTab, string> = {
                   <p>{{ 'ui.admin.settings.signInNone' | t }}</p>
                 }
               }
+              @switch (store.signIn().state) {
+                @case ('loading') {
+                  <app-loading-state showLabel [label]="'ui.admin.settings.signInLoading' | t" />
+                }
+                @case ('ready') {
+                  <h3>{{ 'ui.admin.settings.passkeyTitle' | t }}</h3>
+                  <label class="admin__line" for="passkey-enabled">
+                    <input
+                      id="passkey-enabled"
+                      type="checkbox"
+                      role="switch"
+                      data-testid="passkey-enabled"
+                      aria-describedby="passkey-help passkey-status"
+                      [checked]="isOn('passkeyEnabled')"
+                      [disabled]="store.saving()"
+                      (change)="onSwitch('passkeyEnabled', $any($event.target))"
+                    />
+                    <span>{{ 'ui.admin.settings.passkeyLabel' | t }}</span>
+                  </label>
+                  <p id="passkey-help" class="muted">{{ 'ui.admin.settings.passkeyDescription' | t }}</p>
+                  <p id="passkey-status" role="status">{{ (isOn('passkeyEnabled') ? 'ui.admin.settings.passkeyStatusOn' : 'ui.admin.settings.passkeyStatusOff') | t }}</p>
+
+                  <h3>{{ 'ui.admin.settings.emailCodeTitle' | t }}</h3>
+                  <label class="admin__line" for="email-code-enabled">
+                    <input
+                      id="email-code-enabled"
+                      type="checkbox"
+                      role="switch"
+                      data-testid="email-code-enabled"
+                      aria-describedby="email-code-help email-code-status"
+                      [checked]="isOn('emailCodeEnabled')"
+                      [disabled]="store.saving()"
+                      (change)="onSwitch('emailCodeEnabled', $any($event.target))"
+                    />
+                    <span>{{ 'ui.admin.settings.emailCodeLabel' | t }}</span>
+                  </label>
+                  <p id="email-code-help" class="muted">{{ 'ui.admin.settings.emailCodeDescription' | t }}</p>
+                  <p id="email-code-status" role="status">{{ (isOn('emailCodeEnabled') ? 'ui.admin.settings.emailCodeStatusOn' : 'ui.admin.settings.emailCodeStatusOff') | t }}</p>
+                }
+                @case ('noaccess') {
+                  <p class="muted" data-testid="sign-in-noaccess">{{ 'ui.admin.settings.signInNoAccess' | t }}</p>
+                }
+                @case ('error') {
+                  <div class="notice error" role="alert">{{ signInError() }}</div>
+                }
+              }
             }
           }
         </div>
@@ -130,6 +176,21 @@ export class SettingsScreen {
   readonly titles = TAB_TITLE;
   /** The single sign-on providers the sign-in page offers. The operator sets them; this is read-only. */
   readonly providers = signal<{ id: string; label: string }[] | null>(null);
+
+  /** Whether a sign-in switch is on in the form. Save is what sends it. */
+  isOn(which: keyof SignInSwitches): boolean {
+    return this.store.signInDraft()?.[which] ?? false;
+  }
+  readonly signInError = computed(() => {
+    const s = this.store.signIn();
+    return s.state === 'error' ? s.message : '';
+  });
+
+  /** Keeps the switch on the form until Save. */
+  onSwitch(which: keyof SignInSwitches, input: HTMLInputElement): void {
+    this.store.editSignIn(which, input.checked);
+    input.checked = this.isOn(which);
+  }
 
   constructor() {
     const key = this.session.me()?.tenant.key;

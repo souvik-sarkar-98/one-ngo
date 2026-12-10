@@ -20,7 +20,7 @@ import {
 import { asSignature, dataUrlBlob, type FileUploader } from '../../fields/files';
 import { peopleSource, type PeopleGateway, type PersonOption, type PersonSuggestion } from '../../people/people';
 import type { Suggestion, SuggestionSource } from '../../ui-logic/autocomplete';
-import { changedOnly, conditionHolds, fieldModels, formProblems, fromFormValues, newRecordValues, splitIssues, stepKeys, toFormValues, withDefaults, type FieldModel, type FieldOptions, type FormValues, type Viewer } from './forms';
+import { changedOnly, conditionHolds, fieldModels, formProblems, fromFormValues, isComputed, newRecordValues, splitIssues, stepKeys, toFormValues, withDefaults, type FieldModel, type FieldOptions, type FormValues, type Viewer } from './forms';
 import { asGatewayError, type RecordsGateway } from '../gateway/gateway';
 import { recordTitle, type DetailSection } from './present';
 import { copyPicked, followPerson, personTitles, pickReference, recordSource, referenceTitles, type PickOption } from './references';
@@ -366,8 +366,26 @@ export class RecordSession {
    * in by the server, which refuses a value sent for a field that cannot be changed.
    */
   create(fields: FieldModel[]): Promise<void> {
-    const keys = editable(this.fields(this.spec.createKeys));
+    const keys = this.createKeysSent(this.fields(this.spec.createKeys));
     return this.run(fields, () => createRecord(this.gateway, this.spec, this.snap.values, keys));
+  }
+
+  /**
+   * The fields a new record sends. A field the form shows read-only only because its editableWhen reads what has been
+   * entered so far (a person chosen in this same form, say) is still sent: the server judges editableWhen against the
+   * stored record, which is empty on create, so it accepts the value. Copied, followed, calculated and lookup-filled
+   * fields are left to the server.
+   */
+  private createKeysSent(models: FieldModel[]): string[] {
+    const keys = editable(models);
+    const shown = new Set(models.map((f) => f.key));
+    const filled = new Set((this.spec.type.lookups ?? []).flatMap((l) => Object.keys(l.map)));
+    const start = this.spec.workflow?.initial ?? null;
+    for (const f of this.spec.type.fields) {
+      if (!shown.has(f.key) || keys.includes(f.key) || f.copyFrom || f.follow || isComputed(f) || filled.has(f.key)) continue;
+      if (conditionHolds(f.editableWhen, {}, start, this.viewer())) keys.push(f.key);
+    }
+    return keys;
   }
 
   /** Checks the given fields before moving to the next create step. Returns whether it may move on. */

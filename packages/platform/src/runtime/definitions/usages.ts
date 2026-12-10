@@ -406,6 +406,19 @@ export function findUsages(defs: AnyDefinition[], target: UsageTarget): Usage[] 
       }
       return c.out;
     }
+    case 'script': {
+      const c = new Collector();
+      for (const d of others) {
+        if (d.kind === 'action') {
+          d.body.steps.forEach((s, i) => {
+            if (s.type === 'script' && s.script === target.key) c.add(d, `/steps/${i}/script`, 'runs it');
+          });
+        } else if (d.kind === 'report' && d.body.shape && 'script' in d.body.shape && d.body.shape.script === target.key) {
+          c.add(d, '/shape/script', 'shapes it');
+        }
+      }
+      return c.out;
+    }
     case 'report': {
       const c = new Collector();
       for (const d of others) {

@@ -87,12 +87,54 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
       padding: 4px 6px 10px;
       font-weight: 600;
     }
-    .sso {
-      margin: 12px 0 0;
+    .field__hint {
+      margin: 0 0 12px;
+      font-size: 0.85rem;
     }
-    .sso .app-btn {
-      display: block;
+    /* "Forgot password?" sits close under the password field and above the rule. */
+    .auth__more.forgot {
+      margin: -4px 0 0;
+    }
+    /* On phones the link's 44px tap area is mostly empty space, so its margins pull the link in to the text. */
+    @media (max-width: 759.98px) {
+      .auth__more.forgot {
+        margin: -12px 0 -12px;
+      }
+    }
+    /* "or" between the sign-in form and the other ways in. */
+    .or {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+      font-size: 0.82rem;
+      color: var(--muted, #5b6878);
+    }
+    .or::before,
+    .or::after {
+      content: '';
+      height: 1px;
+      background: var(--line, #d8dee6);
+    }
+    /* The other ways in: outlined, so "Sign in" stays the one filled button. */
+    .others {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .others .app-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-sizing: border-box;
       width: 100%;
+    }
+    .others .device svg {
+      width: 18px;
+      height: 18px;
+      color: var(--muted, #5b6878);
     }
   `,
   template: `
@@ -153,6 +195,9 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
               <label for="password">{{ 'ui.auth.password' | t }}</label>
               <input id="password" name="password" type="password" autocomplete="current-password" [placeholder]="'ui.auth.passwordPlaceholder' | t" (input)="password.set(value($event))" required />
             </div>
+            <p class="auth__more forgot"><button appBtn="link" type="button" (click)="switchMode($event, 'forgot')">{{ 'ui.auth.forgot' | t }}</button></p>
+          } @else if (mode() === 'code' && !codeSent()) {
+            <p class="field__hint muted">{{ 'ui.auth.codeHint' | t }}</p>
           } @else if (mode() === 'code' && codeSent()) {
             <div class="field">
               <label for="code">{{ 'ui.auth.emailCode' | t }}</label>
@@ -169,22 +214,25 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
           <div class="acts">
             <button appBtn="primary" type="submit" [disabled]="busy()">{{ submitLabel() | t }}</button>
           </div>
-          @if (mode() === 'password') {
-            <p class="auth__more"><button appBtn="link" type="button" (click)="switchMode($event, 'forgot')">{{ 'ui.auth.forgot' | t }}</button></p>
-          } @else if (mode() === 'forgot') {
+          @if (mode() === 'forgot') {
             <p class="auth__more"><button appBtn="link" type="button" (click)="switchMode($event, 'password')">{{ 'ui.auth.backToPassword' | t }}</button></p>
+          }
+
+          @let passkey = passkeys() && (mode() === 'password' || mode() === 'code');
+          @let sso = mode() === 'ticket' ? [] : providers();
+          @if (passkey || sso.length) {
+            <div class="or">{{ 'ui.auth.or' | t }}</div>
+            <div class="others">
+              @if (passkey) {
+                <button appBtn type="button" class="device" [disabled]="busy()" (click)="signInWithPasskey()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m16 7 3 3"/><path d="m14 9 2 2"/></svg>{{ 'ui.auth.passkeySignIn' | t }}</button>
+              }
+              @for (p of sso; track p.id) {
+                <a appBtn [href]="providerUrl(p.id)">{{ 'ui.auth.signInWith' | t: { provider: p.label } }}</a>
+              }
+            </div>
           }
         </form>
 
-        @if (passkeys() && (mode() === 'password' || mode() === 'code')) {
-          <p class="sso"><button appBtn type="button" [disabled]="busy()" (click)="signInWithPasskey()">{{ 'ui.auth.passkeySignIn' | t }}</button></p>
-        }
-
-        @if (mode() !== 'ticket') {
-          @for (p of providers(); track p.id) {
-            <p class="sso"><a appBtn [href]="providerUrl(p.id)">{{ 'ui.auth.signInWith' | t: { provider: p.label } }}</a></p>
-          }
-        }
         @if (org()) {
           <p class="auth__more switchorg"><button appBtn="link" type="button" (click)="useAnother()">{{ 'ui.auth.useAnother' | t }}</button></p>
         }

@@ -226,12 +226,19 @@ export function filterCatalogue(items: CatalogueItem[], a: CatalogueAddress): Ca
 
 export type CatalogueAction = 'open' | 'history' | 'duplicate' | 'revert' | 'deleteDraft' | 'delete' | 'disable' | 'enable';
 
-/** The kinds an organisation can delete once published. Mirrors DELETABLE_KINDS on the server; record types and workflows are turned off instead. */
+/**
+ * Kinds anyone who can publish may delete. An administrator (`config:delete`) may delete every
+ * other organisation-owned kind too. Mirrors DELETABLE_KINDS on the server. A definition that
+ * came with a module is turned off instead, and the home page is never deleted.
+ */
 export const DELETABLE_KINDS: readonly DefinitionKind[] = ['page', 'template', 'report', 'listView'];
 
-/** Whether the organisation may delete this published definition: its own, of a deletable kind, and not the home page. */
-export const canDelete = (item: Pick<CatalogueItem, 'kind' | 'key' | 'owner' | 'publishedVersion'>): boolean =>
-  DELETABLE_KINDS.includes(item.kind) && item.owner !== 'base' && !!item.publishedVersion && !isHomePage(item);
+/**
+ * Whether this published definition may be deleted. `canDeleteAny` is the administrator permission:
+ * every organisation-owned kind, not only pages, templates, reports and lists.
+ */
+export const canDelete = (item: Pick<CatalogueItem, 'kind' | 'key' | 'owner' | 'publishedVersion'>, canDeleteAny = false): boolean =>
+  item.owner !== 'base' && !!item.publishedVersion && !isHomePage(item) && (canDeleteAny || DELETABLE_KINDS.includes(item.kind));
 
 /** The base layer's own definitions are part of the app; only a module's definitions can be turned off. */
 const PLATFORM_MODULE = 'platform';
@@ -240,10 +247,11 @@ const PLATFORM_MODULE = 'platform';
 export const canTurnOff = (item: Pick<CatalogueItem, 'owner' | 'moduleKey'>): boolean => item.owner === 'base' && !!item.moduleKey && item.moduleKey !== PLATFORM_MODULE;
 
 /**
- * The row menu: duplicating needs something to copy; reverting is for module definitions; only drafts can be deleted.
- * A definition from a module can be turned off, and a turned-off one only turned on again.
+ * The row menu: duplicating needs something to copy; reverting is for module definitions.
+ * A publisher may delete a page, template, report or list. An administrator may delete any
+ * organisation-owned definition. A definition from a module can be turned off, and a turned-off one only turned on again.
  */
-export function rowActions(item: CatalogueItem, canPublish: boolean): { id: CatalogueAction; label: string }[] {
+export function rowActions(item: CatalogueItem, canPublish: boolean, canDeleteAny = false): { id: CatalogueAction; label: string }[] {
   const out: { id: CatalogueAction; label: string }[] = [{ id: 'open', label: t('ui.builder.catalogue.open') }];
   // Unsaved Home has no history, and nothing to copy or delete; opening it starts it.
   if (isUnstartedHome(item)) return out;
@@ -252,19 +260,21 @@ export function rowActions(item: CatalogueItem, canPublish: boolean): { id: Cata
     return out;
   }
   out.push({ id: 'history', label: t('ui.builder.history') });
-  if (!canPublish) return out;
-  out.push({ id: 'duplicate', label: t('ui.builder.catalogue.duplicate') });
-  if (item.owner === 'base') out.push({ id: 'revert', label: t('ui.builder.revertToModule') });
-  if (canTurnOff(item)) out.push({ id: 'disable', label: t('ui.builder.catalogue.turnOff') });
-  if (item.draftVersion && item.owner !== 'base') out.push({ id: 'deleteDraft', label: t('ui.builder.catalogue.deleteDraft') });
-  if (canDelete(item)) out.push({ id: 'delete', label: t('ui.builder.catalogue.delete') });
+  if (!canPublish && !canDeleteAny) return out;
+  if (canPublish) {
+    out.push({ id: 'duplicate', label: t('ui.builder.catalogue.duplicate') });
+    if (item.owner === 'base') out.push({ id: 'revert', label: t('ui.builder.revertToModule') });
+    if (canTurnOff(item)) out.push({ id: 'disable', label: t('ui.builder.catalogue.turnOff') });
+    if (item.draftVersion && item.owner !== 'base') out.push({ id: 'deleteDraft', label: t('ui.builder.catalogue.deleteDraft') });
+  }
+  if (canDelete(item, canDeleteAny)) out.push({ id: 'delete', label: t('ui.builder.catalogue.delete') });
   return out;
 }
 
 export const rowId = (item: Pick<CatalogueItem, 'kind' | 'key'>): string => `${item.kind}/${item.key}`;
 
 /** One definition as the catalogue's table and cards draw it. */
-export function catalogueRow(item: CatalogueItem, canPublish: boolean): RowView {
+export function catalogueRow(item: CatalogueItem, canPublish: boolean, canDeleteAny = false): RowView {
   const state = stateLabel(item);
   return {
     id: rowId(item),
@@ -279,7 +289,7 @@ export function catalogueRow(item: CatalogueItem, canPublish: boolean): RowView 
       { key: 'from', label: t('ui.builder.catalogue.from'), value: originLabel(item) },
       { key: 'state', label: t('ui.builder.catalogue.state'), value: state },
     ],
-    actions: rowActions(item, canPublish),
+    actions: rowActions(item, canPublish, canDeleteAny),
   };
 }
 

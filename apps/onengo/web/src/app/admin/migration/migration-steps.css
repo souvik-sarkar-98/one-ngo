@@ -360,6 +360,10 @@ button.badge {
   gap: 8px;
   margin-top: 14px;
 }
+/* The run's file list sits right under the Cancel run row while the run goes; it needs the same air as the row above. */
+.migration__actions + .migration__list {
+  margin-top: 14px;
+}
 /* Wraps a step's controls; disabled once the run is done, so nothing in it can be changed. */
 .migration__body {
   margin: 0;

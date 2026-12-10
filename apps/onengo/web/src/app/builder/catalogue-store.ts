@@ -64,13 +64,15 @@ export class CatalogueStore {
   readonly busy = signal(false);
 
   readonly canPublish = computed(() => !!this.session.me()?.capabilities.publish);
+  /** `config:delete`: an organisation administrator may delete any organisation-owned definition. */
+  readonly canDeleteDefinitions = computed(() => !!this.session.me()?.capabilities.deleteDefinitions);
   readonly scoped = computed(() => {
     const section = BUILDER_SECTIONS.find((s) => s.id === this.section());
     const items = this.items();
     return section ? items.filter((i) => section.kinds.includes(i.kind)) : items;
   });
   readonly visible = computed(() => filterCatalogue(this.scoped(), this.address()));
-  readonly rows = computed(() => this.visible().map((i) => catalogueRow(i, this.canPublish())));
+  readonly rows = computed(() => this.visible().map((i) => catalogueRow(i, this.canPublish(), this.canDeleteDefinitions())));
   readonly showKindSearch = computed(() => {
     const kind = this.address().kind;
     if (!kind) return false;

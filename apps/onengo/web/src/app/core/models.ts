@@ -332,6 +332,8 @@ export interface Me {
   capabilities: {
     configure: boolean;
     publish: boolean;
+    /** `config:delete`: delete any organisation-owned definition in the builder. */
+    deleteDefinitions?: boolean;
     scripts: boolean;
     money: boolean;
     /** `money:accounts:manage`: open money accounts. */
@@ -352,6 +354,8 @@ export interface Me {
     jobs?: boolean;
     audit?: boolean;
     settings?: boolean;
+    /** `auth:configure`: switch passkey sign-in on or off for the organisation. */
+    signIn?: boolean;
     /** `data:migrate`: bring in CSV files of another system. */
     migration?: boolean;
     /** `data:migrate:books`: the opening journal and receipt numbers of a migration. */

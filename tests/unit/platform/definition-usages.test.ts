@@ -38,4 +38,14 @@ describe('what uses a template, a report or a list', () => {
     ]);
     expect(findUsages([linkingPage], { kind: 'report', key: 'gift' })).toEqual([]);
   });
+
+  it('finds a script an action runs, and one that shapes a report', () => {
+    const runs = def('action', 'check', { steps: [{ type: 'script', script: 'balance' }] });
+    const shaped = def('report', 'books', { shape: { script: 'balance' } });
+    expect(findUsages([runs, shaped], { kind: 'script', key: 'balance' })).toEqual([
+      expect.objectContaining({ kind: 'action', key: 'check', path: '/steps/0/script', what: 'runs it' }),
+      expect.objectContaining({ kind: 'report', key: 'books', path: '/shape/script', what: 'shapes it' }),
+    ]);
+    expect(findUsages([shaped], { kind: 'script', key: 'other' })).toEqual([]);
+  });
 });

@@ -13,6 +13,8 @@ export type {
   TwoStepCompleteRequest,
   TwoStepConfirmRequest,
   TokenResponse,
+  SignInMethodsRequest,
+  SignInSettingsResponse,
 } from './auth.js';
 export type { ConnectorView, ConnectorLookup, ConnectorSummary, ConnectorTestRequest, ConnectorOauthStartResponse } from './connectors.js';
 export type { DraftRequest, ExtensionPatchRequest, RollbackRequest } from './definitions.js';

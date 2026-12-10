@@ -12,10 +12,10 @@ drive letters, and ".." segments are skipped. Empty parent folders are
 removed up to -Target unless -KeepEmptyDirs is set.
 
 .EXAMPLE
-.\utilities\apply-deletions.ps1 -List .cursor\copies\merged\deleted-files.json -Target D:\other-system\one-console -DryRun
+.\utilities\apply-deletions.ps1 -List .data\copies\merged\deleted-files.json -Target D:\other-system\one-console -DryRun
 
 .EXAMPLE
-.\utilities\apply-deletions.ps1 -List .cursor\copies\merged -Target \\fileserver\share\one-console
+.\utilities\apply-deletions.ps1 -List .data\copies\merged -Target \\fileserver\share\one-console
 
 .EXAMPLE
 .\utilities\apply-deletions.ps1 -List .\deleted-files.txt -Target E:\app

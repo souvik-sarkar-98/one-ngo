@@ -204,6 +204,16 @@ describe('Builder catalogue', () => {
     expect(ids(item('workflow', 'donation', { publishedVersion: 1 }))).not.toContain('delete');
   });
 
+  it('lets an administrator delete any organisation definition, and still not the home page or one from a module', () => {
+    const ids = (i: CatalogueItem, canPublish = true, canDeleteAny = true) => rowActions(i, canPublish, canDeleteAny).map((a) => a.id);
+    expect(ids(item('recordType', 'pledge', { publishedVersion: 1 }), false)).toContain('delete');
+    expect(ids(item('workflow', 'pledge', { publishedVersion: 1 }))).toContain('delete');
+    expect(ids(item('script', 'pledge', { publishedVersion: 1 }))).toContain('delete');
+    expect(ids(item('page', 'home', { publishedVersion: 1 }))).not.toContain('delete');
+    expect(ids(item('recordType', 'donation', { owner: 'base', moduleKey: 'donations', publishedVersion: 1 }))).not.toContain('delete');
+    expect(ids(item('recordType', 'pledge', { publishedVersion: null, draftVersion: 1 }))).not.toContain('delete');
+  });
+
   it('starts new definitions from the kind\'s starter or a ready-made record type', () => {
     expect(newDefinitionBody('page', 'reports', 'Reports')).toEqual({ key: 'reports', label: 'Reports', widgets: [{ type: 'groups' }] });
     expect(newDefinitionBody('listView', 'shifts', 'Shifts', { recordType: 'shift' })).toEqual({ key: 'shifts', recordType: 'shift', label: 'Shifts' });

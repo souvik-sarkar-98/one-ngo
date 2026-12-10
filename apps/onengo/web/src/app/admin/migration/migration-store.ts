@@ -21,7 +21,6 @@ import {
   fillsField,
   fileDraftOf,
   filesDraft,
-  groupWarnings,
   importableFields,
   importKindOf,
   inGroup,
@@ -69,6 +68,7 @@ import {
   type MigrationTarget,
   type ValueRule,
   type PeopleDraft,
+  type ProfileStatus,
   type RoleChoice,
   type RoleRow,
 } from '../../core/admin/migration';
@@ -329,12 +329,15 @@ export class MigrationStore extends AdminBase {
     const p = this.snap().profile;
     return p?.check ? checkByKind(p.check, p.sources) : [];
   });
-  readonly warningGroups = computed(() => groupWarnings(this.snap().profile?.check?.warnings ?? []));
   /** The check found errors: the run stays off until they are fixed and the files checked again. */
   readonly checkErrors = computed(() => {
     const c = this.snap().profile?.check;
     return !!c && checkHasErrors(c);
   });
+  /** A file the check warned about. Those lines are in the CSV, not listed on the page. */
+  fileWarned(sourceId: string): boolean {
+    return (this.snap().profile?.check?.warnings ?? []).some((w) => w.sourceId === sourceId);
+  }
 
   /** Attachments: the search text, the page, and the two confirmations (clear all, delete source data). */
   readonly attachQuery = signal('');
@@ -454,6 +457,43 @@ export class MigrationStore extends AdminBase {
       this.name.set('');
       this.open(id);
     }
+  }
+
+  /** Clones a done migration into a new draft and opens it, so it can be reviewed, checked and run. A refusal stays on this screen. */
+  async clone(id: string): Promise<void> {
+    const copy = await this.migration.clone(id);
+    if (copy) this.open(copy);
+  }
+
+  /** The rename dialog: whether it is open, and the name typed in it. */
+  readonly renaming = signal(false);
+  readonly renameName = signal('');
+
+  openRename(): void {
+    this.renameName.set(this.snap().profile?.name ?? '');
+    this.renaming.set(true);
+  }
+
+  closeRename(): void {
+    this.renaming.set(false);
+    this.renameName.set('');
+  }
+
+  /** Renames the open migration and closes the dialog; a refusal stays in the dialog's error line. */
+  async rename(): Promise<void> {
+    const name = this.renameName().trim();
+    if (!name) return this.show({ level: 'error', message: t('ui.records.required', { field: t('ui.admin.migration.name') }) });
+    if (await this.migration.rename(name)) this.closeRename();
+  }
+
+  /** Whether the migration's name can change: it is neither running nor done. */
+  renameable(p: { status: ProfileStatus }): boolean {
+    return p.status !== 'running' && p.status !== 'done';
+  }
+
+  /** Whether a migration can be cloned: it is done and its files are still stored. */
+  cloneable(p: { status: ProfileStatus; purgedAt?: string | null }): boolean {
+    return p.status === 'done' && !p.purgedAt;
   }
 
   // ------------------------------------------------------------------ files

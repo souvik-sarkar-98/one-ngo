@@ -1,4 +1,4 @@
-import type { ApiKeyView, ConnectorSummary, ConnectorTestRequest, ConnectorView, CreatedApiKey, DeletedPage, DeletedRecord, RestoredRecord, SettingsRequest } from '../contracts';
+import type { ApiKeyView, ConnectorSummary, ConnectorTestRequest, ConnectorView, CreatedApiKey, DeletedPage, DeletedRecord, RestoredRecord, SettingsRequest, SignInMethodsRequest, SignInSettingsResponse } from '../contracts';
 import type { ThemeTokens } from '../models';
 import type { PersonItem, RoleOption } from '../people/people';
 
@@ -134,6 +134,12 @@ export interface OrganisationSettings {
 
 export type SettingsChange = SettingsRequest;
 
+/** The organisation's sign-in policy. Only the passkey and email-code switches are changed from the web app. */
+export type SignInPolicy = SignInSettingsResponse;
+
+/** The switches to change; a switch left out keeps its saved value. */
+export type SignInMethodsChange = SignInMethodsRequest;
+
 /** The published navigation order. Null items mean the app's own arrangement. */
 export interface OrganisationLayout {
   items: string[] | null;
@@ -221,6 +227,10 @@ export interface AdminGateway {
   restoreRecord(id: string, version: number): Promise<RestoredRecord>;
   settings(): Promise<OrganisationSettings>;
   saveSettings(change: SettingsChange): Promise<OrganisationSettings>;
+  /** The sign-in policy; refused unless the person may configure sign-in. */
+  signInPolicy(): Promise<SignInPolicy>;
+  /** Switches passkey and email-code sign-in on or off for the organisation; answers with the policy as it now is. */
+  setSignInMethods(change: SignInMethodsChange): Promise<SignInPolicy>;
   saveTheme(body: ThemeTokens): Promise<ThemeTokens>;
   layout(): Promise<OrganisationLayout>;
   saveLayout(body: PublishedLayout): Promise<PublishedLayout>;

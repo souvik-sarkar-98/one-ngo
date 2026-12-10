@@ -1,6 +1,6 @@
 {
   "key": "members",
-  "version": "1.21.1",
+  "version": "1.22.0",
   "label": "Members",
   "description": "Member profiles with designation and contact details, membership requests from applicants or staff that create the member profile, and one-time membership fees. Paid fees post to the books and issue a numbered receipt.",
   "engine": "1.0.0",
@@ -30,7 +30,9 @@
     "membershipRequestApproved.automation.json",
     "membershipRequestNotApproved.automation.json",
     "memberFromRequest.automation.json",
-    "memberDonationStatus.script.json"
+    "memberDonationStatus.script.json",
+    "membershipRequestRejoinGuard.script.json",
+    "memberRejoinDetails.script.json"
   ],
   "setup": {
     "roles": [

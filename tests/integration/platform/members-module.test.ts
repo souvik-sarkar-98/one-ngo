@@ -49,7 +49,7 @@ describe('the member record', () => {
 
     await expect(
       w.platform.records.update(ctx, created.record.id, { expectedVersion: created.record.version, data: { login: second.userId } }),
-    ).rejects.toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ path: '/login', message: 'cannot be changed now' })]) });
+    ).rejects.toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ path: '/login', message: 'cannot be changed now: it can only be set while it is empty' })]) });
 
     const after = await w.platform.records.get(ctx, created.record.id);
     expect(after.data.email).toBe('locked.first@example.org');

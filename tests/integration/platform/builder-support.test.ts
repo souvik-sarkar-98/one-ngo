@@ -404,14 +404,59 @@ describe('deleting a definition the organisation made', () => {
     expect(await w.platform.definitions.get(w.ngoB, 'listView', 'lv-del')).toBeUndefined();
   });
 
-  it('never deletes the home page, nor record types and workflows', async () => {
+  it('never deletes the home page, and only an administrator can delete a record type', async () => {
     const home = await post('/api/builder/definitions/page/home/delete', {}, publisher, w.ngoB);
     expect(home.statusCode).toBe(422);
     expect(home.json().message).toContain('The home page cannot be deleted');
     const recordType = await post('/api/builder/definitions/recordType/donation/delete', {}, publisher, w.ngoB);
-    expect(recordType.statusCode).toBe(422);
-    expect(recordType.json().message).toContain('A record type cannot be deleted');
+    expect(recordType.statusCode).toBe(403);
+    expect(recordType.json().message).toContain('Only an organisation administrator can delete a record type');
     expect(await w.platform.definitions.get(w.ngoB, 'recordType', 'donation')).toBeDefined();
+  });
+
+  it('lets an administrator delete record types and workflows once nothing uses them', async () => {
+    const ctx = w.as(w.ngoB);
+    const deleter: Actor = { id: 'def-admin', roles: ['admin'], permissions: ['config:delete'] };
+    const type: DefinitionBodies['recordType'] = { key: 'note', label: 'Note', fields: [{ key: 'name', label: 'Name', type: 'text' }] };
+    const flow: DefinitionBodies['workflow'] = {
+      key: 'note',
+      recordType: 'note',
+      initial: 'open',
+      states: [
+        { key: 'open', label: 'Open' },
+        { key: 'closed', label: 'Closed', final: true },
+      ],
+      transitions: [{ key: 'close', label: 'Close', from: ['open'], to: 'closed' }],
+    };
+    await w.platform.definitions.saveDraft(ctx, 'recordType', type);
+    await w.platform.definitions.publish(ctx, 'recordType', 'note');
+    expect((await post('/api/builder/definitions/recordType/note/delete', {}, publisher, w.ngoB)).statusCode).toBe(403);
+
+    await w.platform.definitions.saveDraft(ctx, 'workflow', flow);
+    await w.platform.definitions.publish(ctx, 'workflow', 'note');
+    const used = await post('/api/builder/definitions/recordType/note/delete', {}, deleter, w.ngoB);
+    expect(used.statusCode).toBe(422);
+    expect(used.json().message).toContain("the workflow 'note' uses the record type 'note'");
+
+    const made = await w.platform.records.create(ctx, 'note', { name: 'Hello' });
+    const followed = await post('/api/builder/definitions/workflow/note/delete', {}, deleter, w.ngoB);
+    expect(followed.statusCode).toBe(422);
+    expect(followed.json().message).toContain('1 record still follows it');
+
+    await w.platform.records.deleteRecord(ctx, made.record.id, made.record.version);
+    expect((await post('/api/builder/definitions/workflow/note/delete', {}, deleter, w.ngoB)).statusCode).toBe(200);
+    expect((await post('/api/builder/definitions/recordType/note/delete', {}, deleter, w.ngoB)).statusCode).toBe(200);
+    expect(await w.platform.definitions.get(w.ngoB, 'recordType', 'note')).toBeUndefined();
+    expect(await w.platform.definitions.get(w.ngoB, 'workflow', 'note')).toBeUndefined();
+
+    await w.platform.definitions.saveDraft(ctx, 'recordType', { ...type, key: 'scratch', label: 'Scratch' });
+    await w.platform.definitions.publish(ctx, 'recordType', 'scratch');
+    const kept = await w.platform.records.create(ctx, 'scratch', { name: 'Stay' });
+    const blocked = await post('/api/builder/definitions/recordType/scratch/delete', {}, deleter, w.ngoB);
+    expect(blocked.statusCode).toBe(422);
+    expect(blocked.json().message).toContain('1 record still uses it');
+    await w.platform.records.deleteRecord(ctx, kept.record.id, kept.record.version);
+    expect((await post('/api/builder/definitions/recordType/scratch/delete', {}, deleter, w.ngoB)).json()).toMatchObject({ deleted: true });
   });
 
   it('needs permission to publish', async () => {

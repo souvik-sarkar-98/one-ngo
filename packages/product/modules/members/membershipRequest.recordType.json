@@ -12,7 +12,7 @@
     "fields": [
       "title", "firstName", "lastName", "gender", "dateOfBirth", "email", "phone",
       "addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country",
-      "preferredDonation"
+      "formerMember", "preferredDonation"
     ],
     "thanks": "Thank you for applying. We have emailed you the request number. We will review your application and write to you."
   },
@@ -102,6 +102,18 @@
     { "key": "state", "label": "State", "type": "text", "required": true, "maxLength": 100, "placeholder": "Enter state" },
     { "key": "country", "label": "Country", "type": "text", "required": true, "maxLength": 100, "placeholder": "Enter country" },
     {
+      "key": "formerMember",
+      "label": "Have you ever been a member of this organisation?",
+      "type": "choice",
+      "required": true,
+      "placeholder": "Select an answer",
+      "help": "Answer Yes if you were a member before and resigned. Staff will confirm this when they review your application.",
+      "choices": [
+        { "value": "yes", "label": "Yes" },
+        { "value": "no", "label": "No" }
+      ]
+    },
+    {
       "key": "preferredDonation",
       "label": "Preferred monthly donation",
       "type": "choice",
@@ -138,8 +150,8 @@
       "type": "person",
       "emailFrom": "email",
       "placeholder": "Select person",
-      "visibleWhen": "status == 'completed'",
-      "help": "Staff only. Asked for when you click Onboard, after a second manager approves. Choose Add a new person, add the applicant, then select them here."
+      "visibleWhen": "status == 'completed' or status == 'reactivated'",
+      "help": "Staff only. Asked for when you click Onboard or Mark as reactivated, after a second manager approves. Choose Add a new person, add the applicant, then select them here."
     },
     {
       "key": "createDonor",

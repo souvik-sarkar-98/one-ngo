@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { currentDeviceName } from '../core/auth/device-name';
 import { createPasskey, passkeysSupported } from '../core/auth/passkey';
 import { t } from '../core/i18n/i18n';
 import { ApiError } from '../services/api';
@@ -76,10 +77,6 @@ import { Btn, LoadingState } from '@onengo/web-kit';
 
       @if (supported()) {
         <form (submit)="add($event)">
-          <div class="field">
-            <label for="passkey-name">{{ 'ui.passkeys.name' | t }}</label>
-            <input id="passkey-name" name="passkeyName" maxlength="60" [value]="name()" [placeholder]="'ui.passkeys.namePlaceholder' | t" (input)="name.set(value($event))" />
-          </div>
           @if (twoStep()) {
             <div class="field">
               <label for="passkey-password">{{ 'ui.auth.password' | t }}</label>
@@ -117,7 +114,6 @@ export class PasskeyManager implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly info = signal('');
-  readonly name = signal('');
   readonly password = signal('');
   readonly code = signal('');
   /** Status on the Preferences row: nothing saved yet, or how many are saved. */
@@ -141,8 +137,7 @@ export class PasskeyManager implements OnInit {
     await this.run(async () => {
       const begun = await this.passkeys.begin(this.reauth());
       const response = await createPasskey(begun.options);
-      await this.passkeys.confirm(begun.challengeId, response, this.name().trim() || undefined);
-      this.name.set('');
+      await this.passkeys.confirm(begun.challengeId, response, currentDeviceName());
       this.info.set(t('ui.passkeys.added'));
       await this.load();
     });

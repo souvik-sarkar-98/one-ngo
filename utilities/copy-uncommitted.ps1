@@ -8,14 +8,14 @@ either fails, nothing is copied or committed. Use -SkipChecks to skip them.
 
 Copies staged, unstaged, and untracked files, preserving workspace-relative
 paths. Deletions are written to deleted-files.json. Each run also merges into
-.cursor/copies/merged. After a successful copy, each dirty nested repo is
+.data/copies/merged. After a successful copy, each dirty nested repo is
 committed unless -NoCommit is set.
 
 .EXAMPLE
 .\utilities\copy-uncommitted.ps1
 
 .EXAMPLE
-.\utilities\copy-uncommitted.ps1 -DryRun -Out .cursor/copies
+.\utilities\copy-uncommitted.ps1 -DryRun -Out .data/copies
 
 .EXAMPLE
 .\utilities\copy-uncommitted.ps1 -SkipChecks
@@ -76,7 +76,7 @@ if ($SkipChecks) {
 }
 
 if ([string]::IsNullOrWhiteSpace($Out)) {
-    $Out = Join-Path $WorkspaceRoot ".cursor\copies"
+    $Out = Join-Path $WorkspaceRoot ".data\copies"
 }
 
 function To-Posix([string] $Path) {

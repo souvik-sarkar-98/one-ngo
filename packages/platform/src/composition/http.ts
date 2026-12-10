@@ -147,6 +147,7 @@ export function httpDeps(
       access,
       people,
       administration,
+      signInPolicy: identity,
       apiKeys,
       connectors,
       connectorOauth: oauthCredentials,

@@ -477,7 +477,7 @@ export function memoryGateway(seed: SampleSeed = sampleSeed()): MemoryGateways {
         tenant: clone(s.tenant),
         roles: [...u.roles],
         permissions: admin ? ['*'] : ['record:donor:read', 'record:donation:read', 'record:donation:update'],
-        capabilities: { configure: admin, publish: admin, scripts: false, money: true },
+        capabilities: { configure: admin, publish: admin, scripts: false, money: true, deleteDefinitions: admin },
       };
     },
     async definitions() {
@@ -787,8 +787,9 @@ export function memoryGateway(seed: SampleSeed = sampleSeed()): MemoryGateways {
     },
     async remove(kind, key) {
       log('builder', 'remove', [kind, key]);
-      canPublish(kind);
-      if (!DELETABLE_KINDS.includes(kind as DefinitionKind)) throw fail('definition_invalid', `A ${kind} cannot be deleted.`);
+      const administrator = user(signedIn())!.roles.includes('admin');
+      if (!administrator) canPublish(kind);
+      if (!administrator && !DELETABLE_KINDS.includes(kind as DefinitionKind)) throw fail('definition_invalid', `A ${kind} cannot be deleted.`);
       if (kind === 'page' && key === 'home') throw fail('definition_invalid', 'The home page cannot be deleted. Change it instead.');
       const d = definitions.get(defKey(kind, key));
       if (d?.owner === 'base') throw fail('definition_invalid', `The ${kind} '${key}' came with a module. Turn it off instead of deleting it.`);
@@ -800,6 +801,19 @@ export function memoryGateway(seed: SampleSeed = sampleSeed()): MemoryGateways {
       if (!d && !s.definitions.pages?.some((p) => p.key === key)) throw fail('not_found', 'This definition does not exist yet.');
       definitions.delete(defKey(kind, key));
       if (kind === 'page') s.definitions.pages = (s.definitions.pages ?? []).filter((p) => p.key !== key);
+      if (kind === 'recordType') s.definitions.recordTypes = s.definitions.recordTypes.filter((t) => t.key !== key);
+      if (kind === 'workflow') {
+        const primary = { ...s.definitions.workflows };
+        for (const [type, flow] of Object.entries(primary)) if (flow.key === key) delete primary[type];
+        s.definitions.workflows = primary;
+        const sets = { ...(s.definitions.workflowSets ?? {}) };
+        for (const [type, list] of Object.entries(sets)) {
+          const next = list.filter((flow) => flow.key !== key);
+          if (next.length) sets[type] = next;
+          else delete sets[type];
+        }
+        s.definitions.workflowSets = sets;
+      }
     },
     async enable(kind, key) {
       log('builder', 'enable', [kind, key]);
@@ -1239,7 +1253,15 @@ export function memoryGateway(seed: SampleSeed = sampleSeed()): MemoryGateways {
       groups.push({ key: 'money', label: 'Money', kind: 'money' });
       add('money', 'money:accounts:read', 'See money accounts');
       groups.push({ key: 'setup', label: 'Setup', kind: 'setup' });
-      for (const [p, label] of [['config:read', 'See the setup'], ['config:publish', 'Change and publish the setup'], ['people:read', 'See people'], ['members:manage', 'Manage people'], ['admin:roles', 'Manage roles']]) add('setup', p!, label!);
+      for (const [p, label] of [
+        ['config:read', 'See the setup'],
+        ['config:publish', 'Change and publish the setup'],
+        ['config:delete', 'Delete definitions in the builder'],
+        ['people:read', 'See people'],
+        ['members:manage', 'Manage people'],
+        ['admin:roles', 'Manage roles'],
+      ])
+        add('setup', p!, label!);
       const used = (['recordType', 'workflow', 'listView', 'action', 'page'] as const).flatMap((kind) =>
         (kind === 'recordType' ? defs.recordTypes : kind === 'workflow' ? defs.workflows : kind === 'listView' ? defs.listViews : kind === 'action' ? defs.actions : defs.pages).flatMap((b) =>
           explicitPermissions(kind, b as never),

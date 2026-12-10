@@ -1,6 +1,7 @@
 import { currentTranslator, formatNumber, intlLocale, t } from '../i18n/i18n';
+import { asGatewayError } from '../records/gateway/gateway';
 import type { FormValues } from '../records/record/forms';
-import type { OrganisationSettings, SettingsChange } from './admin';
+import type { AdminGateway, OrganisationSettings, SettingsChange, SignInMethodsChange } from './admin';
 
 const GB = 1024 ** 3;
 
@@ -63,7 +64,7 @@ export function mailChange(v: FormValues): { change: SettingsChange } | { errors
   return { change: { mailConnector: connector, mailFrom: from } };
 }
 
-/** The tabs of the Settings screen. Sign-in methods is read-only. */
+/** The tabs of the Settings screen. Sign-in methods is read-only except its passkey and email-code switches. */
 export type SettingsTab = 'storage' | 'mail' | 'emails' | 'api' | 'books' | 'signIn';
 
 export const SETTINGS_TABS: readonly SettingsTab[] = ['storage', 'mail', 'emails', 'api', 'books', 'signIn'];
@@ -180,4 +181,73 @@ function originsOf(text: string): { list: string[] } | { error: string } {
     if (!list.includes(line)) list.push(line);
   }
   return { list };
+}
+
+/** The two sign-in switches the Sign-in methods tab changes. */
+export interface SignInSwitches {
+  passkeyEnabled: boolean;
+  emailCodeEnabled: boolean;
+}
+
+/** What the Sign-in methods tab knows about its switches. */
+export type SignInSwitchState =
+  | { state: 'loading' }
+  | { state: 'ready'; switches: SignInSwitches }
+  /** The person may not configure sign-in, so the switches are not offered. */
+  | { state: 'noaccess' }
+  | { state: 'error'; message: string };
+
+/** The message shown after each switch is saved, on and off. */
+const SWITCH_NOTICE: Record<keyof SignInSwitches, { on: string; off: string }> = {
+  passkeyEnabled: { on: 'ui.admin.settings.passkeyEnabledNotice', off: 'ui.admin.settings.passkeyDisabledNotice' },
+  emailCodeEnabled: { on: 'ui.admin.settings.emailCodeEnabledNotice', off: 'ui.admin.settings.emailCodeDisabledNotice' },
+};
+
+/**
+ * Reads the switches. Without `auth:configure` the server would refuse, so no request is made;
+ * a refusal anyway (permissions changed since sign-in) is shown the same way.
+ */
+export async function loadSignInSwitches(gateway: Pick<AdminGateway, 'signInPolicy'>, mayConfigure: boolean): Promise<SignInSwitchState> {
+  if (!mayConfigure) return { state: 'noaccess' };
+  try {
+    const policy = await gateway.signInPolicy();
+    return { state: 'ready', switches: { passkeyEnabled: policy.passkeyEnabled, emailCodeEnabled: policy.emailCodeEnabled } };
+  } catch (e) {
+    if (asGatewayError(e, '').code === 'forbidden') return { state: 'noaccess' };
+    return { state: 'error', message: t('ui.admin.settings.signInLoadError') };
+  }
+}
+
+/** The switches that differ from what is saved, and only those. This is what `PATCH /api/admin/sign-in` is sent. */
+export function signInChange(saved: SignInSwitches, draft: SignInSwitches): SignInMethodsChange {
+  const change: SignInMethodsChange = {};
+  if (draft.passkeyEnabled !== saved.passkeyEnabled) change.passkeyEnabled = draft.passkeyEnabled;
+  if (draft.emailCodeEnabled !== saved.emailCodeEnabled) change.emailCodeEnabled = draft.emailCodeEnabled;
+  return change;
+}
+
+/**
+ * What Save sends, split by endpoint. Organisation settings go to `PUT /api/admin/settings`; the sign-in switches go to
+ * `PATCH /api/admin/sign-in`. An empty part means that endpoint is not called. `signIn` is null when the switches are
+ * not on the form. A problem is named in `errors` and nothing should be sent until it is fixed.
+ */
+export function settingsSave(
+  s: OrganisationSettings,
+  v: FormValues,
+  signIn: { saved: SignInSwitches; draft: SignInSwitches } | null,
+): { settings: SettingsChange; signIn: SignInMethodsChange; errors: Record<string, string>; changed: SettingsTab[] } {
+  const out = allSettingsChange(s, v);
+  const methods = signIn ? signInChange(signIn.saved, signIn.draft) : {};
+  const changed = new Set(out.changed);
+  if (Object.keys(methods).length) changed.add('signIn');
+  return { settings: out.change, signIn: methods, errors: out.errors, changed: SETTINGS_TABS.filter((tab) => changed.has(tab)) };
+}
+
+/** The notice when Save changed only sign-in switches: one switch says what happened, and both use the general saved message. */
+export function signInSavedMessage(change: SignInMethodsChange): string {
+  const keys = (Object.keys(change) as (keyof SignInSwitches)[]).filter((key) => change[key] !== undefined);
+  if (keys.length !== 1) return t('ui.admin.settings.saved');
+  const which = keys[0]!;
+  const notice = SWITCH_NOTICE[which];
+  return t(change[which] ? notice.on : notice.off);
 }

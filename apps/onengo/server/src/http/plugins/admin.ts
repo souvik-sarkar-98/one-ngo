@@ -24,6 +24,7 @@ import {
   type UpdateRoleRequest,
 } from '@onengo/platform/contracts';
 import { settingsRequest, type SettingsRequest } from '@onengo/platform/contracts';
+import { signInMethodsRequest, type SignInMethodsRequest, type SignInSettingsResponse } from '@onengo/platform/contracts';
 /** Roles and access, people and members, audit, settings, jobs, connectors, API keys and the OpenAPI document. Signed-in scope only. */
 export async function adminRoutes(api: FastifyInstance, { deps }: { deps: AdminApi }): Promise<void> {
   api.get('/api/admin/roles', async (req) => deps.roles.list(contextOf(req)));
@@ -93,6 +94,14 @@ export async function adminRoutes(api: FastifyInstance, { deps }: { deps: AdminA
   api.get('/api/admin/settings', async (req) => deps.administration.settings(contextOf(req)));
   api.put<{ Body: SettingsRequest }>('/api/admin/settings', { schema: { body: settingsRequest } }, async (req) =>
     deps.administration.saveSettings(contextOf(req), req.body),
+  );
+  /** The sign-in policy (`auth:configure`): { passwordEnabled, emailCodeEnabled, passkeyEnabled, minimumAssurance }. */
+  api.get<{ Reply: SignInSettingsResponse }>('/api/admin/sign-in', async (req) => deps.signInPolicy.readAuthPolicy(contextOf(req)));
+  /** { passkeyEnabled?, emailCodeEnabled? } (at least one) → the policy as it now is. Only the switches sent change; the change is audited, and a method switched off has its sessions ended. */
+  api.patch<{ Body: SignInMethodsRequest; Reply: SignInSettingsResponse }>(
+    '/api/admin/sign-in',
+    { schema: { body: signInMethodsRequest } },
+    async (req) => deps.signInPolicy.setSignInMethods(contextOf(req), req.body),
   );
   api.put('/api/admin/theme', async (req) => deps.administration.saveTheme(contextOf(req), req.body));
   api.get('/api/admin/layout', async (req) => deps.administration.layout(contextOf(req)));

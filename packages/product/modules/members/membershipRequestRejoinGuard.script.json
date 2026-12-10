@@ -1,0 +1,13 @@
+{
+  "key": "membershipRequestRejoinGuard",
+  "label": "Keep onboarding and reactivation consistent with the member records and the former-member answer",
+  "recordType": "membershipRequest",
+  "hook": "workflowGuard",
+  "runAs": "membership-manager",
+  "inputs": {
+    "lookups": [
+      { "name": "existingMember", "recordType": "member", "match": { "login": "login" }, "fields": ["memberId"], "limit": 1 }
+    ]
+  },
+  "code": "var existing = ctx.inputs.existingMember;\nif (ctx.transition === 'complete') {\n  if (existing.length > 0) ctx.fail('This person already has a member record. Reactivate that member instead.');\n  if (ctx.record.formerMember === 'yes') ctx.fail('The applicant said they were a member before, so reactivate their member record instead of onboarding. If this is a new member, change the answer to No.');\n}\nif (ctx.transition === 'markReactivated') {\n  if (ctx.record.formerMember !== 'yes') ctx.fail('Only a request from a former member can be marked as reactivated.');\n  if (existing.length === 0) ctx.fail('No member record exists for this person, so there is nothing to reactivate.');\n  if (existing[0].status !== 'active') ctx.fail('Rejoin the member record first, then mark this request as reactivated.');\n}\n"
+}

@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { shownRecordTypes } from '../core/hidden';
-import { filterGroups, filterTasks, metricSections, numberIcon, taskAreas, taskCards } from '../core/home';
+import { filterGroups, filterTasks, homeActions, metricSections, numberIcon, taskAreas, taskCards } from '../core/home';
 import { httpPages } from '../core/http/http-pages';
 import { t } from '../core/i18n/i18n';
 import { httpInbox } from '../core/inbox/http-inbox';
@@ -178,16 +178,22 @@ export class HomeStore {
   /** The numbers in sections: each metric group under its heading, the rest in page order. */
   readonly summarySections = computed(() => metricSections(this.summary()));
   private readonly hasApprovals = computed(() => this.widgets().some((w) => w.kind === 'approvals'));
-  /** Approvals waiting and unread notifications, when the page has the approvals widget; each only while there is something. */
-  readonly attention = computed(() => {
+  /**
+   * The actions card. It stays on Home (and on any page with the approvals widget) when nothing is waiting,
+   * and then shows the empty-state copy instead of the list.
+   */
+  readonly attentionCard = computed(() => {
     this.i18n.locale();
-    if (!this.hasApprovals()) return [];
-    const waiting = this.shell.badge();
-    const unread = this.unread() ?? 0;
-    return [
-      ...(waiting > 0 ? [{ id: 'approvals', icon: 'pending', label: t('ui.home.approvalsWaiting'), count: countLabel(waiting), to: `${APPROVALS_LINK}?tab=approvals` }] : []),
-      ...(unread > 0 ? [{ id: 'notifications', icon: 'bell', label: t('ui.home.unreadNotifications'), count: countLabel(unread), to: `${APPROVALS_LINK}?tab=notifications` }] : []),
-    ];
+    return homeActions({
+      isHome: this.isHome(),
+      hasApprovals: this.hasApprovals(),
+      waiting: this.shell.badge(),
+      unread: this.unread() ?? 0,
+      approvalsLabel: t('ui.home.approvalsWaiting'),
+      notificationsLabel: t('ui.home.unreadNotifications'),
+      count: countLabel,
+      link: APPROVALS_LINK,
+    });
   });
   readonly others = computed(() =>
     this.widgets().filter((w) => !w.pinned && !w.task && !w.hidden && !['stat', 'balance', 'approvals'].includes(w.kind) && (!this.isHome() || w.model.kind !== 'groups')),

@@ -3384,7 +3384,7 @@ consent_event, erasure_request
 <li><strong>Management.</strong> The signed-in person adds, renames and removes their own passkeys under <code>/api/me/passkeys</code>. Adding or removing needs the same re-proof as other sign-in changes: the password and authenticator code once two-step is on. A person may keep at most 10 passkeys.</li>
 <li><strong>Relying party.</strong> The RP ID is the host of <code>PUBLIC_BASE_URL</code>. Allowed origins are that origin plus anything in <code>PASSKEY_ORIGINS</code> (comma-separated). <code>http://localhost:4200</code> is added when the host is <code>localhost</code>.</li>
 <li><strong>Recovery.</strong> Passkeys never replace the other methods. Password, email code and TOTP stay available. Turning passwords off still needs two protected administrators who can sign in under the new policy; with passkeys on and an AAL2 or lower policy, a protected administrator counts only if they have a live passkey.</li>
-<li><strong>HTTP.</strong> Public: <code>GET /api/auth/passkey/available?tenant=</code> (false for an unknown organisation), <code>POST /api/auth/passkey/options</code> (usernameless challenge, no account lookup, 30 calls per address per 15 minutes), <code>POST /api/auth/passkey/sign-in</code> (token pair, or a five-minute two-step ticket). Signed in, under <code>/api/me/passkeys</code>: list, <code>begin</code> and <code>confirm</code> (201) to register, <code>PATCH :id</code> to rename, <code>POST :id/revoke</code> (204). Every sign-in failure the caller can see uses one sentence, so the response does not say which check failed.</li>
+<li><strong>HTTP.</strong> Public: <code>GET /api/auth/passkey/available?tenant=</code> (false for an unknown organisation), <code>POST /api/auth/passkey/options</code> (usernameless challenge, no account lookup, 30 calls per address per 15 minutes), <code>POST /api/auth/passkey/sign-in</code> (token pair, or a five-minute two-step ticket). Signed in, under <code>/api/me/passkeys</code>: list, <code>begin</code> and <code>confirm</code> (201) to register, <code>PATCH :id</code> to rename, <code>POST :id/revoke</code> (204). For administrators with <code>auth:configure</code>: <code>GET /api/admin/sign-in</code> reads the sign-in policy and <code>PATCH /api/admin/sign-in</code> with <code>{ "passkeyEnabled": true|false, "emailCodeEnabled": true|false }</code> (either or both, at least one) switches passkey and email-code sign-in on or off (Settings, Sign-in methods tab); only the switches sent change, the change is audited as <code>auth.policy_saved</code> with the policy before and after, and switching a method off ends the sessions that used it. Every sign-in failure the caller can see uses one sentence, so the response does not say which check failed.</li>
 <li><strong>No biometric data.</strong> Fingerprint, face or PIN checks happen inside the browser or operating system prompt. The server receives only public keys, signatures and counters.</li>
 <li><strong>Known limits.</strong> No conditional UI (autofill suggestions) yet. Recent-authentication for adding or removing a passkey is approximated by the two-step re-proof rather than by auth time. Passkeys stored in a platform sync service may be multi-device; the device type is recorded and shown.</li>
 </ul>
@@ -5196,6 +5196,14 @@ interface PeopleMapping {
 <td>Permanently deletes source CSVs and attachments, empties column samples, clears failed-row cells and reasons, the check&#39;s problems and warning samples and the failed-row lines of the run log, sets <code>purged_at</code>. Only for a Done profile (409 otherwise). Returns the profile view.</td>
 </tr>
 <tr>
+<td><code>PATCH /api/migrations/:id</code></td>
+<td>Needs <code>data:migrate</code>. Body <code>{ name }</code> (trimmed, 1 to 120 characters). Renames a migration that is draft, checked or failed; the files, mappings, check, books and run are unchanged. 409 while it runs and once it is done (a done migration keeps its name). Writes <code>migration.renamed</code> with the old and new names. Returns the profile view.</td>
+</tr>
+<tr>
+<td><code>POST /api/migrations/:id/clone</code></td>
+<td>Needs <code>data:migrate</code>, and for the mapped files the record-type import permissions (<code>record:&lt;type&gt;:import</code>, and <code>data:migrate:state</code> for a status column) and, for a people file, <code>data:migrate:people</code> with <code>members:manage</code>; 403 otherwise. Optional body <code>{ name }</code> (default &quot;&lt;name&gt; (Copy)&quot;, at most 120 characters). Copies a Done profile into a new draft: each source file (bytes written again under a new <code>file_object</code>, so a purge or removal on one profile never reaches the other) with its columns, row count, mapping and position, and every attachment under its path. No check, books, warnings, problems or job history is copied, and the original is untouched apart from a <code>migration.cloned</code> audit event on the copy. 409 unless the profile is Done, and 409 (&quot;Cannot clone this migration because its files have been deleted.&quot;) when the profile or a file is purged or a stored file is missing; nothing is created then. 201 with the new profile view.</td>
+</tr>
+<tr>
 <td><code>GET /api/migrations/:id</code></td>
 <td>View adds <code>attachments: { count, bytes }</code>, <code>purgedAt</code>, <code>check.warnings</code>; <code>SourceView.mapping</code> is the union; <code>SourceView.kind: &#39;records&#39; | &#39;people&#39;</code>; counts add <code>warned</code>.</td>
 </tr>
@@ -5601,7 +5609,7 @@ interface PeopleMapping {
 </tbody></table></div>
 <h3 id="ui-design--3-shell-and-navigation">3. Shell and navigation</h3>
 <ul>
-<li><strong>App bar</strong> (all sizes): static. Hardcoded product name <strong>NGOOne</strong>, the organisation logo when one is available (same-origin path or an embedded image; remote addresses are not loaded), the organisation name, the inbox bell with its badge, and the account initials. The bar does not take the page name. Clicking or hovering the initials opens <strong>Sign out</strong>. Choosing it shows a warning that this device will be signed out and the person must sign in again, with Cancel and Sign out.</li>
+<li><strong>App bar</strong> (all sizes): static. Hardcoded product name <strong>OneNGO</strong>, the organisation logo when one is available (same-origin path or an embedded image; remote addresses are not loaded), the organisation name, the inbox bell with its badge, and the account initials. The bar does not take the page name. Clicking or hovering the initials opens <strong>Sign out</strong>. Choosing it shows a warning that this device will be signed out and the person must sign in again, with Cancel and Sign out.</li>
 <li><strong>Page heading</strong> in the content of every screen, left-aligned: the screen name. <strong>Back</strong> is on that same row, immediately left of the heading, and only off the top-level destinations (Home, Records, Inbox, More). Sign-in, reset password and the print view keep their own titles and have no app bar.</li>
 <li><strong>Four destinations</strong>, in this order: <strong>Home</strong>, <strong>Records</strong>, <strong>Inbox</strong>, <strong>More</strong>. Same icons and labels in the bottom bar and the side rail.</li>
 <li><strong>Inbox badge</strong> = number of approvals waiting for me. Unread notifications are counted on the Notifications chip only.</li>
@@ -10056,7 +10064,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <td>Pos</td>
 <td>editableWhen</td>
 <td>Condition false</td>
-<td>Read-only; changing it by API: &quot;cannot be changed now&quot;</td>
+<td>Read-only; changing it by API: &quot;cannot be changed now&quot;, followed by why</td>
 </tr>
 <tr>
 <td>FT-REC-115</td>
@@ -13971,7 +13979,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 </tr>
 <tr>
 <td>C-03</td>
-<td>Product name: "NGOOne" (some wireframes, UI design §3) versus "OneNGO"</td>
+<td>Product name: "OneNGO" (some wireframes, UI design §3) versus "OneNGO"</td>
 </tr>
 <tr>
 <td>C-04</td>

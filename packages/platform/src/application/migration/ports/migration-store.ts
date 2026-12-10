@@ -106,6 +106,8 @@ export interface MigrationStore {
   saveMapping(tx: Tx, profileId: string, sourceId: string, mapping: SourceMapping): Promise<boolean>;
   /** Positions follow `sourceIds`, which lists every file of the profile. */
   setOrder(tx: Tx, profileId: string, sourceIds: string[]): Promise<void>;
+  /** Gives the profile a new name. Changes nothing else: the check, files and books stay as they are. */
+  rename(tx: Tx, profileId: string, name: string): Promise<void>;
   saveBooks(tx: Tx, profileId: string, books: BooksInput): Promise<void>;
   /** Back to draft with no check, unless the profile is running; false then. */
   reset(tx: Tx, profileId: string): Promise<boolean>;
@@ -168,6 +170,8 @@ export interface MigrationStore {
   attachmentsByPath(tx: Tx, profileId: string, lowerPaths: string[]): Promise<Map<string, AttachmentInfo>>;
   /** The files of every attachment of the profile. */
   attachmentFileIds(tx: Tx, profileId: string): Promise<string[]>;
+  /** Every attachment of the profile with its file, by path. */
+  attachmentList(tx: Tx, profileId: string): Promise<{ path: string; fileId: string }[]>;
   /** Deletes one attachment row; its file id, or undefined when there is none. */
   removeAttachment(tx: Tx, profileId: string, attachmentId: string): Promise<string | undefined>;
   /** Deletes every attachment row of the profile; the file ids they held. */

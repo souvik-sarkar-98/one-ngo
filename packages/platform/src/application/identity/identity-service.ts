@@ -355,6 +355,31 @@ export class IdentityService {
     await this.audit(ctx.tenantId, { actorId: ctx.actor.id, action: 'auth.policy_saved', entity: 'tenant', entityId: ctx.tenantId, after: policy });
   }
 
+  /** The organisation's sign-in policy, for the people who configure sign-in. */
+  async readAuthPolicy(ctx: TenantContext): Promise<TenantAuthPolicy> {
+    demand(ctx.actor, 'auth:configure');
+    return this.signIn.authPolicy(ctx.tenantId);
+  }
+
+  /**
+   * Switches passkey sign-in and email-code sign-in on or off, leaving every other part of the policy as it is.
+   * Switching a method off ends the sessions that were started with it. A change is audited with the policy before
+   * and after; asking for what is already set changes and records nothing.
+   */
+  async setSignInMethods(ctx: TenantContext, change: { passkeyEnabled?: boolean; emailCodeEnabled?: boolean }): Promise<TenantAuthPolicy> {
+    demand(ctx.actor, 'auth:configure');
+    const before = await this.signIn.authPolicy(ctx.tenantId);
+    const after: TenantAuthPolicy = {
+      ...before,
+      passkeyEnabled: change.passkeyEnabled ?? before.passkeyEnabled,
+      emailCodeEnabled: change.emailCodeEnabled ?? before.emailCodeEnabled,
+    };
+    if (after.passkeyEnabled === before.passkeyEnabled && after.emailCodeEnabled === before.emailCodeEnabled) return before;
+    await this.applyAuthPolicy(ctx.tenantId, after, ctx.actor.id);
+    await this.audit(ctx.tenantId, { actorId: ctx.actor.id, action: 'auth.policy_saved', entity: 'tenant', entityId: ctx.tenantId, before, after });
+    return after;
+  }
+
   /**
    * Saves the policy and ends the sessions of methods it switches off. The caller has checked who may do this
    * and records the audit. Switching passwords off keeps the two-protected-administrators rule.
