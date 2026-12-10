@@ -15,14 +15,7 @@ name: CI
 
 on:
   pull_request:
-  workflow_call:
-    inputs:
-      skip-integration-tests:
-        description: 'Skip Postgres integration tests. Release passes false; every other run skips them.'
-        required: false
-        type: boolean
-        default: true
-    
+  workflow_call:    
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -103,11 +96,11 @@ jobs:
       # A pull request does not receive workflow_call inputs, so the input is
       # empty there. Empty is not false, which is what makes pull requests skip.
       # Only an explicit false (release.yml) runs the integration project.
-      - name: Typecheck, build, and unit tests
-        if: ${{ github.event_name == 'workflow_call' && inputs.skip-integration-tests == true}}
+      - name: Typecheck, build, and unit tests (skip integration tests)
+        if: ${{ github.event_name == 'pull_request'}}
         run: npm run ci -- --skip-integration-tests
       - name: Typecheck, build, unit tests, and integration tests
-        if: ${{ github.event_name != 'workflow_call'}}
+        if: ${{ github.event_name != 'pull_request'}}
         run: npm run ci
 
   # Known vulnerabilities in production dependencies, high severity and above.
