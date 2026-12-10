@@ -411,7 +411,7 @@
             <li><b>Start</b>Decide on automations</li>
             <li><b>Review</b>Notification, then failed rows</li>
           </ol>
-          <p>You can close the panel and keep working. A notification opens the result. Cancel stops the import before the end. Download the failed rows, fix them, and import that file again. Export downloads the current list, or runs in the background and brings the file in a notification when the list is large.</p>
+          <p>You can close the panel and keep working. A notification opens the result. Cancel stops the import before the end. Download the failed rows, fix them, and import that file again. Select <b>Import corrected file</b> on the result to choose the fixed file: its column matches carry over from the import it corrects, for the columns it still has. Export downloads the current list, or runs in the background and brings the file in a notification when the list is large.</p>
 
           <h3>Change many records</h3>
           <ol class="steps">
@@ -731,7 +731,7 @@ E-204,Hotel stay,Travel,4200,12/06/2026,Not approved,,,,Outside policy</code></p
             </tbody>
           </table>
           <p><strong>Value rules.</strong> If your file says <code>Main bank</code> where OneNGO expects <code>BANK</code>, open <strong>Transform rules</strong> on that field and add a rule: Source value <code>Main bank</code>, Transform value <code>BANK</code>. Other values stay as they are, so only add rules for the values you need.</p>
-          <p><strong>If a value is refused,</strong> Check shows the row and the column. Fix the value in the CSV, upload the file again, and check again.</p>
+          <p><strong>If a value is refused,</strong> Check shows the row and the column. Fix the value in the CSV, replace the file with the corrected one, and check again.</p>
 
           <h3>Step 4: Set the load order</h3>
           <p>On the <strong>Order</strong> step, put the <strong>donations file above the expenses file</strong>. Files load from top to bottom, and Check follows the same order. If expenses are paid from cash that donations bring in, the donations must load first.</p>
@@ -749,7 +749,7 @@ E-204,Hotel stay,Travel,4200,12/06/2026,Not approved,,,,Outside policy</code></p
           <p>The books apply <strong>before</strong> any row loads, which is why a paid expense can be paid from the opening cash.</p>
 
           <h3>Step 7: Check</h3>
-          <p>Select <strong>Check</strong>. Nothing is saved at this step. Check runs every row through the same rules as a normal save, in the load order, and predicts the journal entries each row will post. For each file it shows how many rows are ready, how many have problems, and how many records will be created or updated. Problems show the file, the <strong>row number</strong> and the message; row 1 is the header, so the first data row is row 2. Fix the CSV files, upload them again, and select <strong>Check again</strong> until no problems remain. Check is safe to repeat as often as you like.</p>
+          <p>Select <strong>Check</strong>. Nothing is saved at this step. Check runs every row through the same rules as a normal save, in the load order, and predicts the journal entries each row will post. For each file it shows how many rows are ready, how many have problems, and how many records will be created or updated. Select <strong>Download problems (CSV)</strong> to get every problem in a spreadsheet, with its file, <strong>row number</strong>, column and what to do; row 1 is the header, so the first data row is row 2. Fix the CSV files, then select <strong>Replace file</strong> on each file's row and choose the corrected one. A replaced file keeps its place and its mapping while the new file still has every column the mapping uses; if a column is missing, the replacement is refused and names it. Then select <strong>Check again</strong> until no problems remain. Check is safe to repeat as often as you like.</p>
           <table>
             <thead><tr><th>Message (or part of it)</th><th>What to do</th></tr></thead>
             <tbody>
@@ -757,7 +757,7 @@ E-204,Hotel stay,Travel,4200,12/06/2026,Not approved,,,,Outside policy</code></p
               <tr><td><code>is not one of the choices</code></td><td>Fix the value, or add a value rule in Transform rules.</td></tr>
               <tr><td><code>is not open</code> (financial year)</td><td>The row is dated in a year that is closed. Take it out of the file and enter its total in the opening balances.</td></tr>
               <tr><td><code>Cash in hand has only N available</code> (or the same for <code>Bank account</code>)</td><td>The payment would take the account below zero at that point in the load order. Check the Books step and the order of the files. For a payment that is genuinely allowed, fill <em>Reason for going below zero</em> on that row.</td></tr>
-              <tr><td><code>The entry this row would post is refused</code></td><td>The row's journal entry cannot be posted. The message after the colon says why, usually a missing account (check <em>Paid From</em>) or the financial year.</td></tr>
+              <tr><td><code>The ledger refused the entry this row would post</code></td><td>The row's journal entry cannot be posted. The message after the colon says why, usually a missing account (check <em>Paid From</em>) or the financial year.</td></tr>
               <tr><td><code>no ledger account for this row</code></td><td>A paid claim has no <em>Paid From</em> account. Fill it with <code>BANK</code> or <code>CASH</code>.</td></tr>
               <tr><td><code>Enter the UPI transaction reference.</code></td><td>A paid UPI donation has no <em>Reference</em>. Add it to the file.</td></tr>
               <tr><td><code>Records that are Paid cannot be edited.</code></td><td>The file changes a record that is already paid. Paid records are final. Remove the row from the file.</td></tr>
@@ -775,6 +775,9 @@ E-204,Hotel stay,Travel,4200,12/06/2026,Not approved,,,,Outside policy</code></p
             <li><strong>Receipts:</strong> no new receipts were issued. Open a migrated donation and check that <em>Notes</em> shows its old receipt number.</li>
           </ol>
           <p>If a total does not match, do not change records by hand. Note the difference and talk to your administrator so the cause can be found first.</p>
+
+          <h3>Step 10: Delete the migration data</h3>
+          <p>The uploaded files, the text of failed rows, and the values quoted in problems and in the run log come from your old system, so they are client data. They stay until you delete them; nothing deletes them for you. Once the migration is <strong>Done</strong> and you have checked the result, select <strong>Delete migration data permanently</strong> on the Run step and confirm. This permanently deletes the uploaded CSV files and attachments, the sample values, the failed rows and their reasons, the values quoted in the problems, and the failed-row lines of the run log. It cannot be undone, and the failed-row and problem downloads stop working, so download anything you still need first. The records, people and books already loaded are not touched.</p>
 
           <h3>What the migration does not do</h3>
           <ul>
@@ -1233,6 +1236,9 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><code>min(a, b)</code> / <code>max(a, b)</code></td><td>The smallest / largest of the numbers</td></tr>
             <tr><td><code>today()</code> / <code>now()</code></td><td>Today's date / the date and time now</td></tr>
             <tr><td><code>daysBetween(a, b)</code> / <code>addDays(date, n)</code></td><td>Days from the first date to the second / a date plus a number of days</td></tr>
+            <tr><td><code>startOfMonth(date)</code> / <code>endOfMonth(date)</code></td><td>The first / last day of the month a date falls in</td></tr>
+            <tr><td><code>monthCount(from, to)</code></td><td>How many calendar months the two dates cover, counting the first and the last month, for example 3 from 5 April to 20 June</td></tr>
+            <tr><td><code>monthNames(from, to)</code></td><td>The months from the first date to the second, each with its year, comma separated, for example April 2026, May 2026, June 2026</td></tr>
             <tr><td><code>text(x)</code> / <code>number(x)</code></td><td>A value as text / as a number</td></tr>
             <tr><td><code>sum(list, field)</code> / <code>avg(list, field)</code> / <code>count(list)</code></td><td>The total / average of a list or of one field of each row / how many items</td></tr>
             <tr><td><code>formatMoney(amount)</code></td><td>An amount with Indian grouping, such as 12,34,567.50</td></tr>
@@ -1782,6 +1788,7 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><b>Add Custom step</b> › <b>Script</b> / <b>Provider</b></td><td><span class="k fld">Group</span></td><td>Advanced: a script shapes the data instead. Needs the organisation administrator to publish.</td></tr>
             <tr><td><b>Outputs › Add PDF</b> › <b>Template</b>, <b>Page size</b> (A4/Letter), <b>Direction</b> (Portrait/Landscape)</td><td><span class="k fld">Group</span></td><td>Make a PDF from a Document template.</td></tr>
             <tr><td><b>Outputs › Add Excel</b> › <b>Sheets</b> › <b>Dataset</b>, <b>Table columns</b> (<b>Field</b>, <b>Heading</b>, <b>Number format</b>, <b>Total</b>)</td><td><span class="k fld">Group</span></td><td>Make a workbook with one sheet per dataset. Tick <b>Total</b> to add a totals row for a column.</td></tr>
+            <tr><td><b>Schedule</b> › <b>Cron</b>, <b>Parameters</b> (expressions), <b>Tell roles</b> / <b>Tell people</b>, <b>Template</b>, <b>Channels</b></td><td><span class="k fld">Group</span></td><td>Runs the report on a timetable in UTC, for example <code>0 4 * * 6</code> for Saturdays at 04:00. Each run publishes a new copy to the report's page, then tells the people named, with a link to the file. The template can show <code>{{ report.link }}</code>. The run sees only what the report's audience may see: restricted records shared with those roles, and sensitive fields show as masked. Cannot be used with a custom script step.</td></tr>
           </tbody>
         </table>
         <p>A report must have exactly one output: PDF or Excel.</p>
@@ -1879,6 +1886,7 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><b>Add widget</b></td><td><span class="k btn">Button</span></td><td>Adds a tile (up to 24). Drag rows to reorder.</td></tr>
             <tr><td><b>Type</b>: <b>Number</b>, <b>Chart</b>, <b>List</b>, <b>Links</b>, <b>Record groups</b></td><td><span class="k sel">Dropdown</span></td><td>A single figure, a bar or line chart, the first rows of a list, a set of shortcut links, or the record groups the person can see.</td></tr>
             <tr><td><b>Label</b></td><td><span class="k fld">Text box</span></td><td>The tile's heading.</td></tr>
+            <tr><td><b>Metric group</b></td><td><span class="k fld">Text box</span></td><td>Number and Available balance: tiles with the same metric group are shown together under that heading on Home (for example "Org metrics"). Empty shows the tile on its own.</td></tr>
             <tr><td><b>Record type</b></td><td><span class="k sel">Dropdown</span></td><td>Number and Chart: what to count or total.</td></tr>
             <tr><td><b>Measure</b>: <b>How many</b> / <b>Total of a field</b></td><td><span class="k sel">Dropdown</span></td><td>Count records, or add up a field.</td></tr>
             <tr><td><b>Field</b></td><td><span class="k sel">Dropdown</span></td><td>"Number and money fields" to add up.</td></tr>

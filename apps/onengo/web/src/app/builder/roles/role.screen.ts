@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { t } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../services/i18n';
 import { PageBack } from '../../ui/page-back';
@@ -12,7 +12,7 @@ import { RolesStore } from './roles-store';
  */
 @Component({
   selector: 'app-role-screen',
-  imports: [Btn, TranslatePipe, PageBack, PageFrame, NgTemplateOutlet],
+  imports: [LoadingState, Btn, TranslatePipe, PageBack, PageFrame, NgTemplateOutlet],
   providers: [RolesStore],
   styleUrls: ['../builder.css', './roles.css'],
   template: `
@@ -22,7 +22,7 @@ import { RolesStore } from './roles-store';
       @let g = store.grid();
       @if (store.error()) { <div class="notice error" role="alert">{{ store.error() }}</div> }
       @if (store.loading()) {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (r && d && g) {
         @if (!embedded()) {
         <header class="builder-head">
@@ -45,7 +45,7 @@ import { RolesStore } from './roles-store';
         <section class="builder-body role-general">
           <div class="field">
             <label for="role-name">{{ 'ui.builder.roles.name' | t }}</label>
-            <input id="role-name" [value]="d.label" [disabled]="!store.canEdit()" (input)="store.setLabel($any($event.target).value)" />
+            <input [placeholder]="'ui.placeholder.enterRoleName' | t" id="role-name" [value]="d.label" [disabled]="!store.canEdit()" (input)="store.setLabel($any($event.target).value)" />
           </div>
           <label class="role-check">
             <input type="checkbox" [checked]="d.requireTwoStep" [disabled]="!store.canEdit()" (change)="store.setTwoStep($any($event.target).checked)" />

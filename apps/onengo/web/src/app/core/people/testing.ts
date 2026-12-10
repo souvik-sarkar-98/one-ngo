@@ -5,8 +5,8 @@ import type { PeopleVariant } from './address';
 
 const ROLES: RoleOption[] = [
   { key: 'admin', label: 'Admin' },
-  { key: 'finance', label: 'Finance' },
-  { key: 'viewer', label: 'Viewer' },
+  { key: 'finance', label: 'Donations Manager' },
+  { key: 'viewer', label: 'Donations Viewer' },
 ];
 
 type Seeded = Required<Pick<PersonItem, 'status' | 'twoStep' | 'joinedAt'>> & PersonItem;

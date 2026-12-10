@@ -83,9 +83,20 @@ export class PgMigrationStore implements MigrationStore {
       .executeTakeFirst();
   }
 
-  async removeSource(tx: Tx, profileId: string, sourceId: string): Promise<boolean> {
-    const gone = await pg(tx).deleteFrom('migration_source').where('profile_id', '=', profileId).where('id', '=', sourceId).returning('id').executeTakeFirst();
-    return !!gone;
+  replaceSourceFile(tx: Tx, profileId: string, sourceId: string, s: Omit<NewSource, 'profileId'>): Promise<SourceRow | undefined> {
+    return pg(tx)
+      .updateTable('migration_source')
+      .set({ file_id: s.fileId, file_name: s.fileName, columns: JSON.stringify(s.columns), row_count: s.rowCount, purged_at: null, updated_at: NOW })
+      .where('profile_id', '=', profileId)
+      .where('id', '=', sourceId)
+      .returning(SOURCE_COLUMNS)
+      .$castTo<SourceRow>()
+      .executeTakeFirst();
+  }
+
+  async removeSource(tx: Tx, profileId: string, sourceId: string): Promise<string | undefined> {
+    const gone = await pg(tx).deleteFrom('migration_source').where('profile_id', '=', profileId).where('id', '=', sourceId).returning('file_id').executeTakeFirst();
+    return gone?.file_id;
   }
 
   async saveMapping(tx: Tx, profileId: string, sourceId: string, mapping: Mapping): Promise<boolean> {
@@ -154,7 +165,7 @@ export class PgMigrationStore implements MigrationStore {
       .updateTable('migration_profile')
       .set({ status: 'running', updated_at: NOW })
       .where('id', '=', profileId)
-      .where('status', '=', 'checked')
+      .where('status', 'in', ['checked', 'failed'])
       .returning('id')
       .executeTakeFirst();
     return !!row;
@@ -261,15 +272,27 @@ export class PgMigrationStore implements MigrationStore {
       .selectFrom('job_item')
       .select([
         sql<string>`data->>'sourceId'`.as('source_id'),
-        sql<number>`coalesce(sum((data->>'created')::int) filter (where status = 'done'), 0)::int`.as('created'),
-        sql<number>`coalesce(sum((data->>'updated')::int) filter (where status = 'done'), 0)::int`.as('updated'),
+        sql<number>`coalesce(sum((data->>'created')::int) filter (where status in ('done', 'skipped')), 0)::int`.as('created'),
+        sql<number>`coalesce(sum((data->>'updated')::int) filter (where status in ('done', 'skipped')), 0)::int`.as('updated'),
         sql<number>`count(*) filter (where status = 'failed')::int`.as('failed'),
-        sql<number>`coalesce(sum((data->>'warned')::int) filter (where status = 'done'), 0)::int`.as('warned'),
+        sql<number>`coalesce(sum((data->>'warned')::int) filter (where status in ('done', 'skipped')), 0)::int`.as('warned'),
       ])
       .where('job_id', '=', jobId)
       .groupBy(sql`data->>'sourceId'`)
       .execute();
     return new Map(rows.filter((r) => r.source_id).map((r) => [r.source_id, { created: r.created, updated: r.updated, failed: r.failed, ...(r.warned ? { warned: r.warned } : {}) }]));
+  }
+
+  async loadedItems(tx: Tx, jobId: string, seqs: number[]): Promise<Map<number, unknown>> {
+    if (!seqs.length) return new Map();
+    const rows = await pg(tx)
+      .selectFrom('job_item')
+      .select(['seq', 'data'])
+      .where('job_id', '=', jobId)
+      .where('status', 'in', ['done', 'skipped'])
+      .where('seq', 'in', seqs)
+      .execute();
+    return new Map(rows.map((r) => [Number(r.seq), r.data]));
   }
 
   async setColumns(tx: Tx, profileId: string, sourceId: string, columns: Columns): Promise<void> {
@@ -306,22 +329,32 @@ export class PgMigrationStore implements MigrationStore {
        where job_id = ${jobId} and status = 'failed' and data->>'sourceId' = ${sourceId} and jsonb_typeof(data->'cells') = 'array'`.execute(pg(tx));
   }
 
-  async clearFailedCells(tx: Tx, jobId: string): Promise<void> {
-    await sql`update job_item set data = data - 'cells' where job_id = ${jobId} and status = 'failed' and data->'cells' is not null`.execute(pg(tx));
+  async clearJobDetails(tx: Tx, jobIds: string[]): Promise<void> {
+    if (!jobIds.length) return;
+    const ids = sql.join(jobIds);
+    await sql`
+      update job_item set message = null, data = coalesce(data, '{}'::jsonb) - 'cells'
+       where job_id in (${ids}) and (message is not null or data->'cells' is not null)`.execute(pg(tx));
+    // The error lines of the log name the rows that were not loaded and why; one line says they were deleted.
+    await sql`
+      update job set result = jsonb_set(result, '{live,log}',
+        coalesce((select jsonb_agg(e order by n) from jsonb_array_elements(result->'live'->'log') with ordinality as t(e, n) where e->>'level' is distinct from 'error'), '[]'::jsonb)
+        || case when exists (select 1 from jsonb_array_elements(result->'live'->'log') as x(e) where e->>'level' = 'error')
+             then jsonb_build_array(jsonb_build_object(
+               'at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+               'message', 'The rows that were not loaded, and why, were deleted with the migration data.',
+               'level', 'info'))
+             else '[]'::jsonb end)
+       where id in (${ids}) and jsonb_typeof(result->'live'->'log') = 'array'`.execute(pg(tx));
   }
 
-  expiredProfiles(tx: Tx, days: number, limit: number): Promise<ProfileRow[]> {
-    return pg(tx)
-      .selectFrom('migration_profile')
-      .select(PROFILE_COLUMNS)
-      .where('purged_at', 'is', null)
-      .where('status', 'in', ['done', 'failed'])
-      .where('updated_at', '<', sql<Date>`now() - make_interval(days => ${days})`)
-      .orderBy('updated_at')
-      .orderBy('id')
-      .limit(limit)
-      .$castTo<ProfileRow>()
-      .execute();
+  async clearCheckDetails(tx: Tx, profileId: string): Promise<void> {
+    await sql`
+      update migration_profile set check_result = jsonb_set(
+        jsonb_set(check_result - 'allProblems', '{problems}', '[]'::jsonb),
+        '{warnings}',
+        coalesce((select jsonb_agg(jsonb_set(w, '{samples}', '[]'::jsonb)) from jsonb_array_elements(check_result->'warnings') as t(w)), '[]'::jsonb))
+       where id = ${profileId} and jsonb_typeof(check_result->'problems') = 'array'`.execute(pg(tx));
   }
 
   async attachmentTotals(tx: Tx, profileId: string): Promise<{ count: number; bytes: number }> {
@@ -347,13 +380,14 @@ export class PgMigrationStore implements MigrationStore {
     const like = `%${page.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const where = sql<boolean>`a.profile_id = ${profileId} and (${page.q} = '' or lower(a.path) like lower(${like}) escape '\\')`;
     const total = await sql<{ n: number }>`select count(*)::int as n from migration_attachment a where ${where}`.execute(pg(tx));
-    const rows = await sql<{ id: string; path: string; size: string; mime: string; used: boolean }>`
-      select a.id, a.path, a.size, f.mime, (f.record_id is not null) as used
+    const rows = await sql<{ id: string; path: string; size: string; mime: string; used: number }>`
+      select a.id, a.path, a.size, f.mime,
+             ((select count(*) from file_link l where l.file_id = f.id) + (case when f.record_id is null then 0 else 1 end))::int as used
         from migration_attachment a join file_object f on f.id = a.file_id
        where ${where}
        order by lower(a.path), a.id
        limit ${page.limit} offset ${page.offset}`.execute(pg(tx));
-    return { total: total.rows[0]?.n ?? 0, items: rows.rows.map((r) => ({ id: r.id, path: r.path, size: Number(r.size), mime: r.mime, usedBy: r.used ? 1 : 0 })) };
+    return { total: total.rows[0]?.n ?? 0, items: rows.rows.map((r) => ({ id: r.id, path: r.path, size: Number(r.size), mime: r.mime, usedBy: r.used })) };
   }
 
   async attachmentsByPath(tx: Tx, profileId: string, lowerPaths: string[]): Promise<Map<string, AttachmentInfo>> {
@@ -361,7 +395,15 @@ export class PgMigrationStore implements MigrationStore {
     const rows = await pg(tx)
       .selectFrom('migration_attachment as a')
       .innerJoin('file_object as f', 'f.id', 'a.file_id')
-      .select(['a.id', 'a.path', 'a.file_id', 'a.size', 'a.uploaded_by', 'f.mime', 'f.record_id'])
+      .select([
+        'a.id',
+        'a.path',
+        'a.file_id',
+        'a.size',
+        'a.uploaded_by',
+        'f.mime',
+        sql<boolean>`(f.record_id is not null or exists (select 1 from file_link l where l.file_id = f.id))`.as('linked'),
+      ])
       .where('a.profile_id', '=', profileId)
       .where('f.deleted_at', 'is', null)
       .where(sql<boolean>`lower(a.path) = any(${lowerPaths}::text[])`)
@@ -369,7 +411,7 @@ export class PgMigrationStore implements MigrationStore {
     return new Map(
       rows.map((r) => [
         r.path.toLowerCase(),
-        { id: r.id, path: r.path, fileId: r.file_id, size: Number(r.size), mime: r.mime, uploadedBy: r.uploaded_by, recordId: r.record_id },
+        { id: r.id, path: r.path, fileId: r.file_id, size: Number(r.size), mime: r.mime, uploadedBy: r.uploaded_by, linked: r.linked },
       ]),
     );
   }

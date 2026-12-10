@@ -8,16 +8,16 @@
   "visibility": "restricted",
   "numbering": { "sequence": "beneficiary", "format": "BEN/{seq:5}", "reset": "never" },
   "fields": [
-    { "key": "name", "label": "Name", "type": "text", "required": true, "maxLength": 200, "searchable": true },
-    { "key": "dateOfBirth", "label": "Date of birth", "type": "date", "sensitive": true, "help": "Shown only to people with sensitive access" },
-    { "key": "phone", "label": "Phone", "type": "phone", "searchable": true },
-    { "key": "address", "label": "Address", "type": "longText", "maxLength": 1000 },
-    { "key": "city", "label": "City", "type": "text", "maxLength": 100, "searchable": true },
-    { "key": "householdSize", "label": "People in household", "type": "number", "min": 1 },
-    { "key": "project", "label": "Project", "type": "reference", "referenceType": "project", "help": "The main project this beneficiary is part of" },
-    { "key": "enrolledOn", "label": "Enrolled on", "type": "date", "required": true },
-    { "key": "closedOn", "label": "Closed on", "type": "date", "visibleWhen": "status == 'closed'" },
-    { "key": "closeReason", "label": "Reason for closing", "type": "longText", "maxLength": 1000, "visibleWhen": "status == 'closed'" },
-    { "key": "notes", "label": "Notes", "type": "longText" }
+    { "key": "name", "label": "Name", "type": "text", "required": true, "maxLength": 200, "searchable": true, "placeholder": "Full name of the person or household" },
+    { "key": "dateOfBirth", "label": "Date of birth", "type": "date", "sensitive": true, "help": "Shown only to people with sensitive access", "placeholder": "Select date of birth" },
+    { "key": "phone", "label": "Phone", "type": "phone", "searchable": true, "placeholder": "+91 98765 43210" },
+    { "key": "address", "label": "Address", "type": "longText", "maxLength": 1000, "placeholder": "Enter address" },
+    { "key": "city", "label": "City", "type": "text", "maxLength": 100, "searchable": true, "placeholder": "For example Bengaluru" },
+    { "key": "householdSize", "label": "People in household", "type": "number", "min": 1, "placeholder": "Enter number of people in the household" },
+    { "key": "project", "label": "Project", "type": "reference", "referenceType": "project", "help": "The main project this beneficiary is part of", "placeholder": "Search project by name" },
+    { "key": "enrolledOn", "label": "Enrolled on", "type": "date", "required": true, "placeholder": "Select enrolment date" },
+    { "key": "closedOn", "label": "Closed on", "type": "date", "visibleWhen": "status == 'closed'", "placeholder": "Select closing date" },
+    { "key": "closeReason", "label": "Reason for closing", "type": "longText", "maxLength": 1000, "visibleWhen": "status == 'closed'", "placeholder": "Enter reason for closing" },
+    { "key": "notes", "label": "Notes", "type": "longText", "placeholder": "Enter notes" }
   ]
 }

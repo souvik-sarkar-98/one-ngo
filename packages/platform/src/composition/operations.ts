@@ -15,7 +15,7 @@ import { RecordSharing } from '../application/records/record-sharing.js';
 import { enqueueThrough, recordsInTx } from '../application/records/records-in-tx.js';
 import { PgApprovalStore } from '../infrastructure/postgres/stores/approval-store.js';
 import { PgAutomationStore } from '../infrastructure/postgres/stores/automation-store.js';
-import { AutomationEngine } from '../runtime/automation/automation-engine.js';
+import { AutomationEngine, type NotifyReceipts } from '../runtime/automation/automation-engine.js';
 import { ShareService } from '../runtime/records/shares.js';
 import { ApprovalService } from '../runtime/workflows/approval-service.js';
 import type { Administration } from './administration.js';
@@ -44,15 +44,32 @@ export function wireOperations(
   const { tm, owner, options, audit } = base;
   const approvals = new ApprovalService(tm, new PgApprovalStore(), definitions, records, audit);
   const recordsIn: RecordsInTx = recordsInTx(records);
-  const automations = new AutomationEngine(tm, new PgAutomationStore(), owner.tenants, definitions, records, notifications, (tenantId, tx) =>
-    recordsIn(tenantId, tx, definitions), audit,
+  const receiptLinks = new ReceiptLinkService(tm, new PostgresReceiptLinkStore(base.db), definitions, records, finance.receipts, files, crypto, audit);
+  // A thank-you email shows the donation's receipt as a link people can open without signing in.
+  const publicBase = (options.publicBaseUrl ?? '').replace(/\/+$/, '');
+  const notifyReceipts: NotifyReceipts = {
+    async forNotify(tx, recordId, actorId) {
+      const latest = (await finance.receipts.forRecord(tx, recordId)).filter((r) => r.status === 'issued').at(-1);
+      if (!latest) return null;
+      return { number: latest.number, link: `${publicBase}${await receiptLinks.forAutomation(tx, latest.id, actorId)}` };
+    },
+  };
+  const automations = new AutomationEngine(
+    tm,
+    new PgAutomationStore(),
+    owner.tenants,
+    definitions,
+    records,
+    notifications,
+    (tenantId, tx) => recordsIn(tenantId, tx, definitions),
+    audit,
+    notifyReceipts,
   );
   const shares = new RecordSharing(new ShareService(tm, definitions, records), notifications);
   const actions = new ActionService(tm, definitions, recordsIn, enqueueThrough(audit), payments, finance.receipts, (tenantId) =>
     notifications.requireEmail(tenantId),
   );
   const bulk = new BulkService(tm, definitions, records, actions, shares, exports, jobs, options.bulkInlineRecords, options.bulkMaxRecords);
-  const receiptLinks = new ReceiptLinkService(tm, new PostgresReceiptLinkStore(base.db), definitions, records, finance.receipts, files, crypto, audit);
   const publicForms = new PublicFormService(tm, organisation, definitions, records, new PostgresPublicFormLinkStore(base.db), crypto, audit);
   const dataFeeds = new DataFeedService(tm, organisation, definitions, new PgRecordQueries(), postgresAdministrationStore(base.sequences), apiKeys);
   return {

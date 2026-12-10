@@ -25,6 +25,7 @@ export interface NewImport {
   columns: ImportColumn[];
   rowCount: number;
   createdBy: string;
+  options?: ImportOptions;
 }
 
 /** CSV imports of the organisation in the open transaction, and the rows their jobs saved. */

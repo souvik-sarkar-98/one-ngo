@@ -70,7 +70,7 @@ export function planIndexes(types: RecordTypeDef[], views: ListViewDef[], parall
     };
     for (const v of ofType) for (const k of v.filters ?? []) if (usable(k)) wanted.push({ field: k, cast: castOf(usable(k)!), kind: 'filter' });
     for (const v of ofType) {
-      for (const k of [...(v.columns ?? []), ...(v.compactColumns ?? [])]) if (usable(k)) wanted.push({ field: k, cast: castOf(usable(k)!), kind: 'sort' });
+      for (const k of [...(v.columns ?? []), ...(v.compactColumns ?? []), ...(v.chips ?? []).flatMap((c) => c.columns ?? [])]) if (usable(k)) wanted.push({ field: k, cast: castOf(usable(k)!), kind: 'sort' });
     }
 
     const seen = new Set<string>();

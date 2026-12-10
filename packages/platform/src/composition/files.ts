@@ -8,6 +8,8 @@ import { connectorSecretBox } from '../infrastructure/crypto/connector-secrets.j
 import { openStorageStore } from '../infrastructure/files/storage-connector.js';
 import { PgConnectorStore } from '../infrastructure/postgres/stores/connector-store.js';
 import { PgFileCatalog } from '../infrastructure/postgres/stores/file-catalog.js';
+import { PgFileLinks } from '../infrastructure/postgres/stores/file-link-store.js';
+import { OwnerFiles } from '../application/files/owner-files.js';
 import { PgImportStore } from '../infrastructure/postgres/stores/import-store.js';
 import { csvCodec } from '../infrastructure/transfer/csv.js';
 import type { SecretKey } from '@onengo/kernel/crypto';
@@ -40,7 +42,10 @@ export function wireFiles(
     options.fileStore,
     options.storageFetch,
   );
-  const files = new FileService(tm, new PgFileCatalog(), owner.retention, definitions, records, stores, base.audit, options.files);
+  const catalog = new PgFileCatalog();
+  const links = new PgFileLinks();
+  const files = new FileService(tm, catalog, links, owner.retention, definitions, records, stores, base.audit, options.files);
+  const owners = new OwnerFiles(tm, catalog, links, base.audit, (tx, ctx, recordId, fieldKey) => records.fieldReadableIn(tx, ctx, recordId, fieldKey));
   jobs.register<Record<string, never>, { removed?: number }>('files.cleanup', {
     label: 'File clean-up',
     batchSize: 100,
@@ -54,6 +59,7 @@ export function wireFiles(
   const csv = atPortBoundary(csvCodec);
   return {
     files,
+    owners,
     imports: new ImportService(tm, new PgImportStore(), definitions, records, files, jobs, csv),
     exports: new ExportService(tm, definitions, records, files, jobs, csv, base.audit, options.exportInlineRows),
   };

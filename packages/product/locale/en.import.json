@@ -50,6 +50,8 @@
   "ui.imports.failed": "Failed",
   "ui.imports.downloadFailed": "Download failed rows (CSV)",
   "ui.imports.failedHint": "The file has the original columns plus the reason, ready to fix and import again.",
+  "ui.imports.importCorrected": "Import corrected file",
+  "ui.imports.correctHint": "Choose the fixed file. Its column matches carry over from this import.",
   "ui.imports.done": "Done",
 
   "ui.imports.exported.one": "Exported {count} record — {file}",

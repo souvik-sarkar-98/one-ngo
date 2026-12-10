@@ -10,6 +10,7 @@
     "hidden": { "type": "boolean", "default": false, "description": "Not offered on records. Changed on the Modules screen", "x-hidden": true },
     "recordType": { "$ref": "#/definitions/key", "description": "The record type the action runs on", "x-ref": "recordType", "x-order": 2 },
     "label": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Button text", "x-order": 3 },
+    "primary": { "type": "boolean", "default": false, "description": "Shown as a primary (filled) button in the record panel footer", "x-group": "shownWhen" },
     "placement": {
       "type": "array",
       "minItems": 1,

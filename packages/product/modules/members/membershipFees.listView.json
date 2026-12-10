@@ -17,7 +17,7 @@
   "row": { "title": "memberName", "subtitle": ["amount", "method"], "meta": "number", "badge": "status" },
   "detail": {
     "sections": [
-      { "id": "fee", "label": "Fee", "fields": ["number", "status", "amount", "paidTo", "method", "paidOn", "reference", "notes"] },
+      { "id": "fee", "label": "Fee", "fields": ["number", "status", "amount", "paidTo", "method", "paidOn", "reference", "paymentProof", "notes"] },
       { "id": "member", "label": "Member", "fields": ["member", "memberName", "memberEmail"] }
     ]
   },

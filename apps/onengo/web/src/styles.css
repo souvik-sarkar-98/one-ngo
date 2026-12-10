@@ -67,6 +67,24 @@
   --uld-badge-danger-fg: var(--bad);
   --uld-badge-neutral-bg: var(--badge-bg);
   --uld-badge-neutral-fg: var(--muted);
+
+  /*
+   * The page backdrop: the brand glows softly in two corners and along the bottom, on the page colour. Built from
+   * the organisation's brand (--brand) and page colour (--bg), so it follows the theme.
+   */
+  --page-glow: color-mix(in srgb, var(--brand) 16%, transparent);
+  --page-glow-soft: color-mix(in srgb, var(--brand) 9%, transparent);
+  --page-backdrop:
+    radial-gradient(60rem 42rem at 100% -8%, var(--page-glow), transparent 62%),
+    radial-gradient(48rem 36rem at -6% 104%, var(--page-glow-soft), transparent 60%),
+    radial-gradient(36rem 28rem at 55% 118%, var(--page-glow-soft), transparent 60%),
+    var(--bg);
+}
+
+/* The backdrop stays put while the page scrolls, so the glow reads as light on the surface, not as a picture. */
+html {
+  background: var(--page-backdrop);
+  background-attachment: fixed;
 }
 /* Phone layout scrolls, but the bar itself stays hidden. Matches the shell's narrow breakpoint. */
 @media (max-width: 759.98px) {
@@ -111,6 +129,17 @@ html .list-detail-sheet__actions--stacked .record-panel__group-label { flex: 0 0
 /* Material controls take the same height as plain ones. */
 .mat-mdc-form-field { --mat-form-field-container-height: var(--field-height); --mat-form-field-container-vertical-padding: 8px; }
 
+/* The date picker's calendar is a <table>; undo the kit's plain-table look (white card, row lines, padded and shaded cells, uppercase header) so it sits on the popup's own surface. */
+.mat-calendar table { background: transparent; }
+.mat-calendar th,
+.mat-calendar td { background: transparent; border: 0; font-size: inherit; letter-spacing: normal; text-transform: none; }
+.mat-calendar td.mat-calendar-body-cell-container { padding-left: 0; padding-right: 0; }
+/* The selected day uses the app's brand color, not the Material theme's azure. */
+html .mat-calendar {
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--brand);
+  --mat-datepicker-calendar-date-selected-state-text-color: #fff;
+}
+
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
 .grid-cards a { text-decoration: none; color: inherit; }
 
@@ -137,6 +166,24 @@ tr.clickable:hover { background: var(--uld-row-hover); }
   width: 100%; min-height: var(--search-height); margin-bottom: 10px; padding: 0 10px 0 32px; border: 1px solid var(--search-border); border-radius: var(--search-radius);
   font-size: .76rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px center / 16px;
 }
+
+/* On phones the search box is as tall as the other fields, and 16px so iOS does not zoom in on focus. */
+@media (max-width: 480px) {
+  .search-input { font-size: 1rem; background-position: 12px center; padding-left: 38px; }
+}
+
+/* The list toolbar on phones: search on its own full-width row, then Sort and Filters with their labels, all 44px to tap. */
+@media (max-width: 480px) {
+  html .list-filter-toolbar { flex-wrap: wrap; gap: var(--space-2); }
+  html .list-filter-toolbar .list-filter-toolbar__search { flex: 1 1 100%; min-height: var(--search-height); padding: 0 12px; gap: 8px; }
+  html .list-filter-toolbar .list-filter-toolbar__search-icon { width: 20px; height: 20px; }
+  html .list-filter-toolbar .list-filter-toolbar__input { font-size: 1rem; }
+  html .list-filter-toolbar .list-filter-toolbar__filters-btn { flex: 1 1 0; min-height: var(--touch-target); min-width: var(--touch-target); padding: 0 12px; font-size: .8rem; }
+  html .list-filter-toolbar .list-filter-toolbar__filters-btn.list-filter-toolbar__more { flex: 0 0 auto; }
+  html .list-filter-toolbar .list-filter-toolbar__filters-label { display: inline; }
+}
+html .list-filter-toolbar .list-filter-toolbar__filters-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+html .list-filter-toolbar .list-filter-toolbar__search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 
 /* Overrides of the pinned list toolkit styles. They carry a little more weight (`html` first) so they win over the component styles. */
 html .chip-bar .chip-bar__chip--active { box-shadow: var(--chip-active-shadow); }
@@ -197,6 +244,11 @@ html .table-rows.table-rows.table-rows td { height: var(--table-row-height); pad
     height: 44px;
     min-width: 44px;
     min-height: 44px;
+  }
+  /* A detail row that holds files stacks the label over the files, so a file's thumbnail, name and Download get the full width rather than half. */
+  html .list-detail-sections__kv-row.list-detail-sections__kv-row:has(app-file-list) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 }
 

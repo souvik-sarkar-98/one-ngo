@@ -304,6 +304,57 @@ describe('data migration', () => {
     expect(await count(`select count(*)::int as n from migration_key where profile_id = $1`, [other])).toBeLessThan(250);
   });
 
+  it('runs a stopped migration again without a new check: the rows already loaded are updated, the rest load once', async () => {
+    const again = (await ok(await call(migrator, 'POST', '/api/migrations', { name: 'Run again' }), 201)).id;
+    const csv = ['Id,Who', ...Array.from({ length: 250 }, (_, i) => `R-${i},Person ${i}`)].join('\n');
+    const file = await ok(await addFile(migrator, again, 'again.csv', csv), 201);
+    await ok(
+      await call(migrator, 'PUT', `/api/migrations/${again}/sources/${source(file, 'again.csv').id}/mapping`, {
+        targets: [{ key: 's', type: 'supporter', oldId: 'Id', fields: { name: 'Who' } }],
+      }),
+    );
+    await checkNow(migrator, again);
+    await ok(await call(migrator, 'POST', `/api/migrations/${again}/run`), 202);
+    await ok(await call(migrator, 'POST', `/api/migrations/${again}/cancel`));
+    await w.platform.jobs.runOnce();
+    expect((await ok(await call(migrator, 'GET', `/api/migrations/${again}`))).status).toBe('failed');
+
+    // The check is kept, so the stopped migration runs again straight away.
+    expect((await ok(await call(migrator, 'POST', `/api/migrations/${again}/run`), 202)).status).toBe('running');
+    await w.platform.jobs.runOnce({ timeBudgetMs: 280_000 });
+    expect((await ok(await call(migrator, 'GET', `/api/migrations/${again}`))).status).toBe('done');
+    expect(await count(`select count(*)::int as n from migration_key where profile_id = $1`, [again])).toBe(250);
+  });
+
+  it('a run again skips the rows the stopped run loaded, and runs only the rest', async () => {
+    const part = (await ok(await call(migrator, 'POST', '/api/migrations', { name: 'Skip loaded' }), 201)).id;
+    const csv = ['Id,Who', ...Array.from({ length: 250 }, (_, i) => `K-${i},Person ${i}`)].join('\n');
+    const file = await ok(await addFile(migrator, part, 'skip.csv', csv), 201);
+    await ok(
+      await call(migrator, 'PUT', `/api/migrations/${part}/sources/${source(file, 'skip.csv').id}/mapping`, {
+        targets: [{ key: 's', type: 'supporter', oldId: 'Id', fields: { name: 'Who' } }],
+      }),
+    );
+    await checkNow(migrator, part);
+    await ok(await call(migrator, 'POST', `/api/migrations/${part}/run`), 202);
+    await w.platform.jobs.runOnce({ timeBudgetMs: 280_000 });
+    const firstJob = (await ok(await call(migrator, 'GET', `/api/migrations/${part}`))).jobId;
+    // Make the run look stopped after its first hundred rows: the later rows were never reached.
+    await w.platform.db.asSystem((tx) => tx.query(`delete from job_item where job_id = $1 and seq > 100`, [firstJob]));
+    await w.platform.db.asSystem((tx) => tx.query(`update migration_profile set status = 'failed' where id = $1`, [part]));
+
+    await ok(await call(migrator, 'POST', `/api/migrations/${part}/run`), 202);
+    await w.platform.jobs.runOnce({ timeBudgetMs: 280_000 });
+    const retried = await ok(await call(migrator, 'GET', `/api/migrations/${part}`));
+    expect(retried.status).toBe('done');
+    const items = await w.platform.db.asSystem((tx) => tx.query<{ status: string; n: number }>(`select status, count(*)::int as n from job_item where job_id = $1 group by status`, [retried.jobId]));
+    expect(Object.fromEntries(items.map((r) => [r.status, Number(r.n)]))).toEqual({ skipped: 100, done: 150 });
+    // The totals still hold: every row is counted once, as created or updated, and nothing failed.
+    const counts = retried.sources[0]!.counts!;
+    expect(counts.created + counts.updated).toBe(250);
+    expect(counts.failed).toBe(0);
+  }, 120_000);
+
   it('needs the migration permission, the import permission of each record type, and stays in its organisation', async () => {
     const outsider: Actor = { id: 'outsider', roles: [], permissions: ['record:supporter:*'] };
     expect((await call(outsider, 'GET', '/api/migrations')).statusCode).toBe(403);

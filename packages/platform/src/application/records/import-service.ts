@@ -36,6 +36,8 @@ export interface ImportMapping {
 export interface ImportOptions {
   /** Automations do not run for the imported records; needs `record:<type>:import:quiet`. */
   quiet?: boolean;
+  /** The import this file corrects: its column matches are carried over to this one (see `suggestions`). */
+  corrects?: string;
 }
 
 export interface ImportProblem {
@@ -64,8 +66,10 @@ export interface ImportView {
   columns: ImportColumn[];
   rowCount: number;
   mapping: ImportMapping | null;
-  /** Fields matched to the columns by label or key. */
+  /** Fields matched to the columns by label or key, and for a corrected file the matches of the import it corrects. */
   suggested: Record<string, string | null>;
+  /** The unique field the import it corrects updated records by, when that field is still matched here; else null. */
+  suggestedUpdateBy: string | null;
   options: ImportOptions;
   status: ImportStatus;
   check: CheckResult | null;
@@ -125,9 +129,17 @@ export class ImportService {
     });
   }
 
-  async upload(ctx: TenantContext, typeKey: string, body: UploadInput['body'], name: string): Promise<ImportView> {
+  /**
+   * A CSV of the record type. `corrects` names the import this file is the corrected copy of (after its failed rows):
+   * its column matches start this import too, for the columns the new file still has.
+   */
+  async upload(ctx: TenantContext, typeKey: string, body: UploadInput['body'], name: string, corrects?: string): Promise<ImportView> {
     demand(ctx.actor, `record:${typeKey}:import`);
     const type = await this.typeOf(ctx, typeKey);
+    if (corrects) {
+      const prior = await this.load(ctx, corrects);
+      if (prior.type_key !== typeKey) throw validationFailed('The import this file corrects is of another record type.');
+    }
     const fileName = cleanFileName(name);
     if (!/\.csv$/i.test(fileName)) throw validationFailed('Choose a CSV file (.csv).');
     const file = await this.files.upload(ctx, { body, name: fileName, maxBytes: IMPORT_MAX_BYTES });
@@ -144,7 +156,7 @@ export class ImportService {
         .slice(0, SAMPLES),
     }));
     const row = await this.tm.withTenant(ctx.tenantId, (tx) =>
-      this.store.add(tx, { typeKey, fileId: file.id, fileName, columns, rowCount: rows.length, createdBy: ctx.actor.id }),
+      this.store.add(tx, { typeKey, fileId: file.id, fileName, columns, rowCount: rows.length, createdBy: ctx.actor.id, options: corrects ? { corrects } : {} }),
     );
     return this.view(ctx, row, type);
   }
@@ -168,7 +180,7 @@ export class ImportService {
     if (!['uploaded', 'mapped', 'checked'].includes(row.status)) throw conflict('This import has already started.');
     const type = await this.typeOf(ctx, row.type_key);
     const names = row.columns.map((c) => c.name);
-    const columns = suggestMapping(type, names);
+    const { columns } = await this.suggestions(ctx, row, type);
     const given = input.columns && typeof input.columns === 'object' ? input.columns : {};
     for (const [name, value] of Object.entries(given)) {
       if (!names.includes(name)) throw validationFailed(`The file has no column '${name}'.`);
@@ -426,12 +438,39 @@ export class ImportService {
     return type.body;
   }
 
+  /**
+   * The matches a file's columns start from: the fields matched by label or key. For a corrected file, the matches of the
+   * import it corrects replace them for every column the new file still has (a column that had no field stays out), and
+   * its unique field carries over when it is still matched. A carried match is only a suggestion; the Map step shows it.
+   */
+  private async suggestions(ctx: TenantContext, row: ImportRow, type: RecordTypeDef): Promise<{ columns: Record<string, string | null>; updateBy: string | null }> {
+    const names = row.columns.map((c) => c.name);
+    const columns = suggestMapping(type, names);
+    const corrects = row.options?.corrects;
+    const prior = corrects ? await this.tm.withTenant(ctx.tenantId, (tx) => this.store.get(tx, corrects)) : undefined;
+    if (!prior?.mapping || prior.type_key !== row.type_key) return { columns, updateBy: null };
+    const carried = new Map<string, string | null>();
+    for (const name of names) {
+      if (!(name in prior.mapping.columns)) continue;
+      const key = prior.mapping.columns[name] ?? null;
+      if (key && !type.fields.some((f) => f.key === key && importable(f))) continue;
+      carried.set(name, key);
+    }
+    for (const [name, key] of carried) {
+      if (key) for (const other of names) if (other !== name && columns[other] === key) columns[other] = null;
+      columns[name] = key;
+    }
+    const by = prior.mapping.updateBy;
+    return { columns, updateBy: by && Object.values(columns).includes(by) ? by : null };
+  }
+
   private async view(ctx: TenantContext, row: ImportRow, type: RecordTypeDef): Promise<ImportView> {
     let counts: ImportView['counts'] = null;
     const jobId = row.job_id;
     if (jobId) {
       counts = await this.tm.withTenant(ctx.tenantId, (tx) => this.store.counts(tx, jobId));
     }
+    const matches = await this.suggestions(ctx, row, type);
     return {
       id: row.id,
       type: row.type_key,
@@ -440,7 +479,8 @@ export class ImportService {
       columns: row.columns,
       rowCount: row.row_count,
       mapping: row.mapping,
-      suggested: suggestMapping(type, row.columns.map((c) => c.name)),
+      suggested: matches.columns,
+      suggestedUpdateBy: matches.updateBy,
       options: row.options ?? {},
       status: row.status,
       check: row.check_result,

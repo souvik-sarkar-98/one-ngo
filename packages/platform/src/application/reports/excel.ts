@@ -2,6 +2,9 @@ import type { ReportModel } from './model.js';
 import type { ReportColumn, ReportDef } from '../../runtime/definitions/types.js';
 import { MANAGEMENT_REPORT } from './model.js';
 
+type XlsxSheet = import('wasm-xlsxwriter').Worksheet;
+type XlsxFormat = import('wasm-xlsxwriter').Format;
+
 const FORMAT: Record<NonNullable<ReportColumn['format']>, string> = {
   text: '@',
   number: '#,##0.00',
@@ -20,9 +23,22 @@ function columnName(index: number): string {
   return name;
 }
 
+const COVER = 'Cover';
+
 function sheetName(name: string): string {
   const clean = name.replace(/[\\/*?:[\]]/g, ' ').trim() || 'Sheet';
   return clean.slice(0, 31);
+}
+
+/** Excel sheet names are case-insensitive and must be unique, so a repeat gets a " (2)" style suffix within the 31-character limit. */
+function uniqueSheetName(base: string, taken: Set<string>): string {
+  let name = base;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) {
+    const suffix = ` (${n})`;
+    name = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+  }
+  taken.add(name.toLowerCase());
+  return name;
 }
 
 function cell(value: unknown, format: ReportColumn['format']): string | number | Date | null {
@@ -46,6 +62,7 @@ interface Sheet {
 /** The sheets after the cover: one per configured dataset, or one per dataset when none are configured. */
 function sheetsOf(def: ReportDef, model: ReportModel): Sheet[] {
   const specs: { dataset: string; columns?: ReportColumn[] }[] = def.outputs?.excel?.sheets ?? def.datasets.map((d) => ({ dataset: d.key }));
+  const taken = new Set([COVER.toLowerCase()]);
   return specs.map((spec) => {
     const data = model.datasets[spec.dataset];
     const rows = data?.rows ?? [];
@@ -54,7 +71,7 @@ function sheetsOf(def: ReportDef, model: ReportModel): Sheet[] {
       : Object.keys(rows[0] ?? {})
           .filter((field) => field !== 'related')
           .map((field) => ({ field }));
-    return { name: sheetName(data?.label || spec.dataset), columns, rows };
+    return { name: uniqueSheetName(sheetName(data?.label || spec.dataset), taken), columns, rows };
   });
 }
 
@@ -90,48 +107,88 @@ th { background: #f1f5f9; } .more { color: #475569; }
 
 /** An xlsx workbook: a cover sheet, then one sheet per configured dataset. */
 export async function renderWorkbook(def: ReportDef, model: ReportModel): Promise<Buffer> {
-  const ExcelJS = (await import('exceljs')).default;
-  const { PassThrough } = await import('node:stream');
-  const stream = new PassThrough();
-  const chunks: Buffer[] = [];
-  stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<Buffer>((resolve, reject) => {
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-    stream.on('error', reject);
-  });
-  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream, useStyles: true });
-  const cover = workbook.addWorksheet('Cover');
-  cover.addRow([MANAGEMENT_REPORT]).commit();
-  cover.addRow([def.label]).commit();
-  cover.addRow(['Organisation', model.org.name]).commit();
-  for (const signatory of model.signatories ?? []) cover.addRow(['Signatory', [signatory.name, signatory.designation].filter(Boolean).join(', ')]).commit();
-  cover.addRow(['Generated', model.generatedAt]).commit();
-  cover.addRow([]).commit();
-  cover.addRow(['Parameter', 'Value']).commit();
-  for (const [key, value] of Object.entries(model.params)) cover.addRow([key, value === null || value === undefined ? '' : String(value)]).commit();
-  for (const [key, value] of Object.entries(model.calculations)) cover.addRow([key, value === null || value === undefined ? '' : String(value)]).commit();
-  cover.commit();
+  // Loaded on first use: the WebAssembly writer is only needed when a report is exported to Excel.
+  const { Workbook, Format, Formula, ExcelDateTime } = await import('wasm-xlsxwriter');
+  const wb = new Workbook();
+
+  const formats = new Map<string, XlsxFormat>();
+  const formatFor = (numFormat: string): XlsxFormat => {
+    let format = formats.get(numFormat);
+    if (!format) {
+      format = new Format().setNumFormat(numFormat);
+      formats.set(numFormat, format);
+    }
+    return format;
+  };
+
+  // Rows and columns are zero-based in the writer's API.
+  const writeRow = (sheet: XlsxSheet, row: number, values: unknown[]) => {
+    values.forEach((v, col) => {
+      if (v === null || v === undefined) return;
+      if (typeof v === 'number') sheet.writeNumber(row, col, v);
+      else if (typeof v === 'boolean') sheet.writeBoolean(row, col, v);
+      else sheet.writeString(row, col, String(v));
+    });
+  };
+
+  // cell() returns UTC instants; write them as UTC wall-clock time so the day does not shift with the server's time zone.
+  const excelDate = (d: Date) =>
+    ExcelDateTime.fromYMD(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()).andHMSMilli(
+      d.getUTCHours(),
+      d.getUTCMinutes(),
+      d.getUTCSeconds(),
+      d.getUTCMilliseconds(),
+    );
+
+  const cover = wb.addWorksheet();
+  cover.setName(COVER);
+  let coverRow = 0;
+  writeRow(cover, coverRow++, [MANAGEMENT_REPORT]);
+  writeRow(cover, coverRow++, [def.label]);
+  writeRow(cover, coverRow++, ['Organisation', model.org.name]);
+  for (const signatory of model.signatories ?? []) {
+    writeRow(cover, coverRow++, ['Signatory', [signatory.name, signatory.designation].filter(Boolean).join(', ')]);
+  }
+  writeRow(cover, coverRow++, ['Generated', model.generatedAt]);
+  coverRow++;
+  writeRow(cover, coverRow++, ['Parameter', 'Value']);
+  for (const [key, value] of Object.entries(model.params)) {
+    writeRow(cover, coverRow++, [key, value === null || value === undefined ? '' : String(value)]);
+  }
+  for (const [key, value] of Object.entries(model.calculations)) {
+    writeRow(cover, coverRow++, [key, value === null || value === undefined ? '' : String(value)]);
+  }
 
   for (const { name, columns, rows } of sheetsOf(def, model)) {
-    const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-    if (columns.length) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(rows.length + 1, 1), column: columns.length } };
-    sheet.addRow(columns.map((c) => c.header || c.field)).commit();
-    for (const row of rows) {
-      const line = sheet.addRow(columns.map((c) => cell(row[c.field], c.format)));
-      columns.forEach((c, i) => {
-        if (c.format && c.format !== 'text') line.getCell(i + 1).numFmt = FORMAT[c.format];
+    const sheet = wb.addWorksheet();
+    sheet.setName(name);
+    sheet.setFreezePanes(1, 0);
+    // Filter only the header and data rows, so the Total row stays out of the filter range.
+    if (columns.length) sheet.autofilter(0, 0, rows.length, columns.length - 1);
+    writeRow(sheet, 0, columns.map((c) => c.header || c.field));
+    rows.forEach((row, idx) => {
+      const r = idx + 1;
+      columns.forEach((c, col) => {
+        const val = cell(row[c.field], c.format);
+        if (val === null || val === undefined) return;
+        const numFormat = c.format && c.format !== 'text' ? formatFor(FORMAT[c.format]) : undefined;
+        if (val instanceof Date) sheet.writeDateWithFormat(r, col, excelDate(val), numFormat ?? formatFor(FORMAT.date));
+        else if (typeof val === 'number') {
+          if (numFormat) sheet.writeNumberWithFormat(r, col, val, numFormat);
+          else sheet.writeNumber(r, col, val);
+        } else if (typeof val === 'boolean') sheet.writeBoolean(r, col, val);
+        else if (numFormat) sheet.writeStringWithFormat(r, col, String(val), numFormat);
+        else sheet.writeString(r, col, String(val));
       });
-      line.commit();
-    }
+    });
     if (columns.some((c) => c.total) && rows.length) {
-      const last = rows.length + 1;
-      const total = sheet.addRow(
-        columns.map((c, i) => (c.total ? { formula: `SUM(${columnName(i)}2:${columnName(i)}${last})` } : i === 0 ? 'Total' : null)),
-      );
-      total.commit();
+      const totalRow = rows.length + 1; // zero-based: below the header and the data rows
+      const last = rows.length + 1; // one-based last data row, for the SUM range
+      columns.forEach((c, col) => {
+        if (c.total) sheet.writeFormula(totalRow, col, new Formula(`=SUM(${columnName(col)}2:${columnName(col)}${last})`));
+        else if (col === 0) sheet.writeString(totalRow, col, 'Total');
+      });
     }
-    sheet.commit();
   }
-  await workbook.commit();
-  return done;
+  return Buffer.from(wb.saveToBufferSync());
 }

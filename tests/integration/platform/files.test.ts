@@ -116,6 +116,12 @@ async function fileRow(id: string) {
   );
   return row!;
 }
+/** The record fields a file is linked to, from `file_link` (new links do not set the legacy columns). */
+async function recordLinks(id: string) {
+  return w.platform.db.withTenant(w.ngoA, (tx) =>
+    tx.query<{ record_id: string; field_key: string }>(`select record_id, field_key from file_link where file_id = $1 and record_id is not null order by field_key`, [id]),
+  );
+}
 const storedBlobs = () => (existsSync(join(w.filesDir!, w.ngoA)) ? readdirSync(join(w.filesDir!, w.ngoA)) : []);
 
 beforeAll(async () => {
@@ -241,18 +247,42 @@ describe('linking on save', () => {
     const sign = await uploaded(field, png(), 'sign.png', '?type=case&field=sign');
     const ctx = w.as(w.ngoA, field);
     const { record } = await w.platform.records.create(ctx, 'case', { title: 'Ravi', photo: photo.id, papers: [a.id, b.id], sign: { file: sign.id } });
-    expect(await fileRow(photo.id)).toMatchObject({ record_id: record.id, field_key: 'photo' });
-    expect(await fileRow(b.id)).toMatchObject({ record_id: record.id, field_key: 'papers' });
-    expect(await fileRow(sign.id)).toMatchObject({ record_id: record.id, field_key: 'sign' });
+    expect(await recordLinks(photo.id)).toEqual([{ record_id: record.id, field_key: 'photo' }]);
+    expect(await recordLinks(b.id)).toEqual([{ record_id: record.id, field_key: 'papers' }]);
+    expect(await recordLinks(sign.id)).toEqual([{ record_id: record.id, field_key: 'sign' }]);
 
     const saved = await w.platform.records.update(ctx, record.id, { expectedVersion: 1, data: { papers: [a.id], photo: null } });
     expect(saved.record.data.papers).toEqual([a.id]);
-    expect(await fileRow(b.id)).toMatchObject({ record_id: null, field_key: null });
-    expect(await fileRow(photo.id)).toMatchObject({ record_id: null });
-    expect(await fileRow(a.id)).toMatchObject({ record_id: record.id, field_key: 'papers' });
+    expect(await recordLinks(b.id)).toEqual([]);
+    expect(await recordLinks(photo.id)).toEqual([]);
+    expect(await recordLinks(a.id)).toEqual([{ record_id: record.id, field_key: 'papers' }]);
   });
 
-  it('refuses missing files, files of others, files attached elsewhere, and kinds the field does not accept', async () => {
+  it('shares a file the caller can read through another record, and keeps it while any link remains', async () => {
+    const ctx = w.as(w.ngoA, field);
+    const shared = await uploaded(field, png(), 'shared.png');
+    const { record: first } = await w.platform.records.create(ctx, 'case', { title: 'First', photo: shared.id });
+    const { record: second } = await w.platform.records.create(ctx, 'case', { title: 'Second', photo: shared.id });
+    expect(await recordLinks(shared.id)).toEqual([
+      { record_id: first.id, field_key: 'photo' },
+      { record_id: second.id, field_key: 'photo' },
+    ]);
+    expect((await download(other, shared.id)).statusCode).toBe(200);
+
+    await w.platform.records.update(ctx, first.id, { expectedVersion: 1, data: { photo: null } });
+    expect(await recordLinks(shared.id)).toEqual([{ record_id: second.id, field_key: 'photo' }]);
+    expect((await fileRow(shared.id)).deleted_at).toBeNull();
+    expect((await download(other, shared.id)).statusCode).toBe(200);
+  });
+
+  it('refuses a file held only by a record the caller cannot see', async () => {
+    const hidden = await uploaded(field, pdf(), 'hidden.pdf');
+    const { record: note } = await w.platform.records.create(w.as(w.ngoA, field), 'note', { text: 'Hidden', attachment: hidden.id });
+    await expectCode(w.platform.records.create(w.as(w.ngoA, other), 'case', { title: 'Z', papers: [hidden.id] }), 'validation_failed');
+    expect(await recordLinks(hidden.id)).toEqual([{ record_id: note.id, field_key: 'attachment' }]);
+  });
+
+  it('refuses missing files, files of others, and kinds the field does not accept', async () => {
     const ctx = w.as(w.ngoA, field);
     const mine = await uploaded(field, png(), 'mine.png');
     const theirs = await uploaded(other, png(), 'theirs.png');
@@ -261,17 +291,15 @@ describe('linking on save', () => {
     const cases: Record<string, unknown>[] = [
       { photo: '00000000-0000-4000-8000-000000000000' },
       { photo: theirs.id },
-      { photo: mine.id },
-      { medical: mine.id },
       { photo: doc.id },
       { papers: [doc.id], medical: doc.id },
     ];
     for (const data of cases) {
       await expectCode(w.platform.records.create(ctx, 'case', { title: 'X', ...data }), 'validation_failed');
     }
-    await expectCode(w.platform.records.update(ctx, record.id, { expectedVersion: 1, data: { medical: mine.id } }), 'validation_failed');
-    expect(await fileRow(doc.id)).toMatchObject({ record_id: null });
-    expect(await fileRow(theirs.id)).toMatchObject({ record_id: null });
+    await expectCode(w.platform.records.update(ctx, record.id, { expectedVersion: 1, data: { photo: doc.id } }), 'validation_failed');
+    expect(await recordLinks(doc.id)).toEqual([]);
+    expect(await recordLinks(theirs.id)).toEqual([]);
   });
 });
 
@@ -325,7 +353,7 @@ describe('download', () => {
     expect(res.headers['content-disposition']).toMatch(/^inline;/);
     const kept = await w.platform.records.update(w.as(w.ngoA, field), record.id, { expectedVersion: 1, data: { medical: '***', title: 'Kiran K' } });
     expect(kept.record.data.title).toBe('Kiran K');
-    expect(await fileRow(report.id)).toMatchObject({ record_id: record.id, field_key: 'medical' });
+    expect(await recordLinks(report.id)).toEqual([{ record_id: record.id, field_key: 'medical' }]);
   });
 });
 

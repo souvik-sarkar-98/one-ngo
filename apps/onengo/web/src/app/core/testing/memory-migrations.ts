@@ -9,7 +9,7 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
   /** The check as the server states it once it is done: the rows, all ready. */
   const checkOf = (p: MigrationProfile) => {
     const rows = p.sources.reduce((k, s) => k + s.rowCount, 0);
-    return { rows, ready: rows, invalid: 0, creates: rows, updates: 0, sources: [], problems: [], warnings: [], checkedAt: '2026-11-06' };
+    return { rows, ready: rows, invalid: 0, creates: rows, updates: 0, sources: [], problems: [], warnings: [], checkedAt: '2026-11-06', ...(checkJob ? { jobId: checkJob.id } : {}) };
   };
   const files = new Map<string, MigrationAttachment[]>();
   const held = (id: string) => files.get(id) ?? [];
@@ -56,6 +56,23 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
         counts: null,
       });
       p.status = 'draft';
+      return structuredClone(p);
+    },
+    async replaceSource(id: string, sourceId: string, file: Blob, fileName: string) {
+      out.calls.push(`replace ${sourceId} ${fileName}`);
+      if (!fileName.endsWith('.csv')) throw Object.assign(new Error('Choose a CSV file (.csv).'), { code: 'validation_failed' });
+      const p = profiles.get(id)!;
+      const source = p.sources.find((s) => s.id === sourceId)!;
+      const [head = '', ...rows] = (await file.text()).split('\n').filter(Boolean);
+      const names = head.split(',');
+      const used = source.mapping ? targetsOf(source.mapping).flatMap((tg) => [tg.oldId, ...Object.values(tg.fields)]) : [];
+      const missing = used.find((c) => !names.includes(c));
+      if (missing) throw Object.assign(new Error(`The new file has no '${missing}', which this file's mapping uses.`), { code: 'validation_failed' });
+      source.fileName = fileName;
+      source.columns = names.map((name, i) => ({ name, samples: rows.slice(0, 3).map((r) => r.split(',')[i] ?? '') }));
+      source.rowCount = rows.length;
+      p.status = 'draft';
+      p.check = null;
       return structuredClone(p);
     },
     async removeSource(id: string, sourceId: string) {
@@ -120,6 +137,7 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
         // The check ends on this read: its result is saved and the pending marker cleared.
         checkJob.status = 'done';
         checkJob.progress = checkJob.total ?? 0;
+        checkJob.result = { live: { activity: 'Check finished', log: [{ at: '2026-11-06T10:00:00.000Z', message: 'Check finished.', level: 'info' }] } };
         for (const p of profiles.values()) {
           if (p.checkJobId !== checkJob.id) continue;
           p.checkJobId = null;
@@ -137,10 +155,19 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
         job.progress = job.total ?? 0;
         for (const p of profiles.values()) if (p.jobId === job.id) p.status = 'done';
       }
-      return { ...job };
+      // While it runs the server tells what it is doing now and keeps a log.
+      const at = '2026-11-06T10:00:00.000Z';
+      const live = job.status === 'done'
+        ? { activity: 'Migration finished', log: [{ at, message: 'Migration finished.', level: 'info' as const }] }
+        : { activity: 'Saving people.csv: row 1 of 2', log: [{ at, message: 'Starting people.csv: 2 rows (file 1 of 1).', level: 'info' as const }] };
+      return job.status === 'running' ? { ...job, progress: 1, result: { live } } : { ...job, result: { live } };
     },
     async failedRows() {
       return { fileName: 'Failed rows.csv', body: new Blob(['a\n']) };
+    },
+    async problemsCsv(id: string, sourceId?: string) {
+      out.calls.push(`problems ${id}${sourceId ? ` ${sourceId}` : ''}`);
+      return { fileName: 'Problems.csv', body: new Blob(['File,Row,Column,Problem\r\n']) };
     },
     async addAttachment(id: string, file: Blob, path: string) {
       out.calls.push(`attach ${path}`);

@@ -154,6 +154,11 @@ export function lowerLabel(label: string): string {
 
 export const currentTranslator = (): Translator => active;
 export const t = (key: string, params?: Params): string => active.t(key, params);
+
+/** Grey example text for a text or number field, e.g. "Enter short key"; the label is a catalogue key. */
+export const enterPlaceholder = (labelKey: string): string => t('ui.common.enterField', { field: lowerLabel(t(labelKey)) });
+/** Grey example text for a select or date field, e.g. "Select type"; the label is a catalogue key. */
+export const selectPlaceholder = (labelKey: string): string => t('ui.common.selectField', { field: lowerLabel(t(labelKey)) });
 export const formatNumber = (value: number, options?: Intl.NumberFormatOptions): string => active.number(value, options);
 export const formatMoney = (value: number): string => active.money(value);
 export const formatDate = (value: string | Date): string => active.date(value);

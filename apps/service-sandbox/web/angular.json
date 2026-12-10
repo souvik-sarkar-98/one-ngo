@@ -30,7 +30,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": { "prebundle": false, "servePath": "/inbox-app/" },
+          "options": { "proxyConfig": "proxy.conf.mjs", "prebundle": false, "servePath": "/inbox-app/" },
           "configurations": {
             "production": { "buildTarget": "inbox:build:production" },
             "development": { "buildTarget": "inbox:build:development" }

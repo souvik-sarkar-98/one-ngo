@@ -27,6 +27,8 @@ export type BtnVariant = '' | 'secondary' | 'primary' | 'danger' | 'destructive'
     '[class.app-btn--link]': "variant() === 'link'",
     '[class.app-btn--sm]': "size() === 'sm'",
     '[class.app-btn--block]': 'block()',
+    '[class.app-btn--busy]': 'busy()',
+    '[attr.aria-busy]': 'busy() ? "true" : null',
   },
 })
 export class Btn {
@@ -34,4 +36,6 @@ export class Btn {
   readonly size = input<'md' | 'sm'>('md');
   /** Fill the width of the container. */
   readonly block = input(false, { transform: booleanAttribute });
+  /** Work started by this button is running: a small spinner shows before the label. The caller still disables the button. */
+  readonly busy = input(false, { transform: booleanAttribute });
 }

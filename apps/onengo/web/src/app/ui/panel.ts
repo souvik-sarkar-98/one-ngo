@@ -188,6 +188,13 @@ export class ListDetailSections {
   selector: 'app-list-detail-sheet',
   imports: [Btn, ListDetailSections, CfForm, FormProblems, TranslatePipe, DialogFocus],
   styleUrl: './styles/app-list-detail-sheet.css',
+  // The toolkit stylesheet stays unchanged; the app drops the sheet's side padding here. Doubled classes outrank the toolkit's rules.
+  styles: `
+    .list-detail-sheet__hero-slot.list-detail-sheet__hero-slot,
+    .list-detail-sheet__view-extras.list-detail-sheet__view-extras {
+      padding: 0 0 14px;
+    }
+  `,
   template: `
     @if (open()) {
       <div class="list-detail-sheet__backdrop" data-dialog-shade aria-hidden="true"></div>

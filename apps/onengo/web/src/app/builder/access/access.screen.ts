@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { ACCESS_CHIPS } from '../../core/builder/access-map';
 import { t } from '../../core/i18n/i18n';
 import type { DefinitionKind } from '../../core/models';
@@ -20,7 +20,7 @@ import { AccessStore } from './access-store';
  */
 @Component({
   selector: 'app-access-screen',
-  imports: [Btn, TranslatePipe, ChipFilterBar, MenuButton, PermissionField, RolePreview, NoticeFocus, PageBack, PageFrame],
+  imports: [LoadingState, Btn, TranslatePipe, ChipFilterBar, MenuButton, PermissionField, RolePreview, NoticeFocus, PageBack, PageFrame],
   providers: [AccessStore],
   styleUrls: ['../builder.css', './access.css'],
   template: `
@@ -49,7 +49,7 @@ import { AccessStore } from './access-store';
 
       @if (store.error()) { <div class="notice error" role="alert" appNotice appNoticeError>{{ store.error() }}</div> }
       @if (store.loading() && !store.map()) {
-        <p class="muted">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (role) {
         @if (store.summary(); as s) {
           <div class="access-role">
@@ -87,6 +87,7 @@ import { AccessStore } from './access-store';
               <div class="field">
                 <label for="preview-type">{{ 'ui.builder.access.previewOf' | t }}</label>
                 <select id="preview-type" [value]="previewKey()" (change)="store.previewType.set($any($event.target).value)">
+                  <option value="" disabled>{{ 'ui.placeholder.selectRecordType' | t }}</option>
                   @for (r of store.recordTypes(); track r.key) { <option [value]="r.key">{{ r.label }}</option> }
                 </select>
               </div>
@@ -165,12 +166,14 @@ import { AccessStore } from './access-store';
                             <button appBtn size="sm" type="button" (click)="store.cancelEdit()">{{ 'ui.common.cancel' | t }}</button>
                           </div>
                         } @else {
-                          @if (r.permission) { <code>{{ r.permission }}</code> } @else { <span class="muted">{{ 'ui.builder.access.noPermission' | t }}</span> }
-                          @if (r.note) { <span class="muted"> {{ r.note }}</span> }
-                          @if (r.changed) { <span class="badge warn">{{ 'ui.builder.access.draft' | t }}</span> }
-                          @if (r.element.overridable && store.canEdit() && r.element.definition) {
-                            <button appBtn size="sm" type="button" (click)="store.startEdit(r.element)">{{ 'ui.builder.access.change' | t }}</button>
-                          }
+                          <div class="access-requires">
+                            @if (r.permission) { <code>{{ r.permission }}</code> } @else { <span class="muted">{{ 'ui.builder.access.noPermission' | t }}</span> }
+                            @if (r.note) { <span class="muted">{{ r.note }}</span> }
+                            @if (r.changed) { <span class="badge warn">{{ 'ui.builder.access.draft' | t }}</span> }
+                            @if (r.element.overridable && store.canEdit() && r.element.definition) {
+                              <button appBtn size="sm" type="button" (click)="store.startEdit(r.element)">{{ 'ui.builder.access.change' | t }}</button>
+                            }
+                          </div>
                         }
                       </td>
                       @if (store.showRoles()) {

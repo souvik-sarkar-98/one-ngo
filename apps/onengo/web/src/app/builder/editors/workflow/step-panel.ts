@@ -20,11 +20,11 @@ const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
       <h4 class="wf-panel__title">{{ 'ui.builder.workflows.movement' | t }}</h4>
       <div class="field">
         <label for="wf-step-label">{{ 'ui.builder.workflow.buttonLabel' | t }}</label>
-        <input id="wf-step-label" [value]="s.label" (input)="store.setStepLabel(i, val($event))" />
+        <input [placeholder]="'ui.placeholder.enterButtonLabel' | t" id="wf-step-label" [value]="s.label" (input)="store.setStepLabel(i, val($event))" />
       </div>
       <div class="field">
         <label for="wf-step-key">{{ 'ui.builder.key' | t }}</label>
-        <input id="wf-step-key" [value]="s.key" [disabled]="fixed()" (change)="store.setStepKey(i, val($event))" />
+        <input [placeholder]="'ui.placeholder.enterKey' | t" id="wf-step-key" [value]="s.key" [disabled]="fixed()" (change)="store.setStepKey(i, val($event))" />
       </div>
       <fieldset class="wf-checks">
         <legend>{{ 'ui.builder.workflow.availableFrom' | t }}</legend>
@@ -35,6 +35,7 @@ const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
       <div class="field">
         <label for="wf-step-to">{{ 'ui.builder.workflow.movesTo' | t }}</label>
         <select id="wf-step-to" [value]="s.to" (change)="store.setStep(i, { to: val($event) })">
+          <option value="" disabled>{{ 'ui.placeholder.selectStep' | t }}</option>
           @for (st of b.states; track st.key) { <option [value]="st.key" [selected]="st.key === s.to">{{ st.label || st.key }}</option> }
         </select>
       </div>
@@ -57,7 +58,7 @@ const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
         (valueChange)="store.setStep(i, { guard: $event || undefined })" />
       <div class="field">
         <label for="wf-step-message">{{ 'ui.builder.workflow.guardMessage' | t }}</label>
-        <input id="wf-step-message" [value]="s.guardMessage ?? ''" (input)="store.setStep(i, { guardMessage: val($event) || undefined })" />
+        <input [placeholder]="'ui.placeholder.enterMessageShownWhenBlocked' | t" id="wf-step-message" [value]="s.guardMessage ?? ''" (input)="store.setStep(i, { guardMessage: val($event) || undefined })" />
       </div>
 
       <h4 class="wf-panel__title">{{ 'ui.builder.workflows.whoCanRun' | t }}</h4>
@@ -86,11 +87,11 @@ const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
         }
         <div class="field">
           <label for="wf-step-users">{{ 'ui.builder.schema.prop.users' | t }}</label>
-          <input id="wf-step-users" [value]="(a.users ?? []).join(', ')" (change)="store.setApproval(i, { users: list(val($event)) })" />
+          <input [placeholder]="'ui.placeholder.enterNamesSeparatedByCommas' | t" id="wf-step-users" [value]="(a.users ?? []).join(', ')" (change)="store.setApproval(i, { users: list(val($event)) })" />
         </div>
         <div class="field">
           <label for="wf-step-count">{{ 'ui.builder.workflow.approvalsNeeded' | t }}</label>
-          <input id="wf-step-count" type="number" min="1" max="5" [value]="a.count ?? 1" (input)="store.setApproval(i, { count: count(val($event)) })" />
+          <input [placeholder]="'ui.placeholder.enterNumberOfApprovals' | t" id="wf-step-count" type="number" min="1" max="5" [value]="a.count ?? 1" (input)="store.setApproval(i, { count: count(val($event)) })" />
         </div>
         <app-expression-field
           [assist]="store.expressions"

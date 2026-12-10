@@ -178,6 +178,7 @@ describe('several workflows per record type', () => {
     });
     expect(paid.record.status).toBe('paid');
     expect(paid.receipts.map((r) => r.number)).toEqual([expect.stringMatching(/^RCPT/)]);
+    await w.platform.definitions.enableModule(w.as(w.ngoB, admin), (await w.platform.publishShippedModule('members')).manifest);
     await w.platform.definitions.enableModule(w.as(w.ngoB, admin), (await w.platform.publishShippedModule('donations')).manifest);
   });
 });

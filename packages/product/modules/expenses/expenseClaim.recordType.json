@@ -8,11 +8,12 @@
   "visibility": "restricted",
   "numbering": { "sequence": "expenseClaim", "format": "EXP/{fy}/{seq:5}", "reset": "fiscal_year" },
   "fields": [
-    { "key": "title", "label": "Purpose", "type": "text", "required": true, "maxLength": 200, "searchable": true, "editableWhen": "status == 'draft'" },
+    { "key": "title", "label": "Purpose", "type": "text", "required": true, "maxLength": 200, "searchable": true, "editableWhen": "status == 'draft'", "placeholder": "Enter what the money was spent on" },
     {
       "key": "category",
       "label": "Category",
       "type": "choice",
+      "placeholder": "Select category",
       "required": true,
       "editableWhen": "status == 'draft'",
       "choices": [
@@ -22,8 +23,8 @@
         { "value": "other", "label": "Other" }
       ]
     },
-    { "key": "amount", "label": "Amount", "type": "money", "required": true, "min": 1, "editableWhen": "status == 'draft'" },
-    { "key": "claimedOn", "label": "Spent on", "type": "date", "required": true, "editableWhen": "status == 'draft'" },
+    { "key": "amount", "label": "Amount", "type": "money", "required": true, "min": 1, "editableWhen": "status == 'draft'", "placeholder": "Enter amount" },
+    { "key": "claimedOn", "label": "Spent on", "type": "date", "required": true, "editableWhen": "status == 'draft'", "placeholder": "Select date spent" },
     {
       "key": "billFile",
       "label": "Bill",
@@ -33,21 +34,23 @@
       "editableWhen": "status == 'draft'",
       "help": "Attach the bill or receipt. Needed before the claim is submitted."
     },
-    { "key": "notes", "label": "Notes", "type": "longText", "help": "Required when a claim is not approved, to say why" },
+    { "key": "notes", "label": "Notes", "type": "longText", "help": "Required when a claim is not approved, to say why", "placeholder": "Enter notes" },
     {
       "key": "paidFrom",
       "label": "Paid from",
       "type": "choice",
+      "placeholder": "Select account",
       "visibleWhen": "status == 'approved' or status == 'paid'",
       "choicesFrom": "moneyAccounts",
       "help": "The real account the money is paid from"
     },
-    { "key": "paidOn", "label": "Paid on", "type": "date", "visibleWhen": "status == 'approved' or status == 'paid'" },
-    { "key": "reference", "label": "Payment reference", "type": "text", "maxLength": 100, "visibleWhen": "status == 'approved' or status == 'paid'" },
+    { "key": "paidOn", "label": "Paid on", "type": "date", "visibleWhen": "status == 'approved' or status == 'paid'", "placeholder": "Select payment date" },
+    { "key": "reference", "label": "Payment reference", "type": "text", "maxLength": 100, "visibleWhen": "status == 'approved' or status == 'paid'", "placeholder": "Enter payment reference" },
     {
       "key": "overdraftReason",
       "label": "Reason for going below zero",
       "type": "text",
+      "placeholder": "Enter reason for going below zero",
       "maxLength": 300,
       "visibleWhen": "status == 'paid'",
       "help": "Only needed when the account does not have enough money. The reason is kept on the audit trail"

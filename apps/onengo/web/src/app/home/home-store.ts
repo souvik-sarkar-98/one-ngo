@@ -3,10 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { shownRecordTypes } from '../core/hidden';
-import { filterGroups, filterTasks, taskAreas, taskCards } from '../core/home';
+import { filterGroups, filterTasks, metricSections, numberIcon, taskAreas, taskCards } from '../core/home';
 import { httpPages } from '../core/http/http-pages';
 import { t } from '../core/i18n/i18n';
+import { httpInbox } from '../core/inbox/http-inbox';
+import { countLabel } from '../core/inbox/rows';
+import { todayLocal } from '../core/money/money';
 import {
+  APPROVALS_LINK,
   HOME_PAGE,
   compactNumber,
   emptyContent,
@@ -14,6 +18,7 @@ import {
   movedPins,
   pinMenu,
   planPage,
+  type MoneySource,
   type Pin,
   type PlannedWidget,
   type WidgetContent,
@@ -24,6 +29,7 @@ import type { RowView } from '../core/rows';
 import { Api, ApiError } from '../services/api';
 import { I18n } from '../services/i18n';
 import { Session } from '../services/session';
+import { ShellStore } from '../shell/shell-store';
 import { Viewport } from '../ui/viewport';
 
 interface Loaded {
@@ -34,7 +40,13 @@ interface Loaded {
 }
 
 const signature = (w: PlannedWidget) =>
-  w.kind === 'list' ? JSON.stringify([w.spec.type.key, w.query]) : w.kind === 'stat' || w.kind === 'chart' ? JSON.stringify([w.recordType, w.request]) : '';
+  w.kind === 'list'
+    ? JSON.stringify([w.spec.type.key, w.query])
+    : w.kind === 'stat' || w.kind === 'chart'
+      ? JSON.stringify([w.recordType, w.request])
+      : w.kind === 'balance'
+        ? 'balance'
+        : '';
 
 /**
  * Home, or a page from More: the page's widgets for the person, their pins
@@ -46,8 +58,19 @@ export class HomeStore {
   private readonly router = inject(Router);
   private readonly session = inject(Session);
   private readonly i18n = inject(I18n);
-  private readonly pages = httpPages(inject(Api));
-  private readonly records = httpGateway(inject(Api));
+  private readonly api = inject(Api);
+  private readonly shell = inject(ShellStore);
+  private readonly pages = httpPages(this.api);
+  private readonly records = httpGateway(this.api);
+  private readonly inbox = httpInbox(this.api);
+  /** The money balance today; null for people who may not see money accounts. */
+  private readonly money: MoneySource = {
+    total: async () => {
+      if (!this.session.me()?.capabilities.money) return null;
+      const view = await this.api.get<{ total: string }>('/api/money/balances?asOf=' + encodeURIComponent(todayLocal()));
+      return Number(view.total);
+    },
+  };
 
   private readonly route = inject(ActivatedRoute);
   /** The page from the address (`/pages/:key`); Home at `/`. */
@@ -61,15 +84,18 @@ export class HomeStore {
   readonly denied = toSignal(this.route.queryParamMap.pipe(map((p) => p.has('denied'))), {
     initialValue: this.route.snapshot.queryParamMap.has('denied'),
   });
-  readonly plan = computed(() => planPage(this.session.defs(), this.key(), this.session.me()?.roles ?? [], this.isHome() ? this.pins() : []));
+  readonly plan = computed(() =>
+    planPage(this.session.defs(), this.key(), this.session.me()?.roles ?? [], this.isHome() ? this.pins() : [], { money: !!this.session.me()?.capabilities.money }),
+  );
+  /** Unread notifications, for the attention list; null until loaded. */
+  private readonly unread = signal<number | null>(null);
   readonly welcome = computed(() => {
     this.i18n.locale();
     return t('ui.home.welcome', { name: this.session.me()?.displayName ?? '' });
   });
-  /** Home, or the name of a page opened from More. */
+  /** The name of a page opened from More. Home has none: the greeting names it. */
   readonly heading = computed(() => {
-    this.i18n.locale();
-    if (this.isHome()) return t('ui.nav.home');
+    if (this.isHome()) return '';
     const key = this.key();
     return this.session.defs()?.pages?.find((p) => p.key === key)?.label ?? '';
   });
@@ -112,18 +138,29 @@ export class HomeStore {
     const loaded = this.loaded();
     const pins = this.pins();
     const query = this.query();
+    const waiting = this.shell.badge();
     return (this.plan()?.widgets ?? []).map((w) => {
       const state = loaded[w.id];
       const content = state?.content && 'label' in state.content && 'label' in w ? { ...state.content, label: w.label } : state?.content;
       const pin = w.kind === 'list' ? w.pin : undefined;
-      const loadedModel = content ?? emptyContent(w, defs);
-      const model = loadedModel.kind === 'groups' ? { ...loadedModel, groups: filterGroups(loadedModel.groups, query) } : loadedModel;
+      const loadedModel: WidgetContent =
+        w.kind === 'approvals' ? { kind: 'stat', label: w.label, value: String(waiting), link: APPROVALS_LINK } : (content ?? emptyContent(w, defs));
+      const model: WidgetContent =
+        loadedModel.kind === 'groups'
+          ? { ...loadedModel, groups: filterGroups(loadedModel.groups, query) }
+          : loadedModel.kind === 'stat'
+            ? { ...loadedModel, icon: numberIcon(w) }
+            : loadedModel;
       return {
         id: w.id,
+        kind: w.kind,
         model,
         loading: !!state?.loading,
         error: !!state?.error,
+        /** The balance has nothing to say when it cannot be had (no access, or the call failed): it is left out, not shown as an error. */
+        hidden: w.kind === 'balance' && !!state && !state.loading && (state.error || !state.content),
         full: w.kind === 'groups',
+        group: w.kind === 'stat' || w.kind === 'balance' ? w.group : undefined,
         tag: pin ? t('ui.pins.yours') : '',
         menu: pin ? pinMenu(pins, pin.id) : [],
         pinned: !!pin,
@@ -135,8 +172,26 @@ export class HomeStore {
    * Top to bottom: the person's pins, the task cards, the other widgets, then on Home the record groups, folded
    * away. A page from More keeps its record groups among its widgets.
    */
-  readonly pinned = computed(() => this.widgets().filter((w) => w.pinned));
-  readonly others = computed(() => this.widgets().filter((w) => !w.pinned && !w.task && (!this.isHome() || w.model.kind !== 'groups')));
+  readonly pinned = computed(() => this.widgets().filter((w) => w.pinned && !w.hidden));
+  /** The numbers: stat widgets and the balance, as compact summary cards, in page order. */
+  readonly summary = computed(() => this.widgets().filter((w) => !w.pinned && !w.hidden && (w.kind === 'stat' || w.kind === 'balance')));
+  /** The numbers in sections: each metric group under its heading, the rest in page order. */
+  readonly summarySections = computed(() => metricSections(this.summary()));
+  private readonly hasApprovals = computed(() => this.widgets().some((w) => w.kind === 'approvals'));
+  /** Approvals waiting and unread notifications, when the page has the approvals widget; each only while there is something. */
+  readonly attention = computed(() => {
+    this.i18n.locale();
+    if (!this.hasApprovals()) return [];
+    const waiting = this.shell.badge();
+    const unread = this.unread() ?? 0;
+    return [
+      ...(waiting > 0 ? [{ id: 'approvals', icon: 'pending', label: t('ui.home.approvalsWaiting'), count: countLabel(waiting), to: `${APPROVALS_LINK}?tab=approvals` }] : []),
+      ...(unread > 0 ? [{ id: 'notifications', icon: 'bell', label: t('ui.home.unreadNotifications'), count: countLabel(unread), to: `${APPROVALS_LINK}?tab=notifications` }] : []),
+    ];
+  });
+  readonly others = computed(() =>
+    this.widgets().filter((w) => !w.pinned && !w.task && !w.hidden && !['stat', 'balance', 'approvals'].includes(w.kind) && (!this.isHome() || w.model.kind !== 'groups')),
+  );
   readonly groups = computed(() => (this.isHome() ? this.widgets().filter((w) => w.model.kind === 'groups' && w.model.groups.length) : []));
   /** The record groups are folded away once there are pins or tasks above them, and open while searching. */
   readonly browseOpen = computed(() => this.searching() || (!this.pinned().length && !this.allTasks().length));
@@ -149,6 +204,9 @@ export class HomeStore {
     });
     effect(() => {
       if (this.isHome() && this.session.me()) untracked(() => void this.loadPins());
+    });
+    effect(() => {
+      if (this.isHome() && this.hasApprovals()) untracked(() => void this.loadUnread());
     });
   }
 
@@ -206,6 +264,14 @@ export class HomeStore {
     }
   }
 
+  private async loadUnread(): Promise<void> {
+    try {
+      this.unread.set((await this.inbox.notifications({ unreadOnly: true, limit: 50 })).length);
+    } catch {
+      // The attention list still shows the approvals; the count returns on the next visit.
+    }
+  }
+
   private async loadPins(): Promise<void> {
     try {
       this.pins.set(await this.pages.pins());
@@ -225,7 +291,7 @@ export class HomeStore {
     const set = (state: Loaded) => this.loaded.update((all) => (all[w.id] && all[w.id]!.sig !== sig && !state.loading ? all : { ...all, [w.id]: state }));
     set({ sig, loading: true, error: false, content: null });
     try {
-      const content = await loadWidget(w, { pages: this.pages, records: this.records }, this.session.defs());
+      const content = await loadWidget(w, { pages: this.pages, records: this.records, money: this.money }, this.session.defs());
       set({ sig, loading: false, error: false, content });
     } catch {
       set({ sig, loading: false, error: true, content: null });

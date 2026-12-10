@@ -69,6 +69,8 @@ export interface JobStore {
   releaseLease(jobId: string): Promise<void>;
   /** Saves one batch: its items, the job state, progress and total, and a fresh lease. */
   saveBatch(job: JobRow, state: JobData, items: JobItemWrite[], progress: number, total: number | null): Promise<void>;
+  /** Saves what a running batch reports: the live view (kept in `result` until the job ends), progress and total, and a fresh lease. Does nothing once the job is no longer running. */
+  saveLive(jobId: string, live: JobData, progress: number | null, total: number | null): Promise<void>;
   /** Ends a running job; undefined when it was no longer running. */
   finish(jobId: string, status: 'done' | 'failed' | 'cancelled', result: string | null, error: string | null): Promise<JobRow | undefined>;
   counts(jobId: string): Promise<{ done: number; failed: number; skipped: number } | undefined>;

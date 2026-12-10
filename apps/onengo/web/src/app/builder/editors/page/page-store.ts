@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { httpEditor } from '../../../core/builder/http-editor';
 import * as ops from '../../../core/builder/ops/page';
 import { httpPages } from '../../../core/http/http-pages';
-import type { FieldType, PageDef, RuntimeDefinitions, WidgetView } from '../../../core/models';
+import type { FieldDef, FieldType, PageDef, RuntimeDefinitions, WidgetView } from '../../../core/models';
 import { compactNumber, emptyContent, listSpecFor, loadWidget, planWidget, type PagesGateway, type PlannedWidget, type WidgetContent } from '../../../core/pages';
 import type { RecordsGateway } from '../../../core/records/gateway/gateway';
 import { httpGateway } from '../../../core/records/gateway/http-gateway';
@@ -129,6 +129,29 @@ export class PageEditorStore {
     return (t?.fields ?? []).filter((f) => !types || types.includes(f.type)).map((f) => ({ key: f.key, label: f.label || f.key }));
   }
 
+  /** Fields a widget can be limited by: filterable types only, never sensitive ones. */
+  filterFields(recordType: string): FieldDef[] {
+    const t = this.defs()?.recordTypes.find((x) => x.key === recordType);
+    return t ? ops.filterableFields(t) : [];
+  }
+
+  /** The statuses of the record type's main workflow. */
+  statuses(recordType: string): { key: string; label: string }[] {
+    return (this.defs()?.workflows[recordType]?.states ?? []).map((s) => ({ key: s.key, label: s.label || s.key }));
+  }
+
+  /** The statuses of the record type a list view shows. */
+  listStatuses(listView: string): { key: string; label: string }[] {
+    const type = Object.values(this.defs()?.listViews ?? {}).find((v) => v.key === listView)?.recordType;
+    return type ? this.statuses(type) : [];
+  }
+
+  /** The fields of the record type a list view shows. */
+  listFilterFields(listView: string): FieldDef[] {
+    const type = Object.values(this.defs()?.listViews ?? {}).find((v) => v.key === listView)?.recordType;
+    return type ? this.filterFields(type) : [];
+  }
+
   chips(recordType: string): { id: string; label: string }[] {
     return (listSpecFor(this.defs(), recordType)?.chips ?? []).map((c) => ({ id: c.id, label: c.label }));
   }
@@ -219,6 +242,11 @@ export class PageEditorStore {
 
   setView(index: number, patch: Partial<WidgetView>): void {
     this.apply((b) => ops.setWidgetView(b, index, patch));
+  }
+
+  /** Applies one filter operation to the widget, e.g. `filter(i, ops.addViewFilter, 'status')`. */
+  filter<A extends unknown[]>(index: number, op: (page: PageDef, index: number, ...args: A) => PageDef, ...args: A): void {
+    this.apply((b) => op(b, index, ...args));
   }
 
   setGroupBy(index: number, groupBy: ops.GroupBy): void {

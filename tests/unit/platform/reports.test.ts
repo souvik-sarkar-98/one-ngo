@@ -1,4 +1,3 @@
-import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { ReportService, formatOf, groupOf, reportRunsInline } from '../../../packages/platform/src/application/reports/report-service.js';
 import { renderSheetsHtml, renderWorkbook } from '../../../packages/platform/src/application/reports/excel.js';
@@ -59,15 +58,59 @@ describe('document templates', () => {
 describe('report workbooks', () => {
   it('writes a cover, a money total and a masked value as text', async () => {
     const bytes = await renderWorkbook(sample(), model('***'));
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(bytes as never);
-    const cover = book.getWorksheet('Cover')!;
-    expect(cover.getCell('A1').value).toBe('Management report');
-    expect(cover.getCell('B3').value).toBe('Riverbank');
-    const sheet = book.getWorksheet('Rows')!;
-    expect(sheet.getCell('A1').value).toBe('Amount');
-    expect(sheet.getCell('A2').value).toBe('***');
-    expect(sheet.getCell('A3').value).toMatchObject({ formula: 'SUM(A2:A2)' });
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(bytes);
+    const shared = (await zip.file('xl/sharedStrings.xml')?.async('string')) ?? '';
+    const sheet2 = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+    expect(shared).toContain('Management report');
+    expect(shared).toContain('Riverbank');
+    expect(shared).toContain('Amount');
+    expect(shared).toContain('***');
+    expect(sheet2).toContain('SUM(A2:A2)');
+  });
+
+  it('keeps sheet names unique, filters only the data rows and freezes the header', async () => {
+    const column = [{ field: 'amount', header: 'Amount', format: 'money' as const, total: true }];
+    const def: ReportDef = {
+      ...sample(),
+      datasets: [
+        { key: 'a', label: 'Same', source: 'query', recordType: 'donation', fields: ['amount'] },
+        { key: 'b', label: 'same', source: 'query', recordType: 'donation', fields: ['amount'] },
+      ],
+      outputs: { excel: { sheets: [{ dataset: 'a', columns: column }, { dataset: 'b', columns: column }] } },
+    };
+    const twoSets: ReportModel = {
+      ...model(1),
+      datasets: {
+        a: { label: 'Same', rows: [{ amount: 1 }, { amount: 2 }], total: 3 },
+        b: { label: 'same', rows: [{ amount: 5 }], total: 5 },
+      },
+    };
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(await renderWorkbook(def, twoSets));
+    const workbook = (await zip.file('xl/workbook.xml')?.async('string')) ?? '';
+    expect(workbook).toContain('name="Same"');
+    expect(workbook).toContain('name="same (2)"');
+    expect(workbook).toContain('Same!$A$1:$A$3');
+    expect(workbook).toContain("'same (2)'!$A$1:$A$2");
+    const first = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+    expect(first).toContain('<autoFilter ref="A1:A3"/>');
+    expect(first).toContain('topLeftCell="A2"');
+    expect(first).toContain('activePane="bottomLeft"');
+    expect(first).toContain('<f>SUM(A2:A3)</f>');
+  });
+
+  it('writes a date column as its day serial, whatever the server time zone', async () => {
+    const def: ReportDef = {
+      ...sample(),
+      outputs: { excel: { sheets: [{ dataset: 'rows', columns: [{ field: 'paid', header: 'Paid', format: 'date' }] }] } },
+    };
+    const dated: ReportModel = { ...model(1), datasets: { rows: { label: 'Rows', rows: [{ paid: '2026-04-01' }], total: 1 } } };
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(await renderWorkbook(def, dated));
+    const sheet = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+    // 2026-04-01 is day 46113 in Excel's 1900 date system.
+    expect(sheet).toMatch(/<c r="A2"[^>]*><v>46113<\/v><\/c>/);
   });
 });
 

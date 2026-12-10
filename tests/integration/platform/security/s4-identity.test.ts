@@ -65,6 +65,20 @@ describe('S4-7 people and API-key managers cannot grant more than they hold', ()
     const ctx: TenantContext = { tenantId: w.ngoA, actor: { id: 'keys-desk', roles: ['keys'], permissions: ['admin:api-keys'] } };
     await expectCode(w.platform.apiKeys.create(ctx, { name: 'escalate', role: 'admin' }), 'forbidden');
   });
+
+  it('S4-7c: roles:grant gives any role that does not manage roles, but not the administrator role or their own roles', async () => {
+    await w.platform.identity.upsertRole(w.as(w.ngoA), { key: 'donor-reader', label: 'Donor reader', permissions: ['record:donor:read', 'record:donation:read'] });
+    await w.platform.identity.upsertRole(w.as(w.ngoA), { key: 'grant-desk', label: 'Grant desk', permissions: ['members:manage', 'roles:grant'] });
+    const desk = await member(w.ngoA, 's47c-desk@example.org', ['grant-desk']);
+    const target = await member(w.ngoA, 's47c-target@example.org');
+    const ctx: TenantContext = { tenantId: w.ngoA, actor: { id: desk, roles: ['grant-desk'], permissions: ['members:manage', 'roles:grant'] } };
+
+    await w.platform.roles.setMemberRoles(ctx, target, { roles: ['donor-reader'] });
+    expect((await w.platform.people.member(w.as(w.ngoA), target)).roles).toEqual(['donor-reader']);
+
+    await expectCode(w.platform.roles.setMemberRoles(ctx, target, { roles: ['donor-reader', 'admin'] }), 'forbidden');
+    await expectCode(w.platform.roles.setMemberRoles(ctx, desk, { roles: ['grant-desk', 'donor-reader'] }), 'forbidden');
+  });
 });
 
 describe('S4-10 one organisation cannot learn about accounts of another', () => {

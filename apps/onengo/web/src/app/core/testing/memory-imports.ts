@@ -122,8 +122,8 @@ export function memoryImportExport(mg: MemoryGateways, options: { batchSize?: nu
 
   return {
     calls,
-    async upload(type, file, fileName) {
-      log('upload', [type, fileName]);
+    async upload(type, file, fileName, corrects) {
+      log('upload', corrects ? [type, fileName, corrects] : [type, fileName]);
       const t = await typeOf(type);
       if (!/\.csv$/i.test(fileName)) throw fail('validation_failed', 'Choose a CSV file (.csv).');
       const all = parseCsv(await file.text());
@@ -141,6 +141,20 @@ export function memoryImportExport(mg: MemoryGateways, options: { batchSize?: nu
         suggested[name] = f?.key ?? null;
         if (f) used.add(f.key);
       }
+      // A corrected copy starts from the matches of the import it corrects, for the columns it still has.
+      const prior = corrects ? imports.get(corrects)?.view : undefined;
+      let suggestedUpdateBy: string | null = null;
+      if (prior?.mapping && prior.type === type) {
+        for (const name of header) {
+          if (!(name in prior.mapping.columns)) continue;
+          const key = prior.mapping.columns[name] ?? null;
+          if (key && !importableFields(t).some((x) => x.key === key)) continue;
+          if (key) for (const other of header) if (other !== name && suggested[other] === key) suggested[other] = null;
+          suggested[name] = key;
+        }
+        const by = prior.mapping.updateBy;
+        suggestedUpdateBy = by && Object.values(suggested).includes(by) ? by : null;
+      }
       const id = `import-${++ids}`;
       const view: ImportView = {
         id,
@@ -150,7 +164,8 @@ export function memoryImportExport(mg: MemoryGateways, options: { batchSize?: nu
         rowCount: rows.length,
         mapping: null,
         suggested,
-        options: {},
+        suggestedUpdateBy,
+        options: corrects ? { corrects } : {},
         status: 'uploaded',
         check: null,
         jobId: null,

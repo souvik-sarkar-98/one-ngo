@@ -22,9 +22,10 @@ export interface NavEntry {
 
 /**
  * The published navigation. Keys are `home`, `records`, `inbox`, `reports`,
- * `admin`, `builder`, `guide`, `settings`, `signout`, `record:<type>` or `page:<key>`. Absent,
+ * `money`, `admin`, `builder`, `guide`, `settings`, `record:<type>` or `page:<key>`. Absent,
  * the order is Home, Records, Inbox and Reports, then pages,
  * Administration, Builder, the user guide and Settings. More is added only when they overflow.
+ * Sign out is not a destination; it sits at the end of the app bar. A stored `signout` key is ignored.
  */
 export interface RuntimeNavigation {
   items: string[];
@@ -74,8 +75,8 @@ export const isTopLevel = (path: string): boolean => ['', 'records', 'inbox', 'r
 export const PHONE_SLOTS = 4;
 /** App bar height, matching the shell. */
 export const APP_BAR_PX = 56;
-/** One rail icon as drawn: 57px tall, then the 4px gap. The rail has 10px of padding at the top. */
-export const RAIL_ITEM_PX = 57;
+/** One rail icon as drawn: 60px tall (6px + 32px pill + 2px + 13.8px label + 6px), then the 4px gap. The rail has 10px of padding at the top. */
+export const RAIL_ITEM_PX = 60;
 export const RAIL_GAP_PX = 4;
 export const RAIL_PAD_PX = 10;
 
@@ -104,7 +105,6 @@ export function defaultNavIcon(key: string): string {
   if (key === 'admin') return 'admin_panel_settings';
   if (key === 'builder') return 'build';
   if (key === 'settings') return 'settings';
-  if (key === 'signout') return 'logout';
   return 'records';
 }
 
@@ -139,7 +139,6 @@ function navTarget(key: string, me: Me | null, defs: RuntimeDefinitions | null, 
   if (key === 'builder') return caps?.configure ? { key, label: t('ui.builder.title'), icon, link: '/builder' } : null;
   if (key === 'guide') return { key, label: t('ui.nav.guide'), icon, link: '/guide' };
   if (key === 'settings') return { key, label: t('ui.nav.settings'), icon, link: '/settings' };
-  if (key === 'signout') return { key, label: t('ui.shell.signOut'), icon, link: '', command: 'sign-out' };
   if (key.startsWith('record:')) {
     const type = shownRecordTypes(defs).find((x) => x.key === key.slice(7));
     return type ? { key, label: plural(type), icon, link: `/records/${encodeURIComponent(type.key)}` } : null;
@@ -151,35 +150,29 @@ function navTarget(key: string, me: Me | null, defs: RuntimeDefinitions | null, 
   return null;
 }
 
-/** The order before an organisation publishes its own: Home, Records, Inbox, Reports, other pages, then Administration, Builder, the user guide, Settings and Sign out. */
+/** The order before an organisation publishes its own: Home, Records, Inbox, Reports, other pages, then Administration, Builder, the user guide and Settings. */
 export function defaultNavigationKeys(me: Me | null, defs: RuntimeDefinitions | null): string[] {
   const keys = ['home', 'records', 'inbox', 'reports'];
   for (const page of defs?.pages ?? []) if (page.key !== 'home') keys.push(`page:${page.key}`);
   if (me?.capabilities.money) keys.push('money');
   if (hasAdministration(me?.capabilities)) keys.push('admin');
   if (me?.capabilities.configure) keys.push('builder');
-  keys.push('guide', 'settings', 'signout');
+  keys.push('guide', 'settings');
   return keys;
 }
 
-/** Sign out stays in the order. A published layout that predates it gets it at the end. */
-function withSignOut(items: string[]): string[] {
-  return items.includes('signout') ? items : [...items, 'signout'];
-}
-
-/** The user guide stays in the order, beside Settings, or just before Sign out when Settings is absent. */
+/** The user guide stays in the order, beside Settings, or at the end when Settings is absent. */
 function withGuide(items: string[]): string[] {
   if (items.includes('guide')) return items;
   const settings = items.indexOf('settings');
-  const before = settings >= 0 ? settings : items.indexOf('signout');
-  if (before < 0) return [...items, 'guide'];
-  return [...items.slice(0, before), 'guide', ...items.slice(before)];
+  if (settings < 0) return [...items, 'guide'];
+  return [...items.slice(0, settings), 'guide', ...items.slice(settings)];
 }
 
-/** The published order for this person. Items they cannot see are left out. */
+/** The published order for this person. Items they cannot see are left out. Sign out is not a destination, so a stored `signout` key is dropped. */
 export function navigationLayout(me: Me | null, defs: RuntimeDefinitions | null, badge: number): ShellNav {
   const spec = defs?.navigation;
-  const keys = withGuide(withSignOut(spec?.items.length ? spec.items : defaultNavigationKeys(me, defs)));
+  const keys = withGuide((spec?.items.length ? spec.items : defaultNavigationKeys(me, defs)).filter((key) => key !== 'signout'));
   const icons = spec?.icons;
   const seen = new Set<string>();
   const items = keys
@@ -205,17 +198,6 @@ export function placeNav(entries: NavEntry[], capacity: number): { items: NavEnt
 /** The bar or the rail for this capacity, and the links More opens. */
 export function navFor(layout: ShellNav, capacity: number): { items: NavEntry[]; more: NavEntry[] } {
   return placeNav(layout.items, capacity);
-}
-
-/** A phone keeps Sign out in More. The rail leaves it where the published order put it. */
-export function signOutOnPhone(placed: { items: NavEntry[]; more: NavEntry[] }): { items: NavEntry[]; more: NavEntry[] } {
-  const signOut = [...placed.items, ...placed.more].find((item) => item.key === 'signout');
-  if (!signOut || placed.more.some((item) => item.key === 'signout')) return placed;
-  const items = placed.items.filter((item) => item.key !== 'signout');
-  const more = [...placed.more, signOut];
-  if (items.some((item) => item.menu)) return { items, more };
-  const shown = items.slice(0, Math.max(PHONE_SLOTS - 1, 0));
-  return { items: [...shown, MORE_ENTRY()], more: [...items.slice(shown.length), ...more] };
 }
 
 const hasKey = (list: { key: string }[], key: string | null): key is string => !!key && list.some((item) => item.key === key);

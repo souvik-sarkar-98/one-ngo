@@ -139,6 +139,40 @@
         "provider": { "type": "string", "description": "Provider registered by a module" }
       }
     },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cron", "to", "template"],
+      "description": "Runs the report by itself on a timetable. Each run publishes a new copy of the file, then tells the people in 'to' with a link to it. Cannot be used with a shape script",
+      "properties": {
+        "cron": { "type": "string", "description": "Five-field cron in UTC: minute hour day-of-month month day-of-week", "x-preview": "cron" },
+        "params": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Parameter values for each run, as expressions with no record in scope, for example startOfMonth(addDays(today(), -31)). Required parameters need a value"
+        },
+        "to": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Who is told the file is ready",
+          "properties": {
+            "roles": { "type": "array", "items": { "type": "string" }, "description": "Everyone with these roles", "x-ref": "role" },
+            "users": { "type": "array", "items": { "type": "string" }, "description": "These people" }
+          }
+        },
+        "template": {
+          "type": "string",
+          "description": "Message template sent to them. It can show {{ report.title }}, {{ report.label }}, {{ report.generatedAt }} and {{ report.link }}",
+          "x-ref": "template"
+        },
+        "channels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["inApp", "email"] },
+          "description": "How they are told. Default in-app and email"
+        }
+      }
+    },
     "outputs": {
       "type": "object",
       "additionalProperties": false,

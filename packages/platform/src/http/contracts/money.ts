@@ -133,13 +133,23 @@ export interface TransferRequest {
   reference?: string;
   /** Why the sending account may go below zero; needed only when it does not allow that and lacks the money. */
   overrideReason?: string;
+  /** The transfer's evidence file: one file id, from an upload the person made for it. */
+  evidenceFileIds?: string[];
 }
 
 export const transferRequest = schemaOf<TransferRequest>({
   type: 'object',
   required: ['from', 'to', 'amount', 'date'],
   additionalProperties: false,
-  properties: { from: text, to: text, amount, date: text, reference: optionalText, overrideReason: optionalText },
+  properties: {
+    from: text,
+    to: text,
+    amount,
+    date: text,
+    reference: optionalText,
+    overrideReason: optionalText,
+    evidenceFileIds: { type: 'array', items: text, maxItems: 1, nullable: true },
+  },
 });
 
 /**

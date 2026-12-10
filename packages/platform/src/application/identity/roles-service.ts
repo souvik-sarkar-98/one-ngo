@@ -67,6 +67,7 @@ const SETUP: [string, string][] = [
   ['people:read', 'See people'],
   ['members:manage', 'Manage people'],
   ['admin:roles', 'Manage roles'],
+  ['roles:grant', 'Give roles to people, except roles that manage roles'],
   ['auth:configure', 'Set up sign-in providers (API only)'],
   ['admin:connectors', 'Set up SMS, WhatsApp, webhook, HTTP and account sign-in connectors'],
   ['admin:api-keys', 'Manage API keys'],

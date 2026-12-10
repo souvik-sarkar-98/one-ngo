@@ -244,6 +244,19 @@ export interface ExtensionPatch {
   updated_by: string | null;
 }
 
+export interface FileLink {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  field_key: string;
+  file_id: string;
+  id: Generated<string>;
+  member_user_id: string | null;
+  money_account_id: string | null;
+  record_id: string | null;
+  tenant_id: string;
+  transfer_id: string | null;
+}
+
 export interface FileObject {
   created_at: Generated<Timestamp>;
   created_by: string;
@@ -1180,6 +1193,7 @@ export interface DB {
   email_code: EmailCode;
   erasure_request: ErasureRequest;
   extension_patch: ExtensionPatch;
+  file_link: FileLink;
   file_object: FileObject;
   fiscal_period: FiscalPeriod;
   idempotency_key: IdempotencyKey;

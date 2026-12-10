@@ -18,7 +18,6 @@ const NAMES: Record<string, string> = {
   builder: 'ui.nav.builder',
   guide: 'ui.nav.guide',
   settings: 'ui.nav.settings',
-  signout: 'ui.shell.signOut',
 };
 
 /** The organisation's navigation order, icons and starting wide-screen list layout. */

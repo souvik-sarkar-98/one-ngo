@@ -22,6 +22,36 @@ export interface JobBatch<S> {
   result?: Record<string, unknown>;
 }
 
+/** One line of a job's live log. */
+export interface JobLogEntry {
+  /** ISO time the line was written. */
+  at: string;
+  message: string;
+  level: 'info' | 'warn' | 'error';
+}
+
+/**
+ * What a running job shows while it works: the line it is on now and its latest log lines, oldest first.
+ * It is kept in the job's `result` until the job ends (`JobView.result.live`), so every instance serving
+ * the job's status can show it. A job that finishes replaces it with its own result.
+ */
+export interface JobLive {
+  activity: string;
+  log: JobLogEntry[];
+}
+
+/** What a batch tells while it runs, so a long batch is seen to move. Writes are throttled; call it as often as is natural. */
+export interface JobReport {
+  /** Items handled so far, across all batches; moves the job's progress bar. */
+  progress?: number;
+  /** The number of items the job will handle, when known or changed. */
+  total?: number;
+  /** What the job is doing now: replaces the previous line. */
+  activity?: string;
+  /** A line to add to the log; a plain string is an `info` line. */
+  log?: string | { message: string; level?: JobLogEntry['level'] };
+}
+
 export interface JobRun<I, S> {
   ctx: TenantContext;
   jobId: string;
@@ -29,6 +59,8 @@ export interface JobRun<I, S> {
   /** What the previous batch returned; `{}` for the first. */
   state: S;
   batchSize: number;
+  /** Tells progress, the current activity and log lines while the batch runs. Never throws; a failed write is logged and skipped. */
+  report(update: JobReport): void;
 }
 
 export interface JobView {

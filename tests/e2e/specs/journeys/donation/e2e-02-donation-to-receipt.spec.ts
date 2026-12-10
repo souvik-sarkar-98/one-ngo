@@ -7,6 +7,7 @@ import { knownDefect } from '../../../src/shell.js';
 import { signIn } from '../../../src/sign-in.js';
 import {
   addDays,
+  addMemberDonor,
   choosePaymentMethod,
   createDialog,
   createRecordApi,
@@ -49,15 +50,16 @@ const paidOn = utcToday();
 const fy = fiscalYear(paidOn);
 const createdFy = fiscalYear(utcToday());
 const thanksSubject = `Thank you for your donation, ${donorName}`;
-const reminderSubject = `A reminder about your pledge, ${donorName}`;
-
 const state = {
   donorId: '',
   mainId: '',
   mainNumber: '',
   walkInId: '',
+  /** A pending donation of a member donor: reminders are for member donors only. */
   reminderId: '',
   reminderNumber: '',
+  reminderName: '',
+  reminderEmail: '',
   receipt: undefined as Receipt | undefined,
   receiptUrl: '',
   publicPath: '',
@@ -149,20 +151,26 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     expect(donations, 'Donations follows Donors').toBeGreaterThan(donors);
   });
 
-  test('FT-REC-010 Donations chips: Outstanding by default, Mine, and Closed filter by status', t('FT-REC-010', 'P1'), async () => {
+  test('FT-REC-010 Donations chips: Outstanding by default, Mine, Paid and Cancelled filter by status', t('FT-REC-010', 'P1'), async () => {
     await page.goto('/records/donation');
     await useTable(page);
     await expect(page.getByRole('tab', { name: 'Outstanding', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tab', { name: 'Mine', exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Raised', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Pending', exact: true }).first()).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Paid', exact: true })).toHaveCount(0);
     await expect(page.getByRole('cell', { name: 'Cancelled', exact: true })).toHaveCount(0);
 
-    await page.getByRole('tab', { name: 'Closed', exact: true }).click();
-    await expect(page.getByRole('tab', { name: 'Closed', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('cell', { name: /^(Paid|Cancelled)$/ }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Raised', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Paid', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Paid', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('cell', { name: 'Paid', exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Pending', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: 'Cancelled', exact: true })).toHaveCount(0);
     await expect(page).not.toHaveURL(/[?&]show=/);
+
+    await page.getByRole('tab', { name: 'Cancelled', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Cancelled', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('cell', { name: 'Paid', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: 'Pending', exact: true })).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Mine', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Mine', exact: true })).toHaveAttribute('aria-selected', 'true');
@@ -190,7 +198,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
   test('FT-REC-026 New donation shows only where the chip allows create', t('FT-REC-026', 'P1'), async () => {
     await page.goto('/records/donation');
     await expect(newRecord(page, 'Donation')).toBeVisible();
-    await page.getByRole('tab', { name: 'Closed', exact: true }).click();
+    await page.getByRole('tab', { name: 'Paid', exact: true }).click();
     await expect(newRecord(page, 'Donation')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Outstanding', exact: true }).click();
     await expect(newRecord(page, 'Donation')).toBeVisible();
@@ -360,7 +368,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     expect(found).toHaveLength(1);
     const walk = found[0]!;
     state.walkInId = walk.id;
-    expect(walk.status).toBe('raised');
+    expect(walk.status).toBe('pending');
     expect(walk.data.donor || null).toBeNull();
     expect(walk.data.donorEmail || null).toBeNull();
   });
@@ -411,7 +419,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     await page.keyboard.press('Escape');
   });
 
-  test('FT-DON-020 the linked donation copies and locks the donor, shows the net, and is Raised with a DON number', t('FT-DON-020', 'P0'), async () => {
+  test('FT-DON-020 the linked donation copies and locks the donor, shows the net, and is Pending with a DON number', t('FT-DON-020', 'P0'), async () => {
     const dialog = await openDonationCreate();
     await dialog.getByRole('combobox', { name: 'Donor' }).fill(donorName);
     await page.getByRole('option', { name: new RegExp(escapeRegExp(donorName)) }).first().click();
@@ -432,13 +440,13 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     const main = found[0]!;
     state.mainId = main.id;
     state.mainNumber = main.number ?? '';
-    expect(main.status).toBe('raised');
+    expect(main.status).toBe('pending');
     expect(main.number).toMatch(new RegExp(`^DON/${createdFy}/\\d{5}$`));
     expect(main.data.donorName).toBe(donorName);
     expect(Number(main.data.netAmount)).toBe(990);
 
     const panel = await openRecord(page, 'donation', main.id, donorName);
-    await expect(panel.getByText('Raised', { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText('Pending', { exact: true }).first()).toBeVisible();
     await expect(panel.getByText(state.mainNumber)).toBeVisible();
     await expect(panel.getByText('990')).toBeVisible();
   });
@@ -455,7 +463,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     expect(Number((await getRecord(finance, 'donation', state.mainId)).data.netAmount)).toBe(990);
   });
 
-  test('FT-DON-025 method, paid on and reference are hidden while Raised', t('FT-DON-025', 'P1'), async () => {
+  test('FT-DON-025 method, paid on and reference are hidden while Pending', t('FT-DON-025', 'P1'), async () => {
     const panel = await openRecord(page, 'donation', state.mainId, donorName);
     await expect(panel.getByText(state.mainNumber)).toBeVisible();
     for (const field of ['Payment method', 'Paid on', 'Payment reference']) {
@@ -465,7 +473,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
 
   // Mark as paid
 
-  test('FT-DON-027 a paid-on date after today is refused and the donation stays Raised', t('FT-DON-027', 'P0'), async () => {
+  test('FT-DON-027 a paid-on date after today is refused and the donation stays Pending', t('FT-DON-027', 'P0'), async () => {
     await openRecord(page, 'donation', state.mainId, donorName);
     const sheet = await openMarkAsPaid(page);
     await choosePaymentMethod(page, sheet, 'Bank transfer');
@@ -473,7 +481,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     await submitMarkAsPaid(sheet);
     await expect(page.getByText(messages.future)).toBeVisible();
     await page.keyboard.press('Escape');
-    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('raised');
+    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('pending');
   });
 
   test('FT-DON-029 UPI with no reference is refused', t('FT-DON-029', 'P1'), async () => {
@@ -484,14 +492,14 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     await submitMarkAsPaid(sheet);
     await expect(page.getByText(messages.upi)).toBeVisible();
     await page.keyboard.press('Escape');
-    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('raised');
+    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('pending');
   });
 
   test('FT-DON-030 a payment reference of 101 characters is refused', t('FT-DON-030', 'P1'), async () => {
     const tooLong = await tryTransition(finance, 'donation', state.mainId, 'markPaid', { method: 'upi', paidOn, reference: 'R'.repeat(101) });
     expect(refused(tooLong), `101-character reference answered ${tooLong.status()}`).toBe(true);
     expect(await tooLong.text()).toMatch(/Use at most 100 characters for Payment reference\./);
-    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('raised');
+    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('pending');
 
     await openRecord(page, 'donation', state.mainId, donorName);
     const sheet = await openMarkAsPaid(page);
@@ -504,7 +512,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     await submitMarkAsPaid(sheet);
     await expect(page.getByText(/Use at most 100 characters for Payment reference\./)).toBeVisible();
     await page.keyboard.press('Escape');
-    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('raised');
+    expect((await getRecord(finance, 'donation', state.mainId)).status).toBe('pending');
   });
 
   test('FT-DON-026 Mark as paid by UPI with a reference issues a receipt', t('FT-DON-026', 'P0'), async () => {
@@ -754,29 +762,37 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
 
   // Reminder and cancel
 
-  test('FT-DON-050 Send reminder on a Raised donation asks first, then sends an email', t('FT-DON-050', 'P1'), async () => {
-    const panel = await openRecord(page, 'donation', state.reminderId, donorName);
+  test('FT-DON-050 Send reminder on a Pending donation asks first, then sends an email', t('FT-DON-050', 'P1'), async () => {
+    // Reminders are for member donors only, so this pending donation belongs to a new member donor.
+    const member = await addMemberDonor(admin, `${tag}-member`);
+    const gift = await createRecordApi(finance, 'donation', { donor: member.id, amount: 777, donationType: 'onetime' });
+    state.reminderId = gift.id;
+    state.reminderNumber = gift.number ?? '';
+    state.reminderName = String(member.data.name);
+    state.reminderEmail = String(member.data.email);
+
+    const panel = await openRecord(page, 'donation', state.reminderId, state.reminderName);
     await expect(panel.getByText(state.reminderNumber)).toBeVisible();
     await panel.getByRole('button', { name: 'Send reminder', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Send reminder' });
     await expect(sheet.getByText(messages.reminder)).toBeVisible();
     await sheet.getByRole('button', { name: 'Send reminder', exact: true }).click();
     await expect(sheet).toHaveCount(0);
-    const email = await settledEmail(admin, state.reminderId, reminderSubject);
-    expect(email.to_address).toBe(donorEmail);
+    const email = await settledEmail(admin, state.reminderId, `A reminder about your pledge, ${state.reminderName}`);
+    expect(email.to_address).toBe(state.reminderEmail);
   });
 
-  test('FT-DON-051 Send reminder is not offered on a Paid donation or a Raised one without an email', t('FT-DON-051', 'P1'), async () => {
+  test('FT-DON-051 Send reminder is not offered on a Paid donation or a Pending one without an email', t('FT-DON-051', 'P1'), async () => {
     const paid = await openRecord(page, 'donation', state.mainId, donorName);
     await expect(paid.getByText('Paid', { exact: true }).first()).toBeVisible();
     await expect(paid.getByRole('button', { name: 'Send reminder', exact: true })).toHaveCount(0);
     const noEmail = await openRecord(page, 'donation', state.walkInId, walkIn);
-    await expect(noEmail.getByText('Raised', { exact: true }).first()).toBeVisible();
+    await expect(noEmail.getByText('Pending', { exact: true }).first()).toBeVisible();
     await expect(noEmail.getByRole('button', { name: 'Mark as paid', exact: true })).toBeVisible();
     await expect(noEmail.getByRole('button', { name: 'Send reminder', exact: true })).toHaveCount(0);
   });
 
-  test('FT-DON-033 Cancel moves a Raised donation to Cancelled, with no further step', t('FT-DON-033', 'P1'), async () => {
+  test('FT-DON-033 Cancel moves a Pending donation to Cancelled, with no further step', t('FT-DON-033', 'P1'), async () => {
     const panel = await openRecord(page, 'donation', state.walkInId, walkIn);
     await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Cancel' });
@@ -804,7 +820,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
     await viewerPage.goto('/records/donation');
     await expect(viewerPage.getByRole('tab', { name: 'Outstanding', exact: true })).toBeVisible();
     await expect(newRecord(viewerPage, 'Donation')).toHaveCount(0);
-    const raised = await openRecord(viewerPage, 'donation', state.reminderId, donorName);
+    const raised = await openRecord(viewerPage, 'donation', state.reminderId, state.reminderName);
     await expect(raised.getByText(state.reminderNumber)).toBeVisible();
     for (const name of [label('ui.common.edit'), 'Mark as paid', 'Cancel', 'Send reminder', 'Pay now']) {
       await expect(raised.getByRole('button', { name, exact: true }), name).toHaveCount(0);
@@ -824,7 +840,7 @@ test.describe.serial('FT-E2E-02 Donation to receipt', () => {
       const res = await call;
       expect(refused(res), `Viewer ${what} answered ${res.status()}`).toBe(true);
     }
-    expect((await getRecord(finance, 'donation', state.reminderId)).status).toBe('raised');
+    expect((await getRecord(finance, 'donation', state.reminderId)).status).toBe('pending');
 
     const printApi = await viewer.get(`/api/print/receipt/${receipt.id}`);
     const linkApi = await viewer.post(`/api/print/receipt/${receipt.id}/link`);

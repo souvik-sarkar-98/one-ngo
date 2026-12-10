@@ -14,7 +14,7 @@ import {
   type DeployStepOptions,
 } from '@onengo/platform/deployment';
 
-/** `SHIPPED_MODULES`: comma-separated folders under `modules/`. Unset means donations; empty means none. */
+/** `SHIPPED_MODULES`: comma-separated folders under `modules/`. Unset or empty means none. */
 function shippedModules(value: string | undefined): string[] {
   if (value === undefined) return DEFAULT_SHIPPED_MODULES;
   return value.split(',').map((key) => key.trim()).filter(Boolean);

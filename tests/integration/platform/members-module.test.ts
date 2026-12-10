@@ -15,7 +15,7 @@ beforeAll(async () => {
   w = await createWorld({ donations: false });
   const deployed = await prepareDeployment(w.platform.db, { shippedModules: folders });
   const ctx = w.as(w.ngoA);
-  for (const key of ['donations', 'members']) await w.platform.definitions.enableModule(ctx, deployed.modules.find((m) => m.manifest.key === key)!.manifest);
+  for (const key of ['members', 'donations']) await w.platform.definitions.enableModule(ctx, deployed.modules.find((m) => m.manifest.key === key)!.manifest);
 }, 120_000);
 afterAll(() => w.close());
 
@@ -39,6 +39,20 @@ describe('the member record', () => {
     });
     expect(created.record.data.memberId).toMatch(/^NM\d{4}AR\d{3}$/);
     expect(created.record.data).not.toHaveProperty('category');
+  });
+
+  it('lets the person be chosen on create but never changed once the member record exists', async () => {
+    const ctx = w.as(w.ngoA);
+    const first = await w.platform.people.add(ctx, { email: 'locked.first@example.org', displayName: 'First Person', roles: [] });
+    const second = await w.platform.people.add(ctx, { email: 'locked.second@example.org', displayName: 'Second Person', roles: [] });
+    const created = await w.platform.records.create(ctx, 'member', { login: first.userId, phone: '+91 98333 33333' });
+
+    await expect(
+      w.platform.records.update(ctx, created.record.id, { expectedVersion: created.record.version, data: { login: second.userId } }),
+    ).rejects.toMatchObject({ issues: expect.arrayContaining([expect.objectContaining({ path: '/login', message: 'cannot be changed now' })]) });
+
+    const after = await w.platform.records.get(ctx, created.record.id);
+    expect(after.data.email).toBe('locked.first@example.org');
   });
 
   it('suggests the name parts, keeps a name part the person typed, and leaves the rest alone on later saves', async () => {
@@ -75,6 +89,7 @@ describe('the member record', () => {
     expect(permissions).not.toContain('record:member:*');
     expect(permissions).not.toContain('record:member:create');
     expect(permissions).toEqual(expect.arrayContaining(['record:member:read', 'record:member:update', 'record:member:transition:*']));
+    expect(permissions).toContain('members:manage');
   });
 
   it('leaves the last name blank for a one-word name', async () => {

@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, LoadingState, PageFrame } from '@onengo/web-kit';
 import { t } from '../core/i18n/i18n';
 import type { CfFieldDef } from '../ui/cf-types';
 import { TranslatePipe } from '../services/i18n';
@@ -19,7 +19,7 @@ import { InboxStore } from './inbox-store';
  */
 @Component({
   selector: 'app-inbox-screen',
-  imports: [Btn, FilteredListPage, FilteredInfiniteList, ListFilterSheet, MobileFormSheet, ScreenHeading, TranslatePipe, PageFrame],
+  imports: [Btn, LoadingState, FilteredListPage, FilteredInfiniteList, ListFilterSheet, MobileFormSheet, ScreenHeading, TranslatePipe, PageFrame],
   providers: [InboxStore],
   styleUrl: '../ui/styles/na-list-dashboard.css',
   styles: `
@@ -55,7 +55,10 @@ import { InboxStore } from './inbox-store';
               [appliedFilters]="store.pills()"
               [sortOptions]="store.sortOptions()"
               [sort]="store.sort()"
-              [emptyMessage]="'ui.inbox.nothingWaiting' | t"
+              [emptyTitle]="(narrowed() ? 'ui.inbox.noMatch' : 'ui.inbox.caughtUp') | t"
+              [emptyIcon]="narrowed() ? 'search' : 'check'"
+              [emptyTone]="narrowed() ? '' : 'ok'"
+              [emptyMessage]="(narrowed() ? 'ui.inbox.noMatchText' : 'ui.inbox.nothingWaiting') | t"
               [layout]="store.layout()"
               [columns]="store.columns()"
               badgeKey="approvals"
@@ -70,6 +73,9 @@ import { InboxStore } from './inbox-store';
               (retry)="store.retry()"
               (rowAction)="store.rowAction($event.row.id, $event.action)"
               (rowClick)="store.openApproval($event.id)">
+              @if (narrowed()) {
+                <button emptyActions appBtn type="button" (click)="clearNarrowing()">{{ 'ui.common.clearAll' | t }}</button>
+              }
             </app-filtered-infinite-list>
 
             <app-list-filter-sheet
@@ -93,7 +99,9 @@ import { InboxStore } from './inbox-store';
               [loadingMore]="feed.loadingMore"
               [hasMore]="feed.hasMore"
               [error]="feed.error"
-              [emptyMessage]="'ui.inbox.noNotifications' | t"
+              [emptyTitle]="'ui.inbox.noNotifications' | t"
+              emptyIcon="bell"
+              [emptyMessage]="'ui.inbox.noNotificationsText' | t"
               (chipSelect)="store.selectTab($event)"
               (loadMore)="store.loadMoreNotifications()"
               (retry)="store.retryNotifications()"
@@ -103,7 +111,7 @@ import { InboxStore } from './inbox-store';
               </div>
             </app-filtered-infinite-list>
           } @else {
-            <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+            <app-loading-state [label]="'ui.common.loading' | t" />
           }
         </app-filtered-list-page>
 
@@ -116,7 +124,7 @@ import { InboxStore } from './inbox-store';
           (save)="store.confirmReject()">
           <div class="field">
             <label for="reject-reason">{{ 'ui.inbox.rejectReason' | t }}</label>
-            <textarea id="reject-reason" rows="3" [value]="store.reason()" (input)="store.reason.set($any($event.target).value)"></textarea>
+            <textarea [placeholder]="'ui.placeholder.enterReason' | t" id="reject-reason" rows="3" [value]="store.reason()" (input)="store.reason.set($any($event.target).value)"></textarea>
           </div>
         </app-mobile-form-sheet>
       </section>
@@ -129,6 +137,12 @@ export class InboxScreen {
   readonly filterFields = computed<CfFieldDef[]>(() =>
     this.store.filters().map((f) => ({ key: f.key, label: f.label, type: 'multiselect', required: false, readOnly: false, options: f.options })),
   );
+  /** Whether a search or filter is hiding approvals, so an empty list means "no match" rather than "all caught up". */
+  readonly narrowed = computed(() => this.store.pills().length > 0 || !!this.store.search.text().trim());
+  clearNarrowing(): void {
+    this.store.clearFilters();
+    this.store.search.input('');
+  }
   readonly rejectTitle = computed(() => {
     const a = this.store.rejecting();
     return a ? t('ui.inbox.rejectTitle', { step: a.stepLabel }) : '';

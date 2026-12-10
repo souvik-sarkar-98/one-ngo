@@ -27,11 +27,12 @@ import { Btn } from '@onengo/web-kit';
     .print__statement { margin: 0 0 14px; line-height: 1.5; }
     .print__thanks { margin: 16px 0 0; text-align: center; color: #334155; }
     .print__clause { margin: 14px 0 0; line-height: 1.5; }
-    .print__rows { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0; margin: 0; border: 1px solid #0f172a; }
-    .print__rows dt, .print__rows dd { margin: 0; padding: 8px 10px; border-bottom: 1px solid #cbd5e1; }
-    .print__rows dt { font-weight: 600; color: #334155; border-right: 1px solid #cbd5e1; background: #f8fafc; }
-    .print__rows dd { word-break: break-word; }
-    .print__rows dt:nth-last-of-type(1), .print__rows dd:last-of-type { border-bottom: 0; }
+    .print__rows { margin: 0; border: 1px solid #0f172a; }
+    .print__row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); border-bottom: 1px solid #cbd5e1; }
+    .print__row:last-child { border-bottom: 0; }
+    .print__row dt, .print__row dd { margin: 0; padding: 8px 10px; }
+    .print__row dt { font-weight: 600; color: #334155; border-right: 1px solid #cbd5e1; background: #f8fafc; }
+    .print__row dd { word-break: break-word; }
     .print__signs { display: flex; justify-content: flex-end; gap: 24px; margin-top: 28px; }
     .print__sign-block { width: 180px; text-align: center; }
     .print__signature { display: block; margin: 0 auto 8px; max-width: 180px; max-height: 72px; }
@@ -39,12 +40,25 @@ import { Btn } from '@onengo/web-kit';
     .print__sign-name { font-weight: 600; }
     .print__void { position: absolute; inset: 40% 0 auto; text-align: center; font-size: 2.4em; font-weight: 700; color: rgba(185, 28, 28, 0.25); transform: rotate(-12deg); }
     .print__state { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    @media screen and (max-width: 600px) {
+      .print__bar { padding: 12px; }
+      .print__bar .app-btn { flex: 1; }
+      .print__paper { margin: 0 12px 24px; padding: 18px 16px; }
+      .print__head { flex-direction: column; gap: 10px; }
+      .print__number { order: -1; text-align: start; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; width: 100%; }
+      .print__title { font-size: 1.1em; letter-spacing: 0.02em; }
+      .print__row { grid-template-columns: minmax(0, 1fr); }
+      .print__row dt { border-right: 0; background: transparent; padding-bottom: 0; font-size: 0.85em; font-weight: 500; color: #64748b; }
+      .print__row dd { padding-top: 2px; font-weight: 600; }
+      .print__signs { justify-content: center; flex-wrap: wrap; }
+    }
     @page { margin: 14mm; }
     @media print {
       :host { background: #fff; }
       .print__bar { display: none; }
       .print__paper { border: 2px solid #000; outline: 1px solid #000; outline-offset: -6px; margin: 0 auto; max-width: none; padding: 18px 20px; }
-      .print__rows dt { background: transparent; border-right-color: #000; }
+      .print__row dt { background: transparent; border-right-color: #000; }
+      .print__row { border-color: #000; }
       .print__rows, .print__head, .print__title, .print__sign { border-color: #000; }
     }
   `,
@@ -76,7 +90,7 @@ import { Btn } from '@onengo/web-kit';
         <h1 class="print__title">{{ p.title }}</h1>
         @if (p.statement) { <p class="print__statement">{{ p.statement }}</p> }
         <dl class="print__rows">
-          @for (row of p.rows; track row.label) { <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd> }
+          @for (row of p.rows; track row.label) { <div class="print__row"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div> }
         </dl>
         @for (clause of p.clauses; track $index) { <p class="print__clause">{{ clause }}</p> }
         <p class="print__thanks">{{ p.thanks }}</p>

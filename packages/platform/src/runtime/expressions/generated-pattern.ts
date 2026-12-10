@@ -1,18 +1,20 @@
-/** One piece of a generated value: fixed text, the year and month of a date field, the first letter of a text field, or the counter. */
+/** One piece of a generated value: fixed text, the year and month of a date field, the first letter of a text field, or the counter (a running number or random digits). */
 export type GeneratedPart =
   | { kind: 'text'; text: string }
   | { kind: 'yymm'; field: string }
   | { kind: 'initial'; field: string }
-  | { kind: 'seq'; width: number };
+  | { kind: 'seq'; width: number }
+  | { kind: 'rand'; width: number };
 
-const TOKEN = /\{(yymm|initial):([a-z][a-zA-Z0-9_]{0,62})\}|\{seq:(\d{1,2})\}/g;
+const TOKEN = /\{(yymm|initial):([a-z][a-zA-Z0-9_]{0,62})\}|\{(seq|rand):(\d{1,2})\}/g;
 const LITERAL = /^[A-Za-z0-9-]*$/;
 /** The widest counter a pattern may use. */
 export const MAX_COUNTER_WIDTH = 6;
 
 /**
  * Splits a generated-field pattern into its parts, or says what is wrong with it.
- * Tokens: {yymm:<date field>}, {initial:<text field>} and exactly one {seq:N} counter, last.
+ * Tokens: {yymm:<date field>}, {initial:<text field>} and exactly one counter, last: {seq:N} for a
+ * running number or {rand:N} for N random digits.
  */
 export function parseGenerated(pattern: string): GeneratedPart[] | string {
   const parts: GeneratedPart[] = [];
@@ -24,9 +26,9 @@ export function parseGenerated(pattern: string): GeneratedPart[] | string {
     if (text) parts.push({ kind: 'text', text });
     last = at + m[0].length;
     if (m[3] !== undefined) {
-      const width = Number(m[3]);
+      const width = Number(m[4]);
       if (width < 1 || width > MAX_COUNTER_WIDTH) return `The counter needs between 1 and ${MAX_COUNTER_WIDTH} digits.`;
-      parts.push({ kind: 'seq', width });
+      parts.push({ kind: m[3] === 'rand' ? 'rand' : 'seq', width });
     } else {
       parts.push(m[1] === 'yymm' ? { kind: 'yymm', field: m[2]! } : { kind: 'initial', field: m[2]! });
     }
@@ -34,8 +36,10 @@ export function parseGenerated(pattern: string): GeneratedPart[] | string {
   const tail = pattern.slice(last);
   if (!LITERAL.test(tail)) return 'Fixed text may use only letters, digits and -.';
   if (tail) parts.push({ kind: 'text', text: tail });
-  if (parts.filter((p) => p.kind === 'seq').length !== 1) return 'Use exactly one {seq:N} counter.';
-  if (parts.at(-1)?.kind !== 'seq') return 'Put the {seq:N} counter at the end.';
+  const counters = parts.filter((p) => p.kind === 'seq' || p.kind === 'rand').length;
+  if (counters !== 1) return 'Use exactly one {seq:N} or {rand:N} counter.';
+  const lastKind = parts.at(-1)?.kind;
+  if (lastKind !== 'seq' && lastKind !== 'rand') return 'Put the {seq:N} or {rand:N} counter at the end.';
   return parts;
 }
 

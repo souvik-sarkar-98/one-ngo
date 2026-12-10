@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { Btn, Icon, PageFrame } from '@onengo/web-kit';
+import { Btn, Icon, PageFrame, LoadingState } from '@onengo/web-kit';
 import { MIGRATION_STEPS, ROLE_SEPARATORS, type ImportKind, type MigrationStep, type ProfileStatus } from '../../core/admin/migration';
 import { TranslatePipe } from '../../services/i18n';
+import { DateInput } from '../../ui/date-input';
 import { DialogFocus } from '../../ui/dialog';
 import { ScreenHeading } from '../../ui/screen-heading';
 import { droppedFiles, pickedFiles } from './attachment-files';
@@ -13,11 +15,33 @@ import { MigrationStore } from './migration-store';
  */
 @Component({
   selector: 'app-admin-migration',
-  imports: [Btn, Icon, ScreenHeading, TranslatePipe, PageFrame, DialogFocus],
+  imports: [LoadingState, Btn, Icon, ScreenHeading, TranslatePipe, PageFrame, DialogFocus, DateInput, NgTemplateOutlet],
   providers: [MigrationStore],
   styleUrls: ['../admin.css', './migration.css', './migration-steps.css', './migration-files.css'],
   template: `
     <app-page-frame>
+      <!-- The progress bar and what the server is doing now, while a check or a run is going on. -->
+      <ng-template #jobProgress>
+        @let live = store.snap().job;
+        <div class="migration__progress">
+          <div class="migration__progress-top">
+            <strong>{{ 'ui.admin.migration.progress' | t: { done: live?.progress ?? 0, total: live?.total ?? 0 } }}</strong>
+            <b>{{ store.percent() }}%</b>
+          </div>
+          <div class="admin__bar" role="progressbar" [attr.aria-label]="'ui.admin.migration.progress' | t: { done: live?.progress ?? 0, total: live?.total ?? 0 }" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="store.percent()"><i [style.width.%]="store.percent()"></i></div>
+        </div>
+        <p class="migration__activity" role="status">{{ store.activity() || ('ui.admin.migration.liveWaiting' | t) }}</p>
+      </ng-template>
+      <!-- The server's log. It stays after the result; the newest line is drawn at the bottom. -->
+      <ng-template #serverLog let-lines>
+        @if (lines.length) {
+          <div class="migration__serverlog" role="log" aria-live="off" tabindex="0" [attr.aria-label]="'ui.admin.migration.serverLog' | t">
+            @for (line of lines; track line.at + $index) {
+              <div class="migration__logline" [attr.data-level]="line.level"><time>{{ store.time(line.at) }}</time><span>{{ line.message }}</span></div>
+            }
+          </div>
+        }
+      </ng-template>
       @let s = store.snap();
       @let p = s.profile;
       <app-screen-heading [text]="p?.name ?? ('ui.crumbs.admin.migration' | t)" />
@@ -27,7 +51,7 @@ import { MigrationStore } from './migration-store';
         @if (s.error) {
           <div class="notice error" role="alert">{{ s.error }}</div>
         } @else {
-          <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         }
       } @else {
         @let off = s.busy || store.running() || store.finished() || store.checking();
@@ -85,6 +109,7 @@ import { MigrationStore } from './migration-store';
               <label class="migration__field migration__import">
                 <span>{{ 'ui.admin.migration.importType' | t }}</span>
                 <select [disabled]="off" [attr.aria-label]="'ui.admin.migration.importType' | t" aria-describedby="migration-import-hint" (change)="pickKind($any($event.target))">
+                  <option value="" disabled [selected]="!store.importKind()">{{ 'ui.placeholder.selectImportType' | t }}</option>
                   @for (o of store.kindChoices(); track o.kind) {
                     <option [value]="o.kind" [selected]="o.kind === store.importKind()" [disabled]="o.disabled">{{ o.option | t }}</option>
                   }
@@ -134,6 +159,8 @@ import { MigrationStore } from './migration-store';
                         <span class="badge warn">{{ 'ui.admin.migration.sourceDeleted' | t }}</span>
                       }
                       <span [class]="'badge ' + (src.mapping ? 'ok' : 'warn')">{{ (src.mapping ? 'ui.admin.migration.mapped' : 'ui.admin.migration.notMapped') | t }}</span>
+                      <button appBtn size="sm" type="button" class="migration__icon-btn" [disabled]="off" [attr.aria-label]="'ui.admin.migration.replace' | t" [title]="'ui.admin.migration.replace' | t" (click)="replacement.click()"><app-icon name="upload" /></button>
+                      <input #replacement hidden type="file" accept=".csv,text/csv" [disabled]="off" (change)="store.replaceFile(src.id, $any($event.target).files); $any($event.target).value = ''" />
                       <button appBtn="danger" size="sm" type="button" class="migration__icon-btn" [disabled]="off" [attr.aria-label]="'ui.admin.migration.remove' | t" [title]="'ui.admin.migration.remove' | t" (click)="store.removeSource(src.id)"><app-icon name="delete" /></button>
                     </li>
                   }
@@ -243,6 +270,7 @@ import { MigrationStore } from './migration-store';
                   <label class="migration__field migration__import">
                     <span>{{ 'ui.admin.migration.mapKind' | t }}</span>
                     <select (change)="store.setMapKind($any($event.target).value)">
+                      <option value="" disabled [selected]="!store.mapKind()">{{ 'ui.placeholder.selectKind' | t }}</option>
                       @for (k of store.kindsPresent(); track k) {
                         <option [value]="k" [selected]="k === store.mapKind()">{{ store.kindLabel(k) | t }}</option>
                       }
@@ -301,6 +329,7 @@ import { MigrationStore } from './migration-store';
                               <label class="migration__field">
                                 <span>{{ 'ui.admin.migration.oldId' | t }}</span>
                                 <select (change)="store.setFilesOldId(src.id, $any($event.target).value)">
+                                  <option value="" disabled [selected]="!tg.oldId">{{ 'ui.placeholder.selectColumn' | t }}</option>
                                   @for (col of src.columns; track col.name) {
                                     <option [value]="col.name" [selected]="col.name === tg.oldId">{{ col.name }}</option>
                                   }
@@ -330,6 +359,7 @@ import { MigrationStore } from './migration-store';
                                   <label class="migration__field">
                                     <span>{{ 'ui.admin.migration.file.onMissing' | t }}</span>
                                     <select (change)="store.setFilesOption(src.id, c, 'onMissing', $any($event.target).value)">
+                                      <option value="" disabled [selected]="!c.onMissing">{{ 'ui.placeholder.selectWhatToDo' | t }}</option>
                                       <option value="fail" [selected]="c.onMissing === 'fail'">{{ 'ui.admin.migration.file.fail' | t }}</option>
                                       <option value="skip" [selected]="c.onMissing === 'skip'">{{ 'ui.admin.migration.file.skip' | t }}</option>
                                     </select>
@@ -338,6 +368,7 @@ import { MigrationStore } from './migration-store';
                                     <label class="migration__field">
                                       <span>{{ 'ui.admin.migration.file.separator' | t }}</span>
                                       <select (change)="store.setFilesOption(src.id, c, 'separator', $any($event.target).value)">
+                                        <option value="" disabled [selected]="!c.separator">{{ 'ui.placeholder.selectSeparator' | t }}</option>
                                         <option value=";" [selected]="c.separator === ';'">{{ 'ui.admin.migration.separator.semicolon' | t }}</option>
                                         <option value="," [selected]="c.separator === ','">{{ 'ui.admin.migration.separator.comma' | t }}</option>
                                       </select>
@@ -396,6 +427,7 @@ import { MigrationStore } from './migration-store';
                                 <label class="migration__field">
                                   <span>{{ 'ui.admin.migration.oldId' | t }}</span>
                                   <select (change)="store.setOldId(src.id, $any($event.target).value)">
+                                    <option value="" disabled [selected]="!tg.oldId">{{ 'ui.placeholder.selectColumn' | t }}</option>
                                     @for (col of src.columns; track col.name) {
                                       <option [value]="col.name" [selected]="col.name === tg.oldId">{{ col.name }}</option>
                                     }
@@ -469,7 +501,7 @@ import { MigrationStore } from './migration-store';
                                     }
                                     <label class="migration__field">
                                       <span>{{ 'ui.admin.migration.state.addValue' | t }}</span>
-                                      <input type="text" #typedValue />
+                                      <input [placeholder]="'ui.placeholder.enterValue' | t" type="text" #typedValue />
                                     </label>
                                     <button appBtn size="sm" type="button" (click)="store.addStateValue(src.id, typedValue.value); typedValue.value = ''">{{ 'ui.admin.migration.state.add' | t }}</button>
                                     @if (store.issueIn(src.id, '/state/map'); as e) {
@@ -573,6 +605,7 @@ import { MigrationStore } from './migration-store';
                                             <label class="migration__field">
                                               <span>{{ 'ui.admin.migration.personOnMissing' | t }}</span>
                                               <select (change)="store.setOnMissing(r, $any($event.target).value)">
+                                                <option value="" disabled [selected]="!c.onMissing">{{ 'ui.placeholder.selectWhatToDo' | t }}</option>
                                                 <option value="blank" [selected]="c.onMissing === 'blank'">{{ 'ui.admin.migration.personBlank' | t }}</option>
                                                 <option value="fail" [selected]="c.onMissing === 'fail'">{{ 'ui.admin.migration.personFail' | t }}</option>
                                               </select>
@@ -600,6 +633,7 @@ import { MigrationStore } from './migration-store';
                                           <label class="migration__field">
                                             <span>{{ 'ui.admin.migration.file.onMissing' | t }}</span>
                                             <select (change)="store.setFileOption(r, 'onMissing', $any($event.target).value)">
+                                              <option value="" disabled [selected]="!fc.onMissing">{{ 'ui.placeholder.selectWhatToDo' | t }}</option>
                                               <option value="fail" [selected]="fc.onMissing === 'fail'">{{ 'ui.admin.migration.file.fail' | t }}</option>
                                               <option value="skip" [selected]="fc.onMissing === 'skip'">{{ 'ui.admin.migration.file.skip' | t }}</option>
                                             </select>
@@ -608,6 +642,7 @@ import { MigrationStore } from './migration-store';
                                             <label class="migration__field">
                                               <span>{{ 'ui.admin.migration.file.separator' | t }}</span>
                                               <select (change)="store.setFileOption(r, 'separator', $any($event.target).value)">
+                                                <option value="" disabled [selected]="!fc.separator">{{ 'ui.placeholder.selectSeparator' | t }}</option>
                                                 <option value=";" [selected]="fc.separator === ';'">{{ 'ui.admin.migration.separator.semicolon' | t }}</option>
                                                 <option value="," [selected]="fc.separator === ','">{{ 'ui.admin.migration.separator.comma' | t }}</option>
                                               </select>
@@ -645,7 +680,7 @@ import { MigrationStore } from './migration-store';
                                         <tbody>
                                           @for (rule of r.rules; track $index; let n = $index) {
                                             <tr>
-                                              <td><input type="text" [value]="rule.from" [attr.aria-label]="'ui.admin.migration.transform.from' | t" (input)="store.setRule(r, n, 'from', $any($event.target).value)" /></td>
+                                              <td><input [placeholder]="'ui.placeholder.enterTextToReplace' | t" type="text" [value]="rule.from" [attr.aria-label]="'ui.admin.migration.transform.from' | t" (input)="store.setRule(r, n, 'from', $any($event.target).value)" /></td>
                                               <td>
                                                 @if (r.field.type === 'choice' && r.field.choices?.length) {
                                                   <select [attr.aria-label]="'ui.admin.migration.transform.to' | t" (change)="store.setRule(r, n, 'to', $any($event.target).value)">
@@ -661,7 +696,7 @@ import { MigrationStore } from './migration-store';
                                                     <option value="no" [selected]="rule.to === 'no'">{{ 'ui.admin.migration.transform.no' | t }}</option>
                                                   </select>
                                                 } @else {
-                                                  <input type="text" [value]="rule.to" [attr.aria-label]="'ui.admin.migration.transform.to' | t" (input)="store.setRule(r, n, 'to', $any($event.target).value)" />
+                                                  <input [placeholder]="'ui.placeholder.enterNewValue' | t" type="text" [value]="rule.to" [attr.aria-label]="'ui.admin.migration.transform.to' | t" (input)="store.setRule(r, n, 'to', $any($event.target).value)" />
                                                 }
                                                 @if (store.issueIn(r.sourceId, '/transforms/' + r.field.key + '/' + n + '/from') || store.issueIn(r.sourceId, '/transforms/' + r.field.key + '/' + n + '/to') || store.issueIn(r.sourceId, '/transforms/' + r.field.key + '/' + n); as e) {
                                                   <div class="migration__issue">{{ e }}</div>
@@ -688,7 +723,7 @@ import { MigrationStore } from './migration-store';
                                             <option value="no" [selected]="r.default === 'no'">{{ 'ui.admin.migration.transform.no' | t }}</option>
                                           </select>
                                         } @else {
-                                          <input type="text" [value]="r.default" [attr.aria-label]="'ui.admin.migration.transform.default' | t" (input)="store.setDefault(r, $any($event.target).value)" />
+                                          <input [placeholder]="'ui.placeholder.enterDefaultValue' | t" type="text" [value]="r.default" [attr.aria-label]="'ui.admin.migration.transform.default' | t" (input)="store.setDefault(r, $any($event.target).value)" />
                                         }
                                         <span class="migration__hint">{{ 'ui.admin.migration.transform.defaultHint' | t }}</span>
                                         @if (store.issueIn(r.sourceId, '/defaults/' + r.field.key); as e) {
@@ -762,7 +797,7 @@ import { MigrationStore } from './migration-store';
                                       <summary>{{ 'ui.admin.migration.group.moreOptions' | t }}</summary>
                                       <label class="migration__field">
                                         <span>{{ 'ui.admin.migration.peopleActive' | t }}</span>
-                                        <input type="text" [value]="d?.active" (input)="store.setPeople(r.sourceId, 'active', $any($event.target).value)" />
+                                        <input [placeholder]="'ui.placeholder.enterValueMeaningActive' | t" type="text" [value]="d?.active" (input)="store.setPeople(r.sourceId, 'active', $any($event.target).value)" />
                                         <span class="migration__hint">{{ 'ui.admin.migration.peopleValuesHint' | t }}</span>
                                         @if (store.issue('/people/status/active'); as e) {
                                           <span class="migration__issue">{{ e }}</span>
@@ -770,7 +805,7 @@ import { MigrationStore } from './migration-store';
                                       </label>
                                       <label class="migration__field">
                                         <span>{{ 'ui.admin.migration.peopleSuspended' | t }}</span>
-                                        <input type="text" [value]="d?.suspended" (input)="store.setPeople(r.sourceId, 'suspended', $any($event.target).value)" />
+                                        <input [placeholder]="'ui.placeholder.enterValueMeaningSuspended' | t" type="text" [value]="d?.suspended" (input)="store.setPeople(r.sourceId, 'suspended', $any($event.target).value)" />
                                         <span class="migration__hint">{{ 'ui.admin.migration.peopleValuesHint' | t }}</span>
                                         @if (store.issue('/people/status/suspended'); as e) {
                                           <span class="migration__issue">{{ e }}</span>
@@ -784,6 +819,7 @@ import { MigrationStore } from './migration-store';
                                       <label class="migration__field">
                                         <span>{{ 'ui.admin.migration.peopleSeparator' | t }}</span>
                                         <select (change)="store.setPeople(r.sourceId, 'separator', $any($event.target).value)">
+                                          <option value="" disabled [selected]="!d?.separator">{{ 'ui.placeholder.selectSeparator' | t }}</option>
                                           @for (sep of separators; track sep.value) {
                                             <option [value]="sep.value" [selected]="d?.separator === sep.value">{{ 'ui.admin.migration.separator.' + sep.key | t }}</option>
                                           }
@@ -818,7 +854,7 @@ import { MigrationStore } from './migration-store';
                                       <div class="migration__add-role">
                                         <label class="migration__field">
                                           <span>{{ 'ui.admin.migration.roleAddValue' | t }}</span>
-                                          <input type="text" [value]="store.addedRoleValue()" (input)="store.addedRoleValue.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); store.addRoleValue(r.sourceId)" />
+                                          <input [placeholder]="'ui.placeholder.enterValueToAdd' | t" type="text" [value]="store.addedRoleValue()" (input)="store.addedRoleValue.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); store.addRoleValue(r.sourceId)" />
                                         </label>
                                         <button appBtn size="sm" type="button" [disabled]="!store.addedRoleValue().trim()" (click)="store.addRoleValue(r.sourceId)">{{ 'ui.admin.migration.roleAdd' | t }}</button>
                                       </div>
@@ -874,14 +910,14 @@ import { MigrationStore } from './migration-store';
                 @let b = store.books();
                 <label class="migration__field migration__cutover">
                   <span>{{ 'ui.admin.migration.cutover' | t }}</span>
-                  <input type="date" [value]="b.cutoverDate ?? ''" (change)="store.setCutover($any($event.target).value)" />
+                  <app-date-input [placeholder]="'ui.placeholder.selectDate' | t" [value]="b.cutoverDate ?? ''" (valueChange)="store.setCutover($event)" />
                 </label>
                 <h3 class="migration__section">{{ 'ui.admin.migration.lines' | t }}</h3>
                 @for (l of b.lines ?? []; track $index; let i = $index) {
                   <div class="migration__line">
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.account' | t }}</span><input type="text" [value]="l.accountCode" (input)="store.setLine(i, 'accountCode', $any($event.target).value)" /></label>
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.debit' | t }}</span><input type="text" inputmode="decimal" [value]="l.debit ?? ''" (input)="store.setLine(i, 'debit', $any($event.target).value)" /></label>
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.credit' | t }}</span><input type="text" inputmode="decimal" [value]="l.credit ?? ''" (input)="store.setLine(i, 'credit', $any($event.target).value)" /></label>
+                    <label class="migration__field"><span>{{ 'ui.admin.migration.account' | t }}</span><input [placeholder]="'ui.placeholder.enterAccountCode' | t" type="text" [value]="l.accountCode" (input)="store.setLine(i, 'accountCode', $any($event.target).value)" /></label>
+                    <label class="migration__field"><span>{{ 'ui.admin.migration.debit' | t }}</span><input [placeholder]="'ui.placeholder.enterAmount' | t" type="text" inputmode="decimal" [value]="l.debit ?? ''" (input)="store.setLine(i, 'debit', $any($event.target).value)" /></label>
+                    <label class="migration__field"><span>{{ 'ui.admin.migration.credit' | t }}</span><input [placeholder]="'ui.placeholder.enterAmount' | t" type="text" inputmode="decimal" [value]="l.credit ?? ''" (input)="store.setLine(i, 'credit', $any($event.target).value)" /></label>
                     <button appBtn="danger" type="button" class="migration__icon-btn" [attr.aria-label]="'ui.admin.migration.remove' | t" [title]="'ui.admin.migration.remove' | t" (click)="store.removeLine(i)"><app-icon name="delete" /></button>
                   </div>
                 }
@@ -900,8 +936,8 @@ import { MigrationStore } from './migration-store';
                 <h3 class="migration__section">{{ 'ui.admin.migration.receipts' | t }}</h3>
                 @for (r of b.receipts ?? []; track $index; let i = $index) {
                   <div class="migration__line migration__line--short">
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.series' | t }}</span><input type="text" [value]="r.series" (input)="store.setReceipt(i, 'series', $any($event.target).value)" /></label>
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.next' | t }}</span><input type="number" min="1" step="1" [value]="r.next" (input)="store.setReceipt(i, 'next', $any($event.target).value)" /></label>
+                    <label class="migration__field"><span>{{ 'ui.admin.migration.series' | t }}</span><input [placeholder]="'ui.placeholder.enterSeries' | t" type="text" [value]="r.series" (input)="store.setReceipt(i, 'series', $any($event.target).value)" /></label>
+                    <label class="migration__field"><span>{{ 'ui.admin.migration.next' | t }}</span><input [placeholder]="'ui.placeholder.enterNextNumber' | t" type="number" min="1" step="1" [value]="r.next" (input)="store.setReceipt(i, 'next', $any($event.target).value)" /></label>
                     <button appBtn="danger" type="button" class="migration__icon-btn" [attr.aria-label]="'ui.admin.migration.remove' | t" [title]="'ui.admin.migration.remove' | t" (click)="store.removeReceipt(i)"><app-icon name="delete" /></button>
                   </div>
                 }
@@ -917,15 +953,19 @@ import { MigrationStore } from './migration-store';
             @case ('check') {
               @if (store.checking()) {
                 <div class="notice info" role="status">{{ 'ui.admin.migration.checkingBackground' | t }}</div>
+                <ng-container [ngTemplateOutlet]="jobProgress" />
               } @else if (p.check; as c) {
                 <div class="migration__counts">
                   <div class="migration__stat"><b>{{ c.rows }}</b>{{ 'ui.admin.migration.rows' | t }}</div>
                   <div class="migration__stat" data-tone="ok"><b>{{ c.ready }}</b>{{ 'ui.admin.migration.ready' | t }}</div>
-                  <div class="migration__stat" [attr.data-tone]="c.invalid ? 'bad' : null"><b>{{ c.invalid }}</b>{{ 'ui.admin.migration.problems' | t }}</div>
+                  <div class="migration__stat" [attr.data-tone]="c.invalid ? 'bad' : null"><b>{{ c.invalid }}</b>{{ 'ui.admin.migration.rowsWithProblems' | t }}</div>
                   <div class="migration__stat" data-tone="brand"><b>{{ c.creates }}</b>{{ 'ui.admin.migration.willCreate' | t }}</div>
                   <div class="migration__stat" data-tone="brand"><b>{{ c.updates }}</b>{{ 'ui.admin.migration.willUpdate' | t }}</div>
                   <div class="migration__stat" [attr.data-tone]="c.warnings.length ? 'warn' : null"><b>{{ c.warnings.length }}</b>{{ 'ui.admin.migration.warningCount' | t }}</div>
                 </div>
+                @for (x of store.fileProblems(); track $index) {
+                  <div class="notice error" role="alert">{{ 'ui.admin.migration.problemFile' | t: { file: x.fileName, message: x.message } }}</div>
+                }
                 @if (store.kinds().length > 1 || store.kinds()[0]?.kind === 'people') {
                   <ul class="admin__list migration__list" [attr.aria-label]="'ui.admin.migration.checkByKind' | t">
                     @for (k of store.kinds(); track k.kind) {
@@ -946,21 +986,19 @@ import { MigrationStore } from './migration-store';
                         <strong>{{ x.fileName }}@if (x.kind) { · {{ (x.kind === 'people' ? 'ui.admin.migration.kindPeople' : 'ui.admin.migration.checkPart.records') | t }}}</strong>
                         <span class="muted">{{ 'ui.admin.migration.sourceCheck' | t: { ready: x.ready, invalid: x.invalid, creates: x.creates, updates: x.updates } }}</span>
                       </span>
-                      <span [class]="'badge ' + (x.invalid ? 'bad' : 'ok')">{{ (x.invalid ? 'ui.admin.migration.problems' : 'ui.admin.migration.ready') | t }}</span>
+                      @if (x.invalid) {
+                        <button appBtn size="sm" type="button" class="migration__btn-icon" (click)="store.downloadProblems(x.sourceId)"><app-icon name="download" />{{ 'ui.admin.migration.downloadProblem' | t }}</button>
+                      } @else {
+                        <span class="badge ok">{{ 'ui.admin.migration.ready' | t }}</span>
+                      }
                     </li>
                   }
                 </ul>
-                @if (c.problems.length) {
-                  <ul class="migration__problems">
-                    @for (x of c.problems; track $index) {
-                      <li>{{ (x.row > 0 ? 'ui.admin.migration.problem' : 'ui.admin.migration.problemFile') | t: { file: x.fileName, row: x.row, message: x.message } }}</li>
-                    }
-                  </ul>
-                }
                 @if (c.warnings.length) {
                   <p class="migration__hint">{{ 'ui.admin.migration.warnings' | t }}</p>
                   @for (g of store.warningGroups(); track g.kind) {
                     <h3 class="migration__section">{{ g.title | t }}</h3>
+                    <p class="migration__hint">{{ g.hint | t }}</p>
                     <ul class="migration__warnings">
                       @for (x of g.items; track $index) {
                         <li>
@@ -976,17 +1014,18 @@ import { MigrationStore } from './migration-store';
                     </ul>
                   }
                 }
-                @if (c.invalid > c.problems.length) {
-                  <p class="migration__hint">{{ 'ui.admin.migration.moreProblems' | t: { shown: c.problems.length } }}</p>
-                }
               } @else {
                 <div class="migration__empty">
                   <span class="migration__icon"><app-icon name="check" /></span>
                   <span>{{ 'ui.admin.migration.notChecked' | t }}</span>
                 </div>
               }
+              <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.checkLogLines() }" />
               @if (p.status === 'checked' && store.checkErrors()) {
                 <div class="notice warn" role="status">{{ 'ui.admin.migration.fixErrorsToRun' | t }}</div>
+                <div class="migration__actions">
+                  <button appBtn size="sm" type="button" class="migration__btn-icon" (click)="store.downloadProblems()"><app-icon name="download" />{{ 'ui.admin.migration.downloadProblems' | t }}</button>
+                </div>
               }
               <div class="migration__actions">
                 <button [appBtn]="p.check ? '' : 'primary'" type="button" [disabled]="off" (click)="store.check()">{{ (p.check ? 'ui.admin.migration.checkAgain' : 'ui.admin.migration.checkNow') | t }}</button>
@@ -1000,39 +1039,22 @@ import { MigrationStore } from './migration-store';
               @if (p.status === 'running') {
                 @let job = s.job;
                 <div class="notice info" role="status">{{ 'ui.admin.migration.runningBackground' | t }}</div>
-                <div class="migration__progress">
-                  <div class="migration__progress-top">
-                    <strong>{{ 'ui.admin.migration.progress' | t: { done: job?.progress ?? 0, total: job?.total ?? 0 } }}</strong>
-                    <b>{{ store.percent() }}%</b>
-                  </div>
-                  <div class="admin__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="store.percent()"><i [style.width.%]="store.percent()"></i></div>
-                </div>
-                @if (p.recentFailures?.length) {
-                  <div class="migration__log" role="log" aria-live="polite">
-                    <strong>{{ 'ui.admin.migration.liveLog' | t }}</strong>
-                    <ul class="admin__list migration__list">
-                      @for (f of p.recentFailures; track $index) {
-                        <li class="admin__row">
-                          <span class="migration__icon" data-status="problems"><app-icon name="file" /></span>
-                          <span class="admin__label">
-                            <strong>{{ f.fileName }}</strong>
-                            <span class="muted">{{ f.message }}</span>
-                          </span>
-                        </li>
-                      }
-                    </ul>
-                  </div>
-                }
+                <ng-container [ngTemplateOutlet]="jobProgress" />
+                <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.runLogLines() }" />
                 <div class="migration__actions"><button appBtn="danger" type="button" [disabled]="s.busy || !!job?.cancelRequested" (click)="store.cancel()">{{ 'ui.admin.migration.cancel' | t }}</button></div>
               } @else if (p.status === 'done') {
                 <div class="notice ok" role="status">{{ 'ui.admin.migration.finished' | t }}</div>
               } @else if (p.status === 'failed') {
                 <div class="notice error" role="status">{{ 'ui.admin.migration.stopped' | t }}</div>
+                <div class="migration__actions"><button appBtn="primary" type="button" [disabled]="s.busy || !p.check || store.checkErrors()" (click)="store.run()">{{ 'ui.admin.migration.retry' | t }}</button></div>
               } @else {
                 <div class="migration__empty">
                   <span class="migration__icon"><app-icon name="forward" /></span>
                   <span>{{ 'ui.admin.migration.notRun' | t }}</span>
                 </div>
+              }
+              @if (p.status !== 'running') {
+                <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.runLogLines() }" />
               }
               @if (p.jobId) {
                 <ul class="admin__list migration__list">
@@ -1058,30 +1080,6 @@ import { MigrationStore } from './migration-store';
                     }
                   }
                 </ul>
-                @if (p.status !== 'running') {
-                  @if (p.purgedAt; as when) {
-                    <div class="notice ok" role="status">{{ 'ui.admin.migration.purgedOn' | t: { date: when.slice(0, 10) } }}</div>
-                    <p class="migration__hint">{{ 'ui.admin.migration.purgedHint' | t }}</p>
-                    <div class="migration__actions"><button appBtn="primary" type="button" (click)="store.goStep('files')">{{ 'ui.admin.migration.purgedAdd' | t }}</button></div>
-                  } @else {
-                    <div class="migration__purge">
-                      <p class="migration__hint">{{ 'ui.admin.migration.purge.hint' | t }}</p>
-                      <button appBtn="danger" type="button" [disabled]="s.busy" (click)="store.confirmPurge.set(true)">{{ 'ui.admin.migration.purge.button' | t }}</button>
-                    </div>
-                  }
-                }
-                @if (store.confirmPurge()) {
-                  <div class="migration__shade" data-dialog-shade role="presentation">
-                    <div class="card migration__dialog" appDialog role="dialog" aria-labelledby="migration-purge-title" (escape)="store.confirmPurge.set(false)">
-                      <h2 id="migration-purge-title">{{ 'ui.admin.migration.purge.title' | t }}</h2>
-                      <p>{{ 'ui.admin.migration.purge.body' | t }}</p>
-                      <div class="admin__line">
-                        <button appBtn type="button" (click)="store.confirmPurge.set(false)">{{ 'ui.common.cancel' | t }}</button>
-                        <button appBtn="danger" type="button" [disabled]="s.busy || store.running()" (click)="store.purge()">{{ 'ui.admin.migration.purge.confirm' | t }}</button>
-                      </div>
-                    </div>
-                  </div>
-                }
               }
             }
           }
@@ -1097,6 +1095,29 @@ import { MigrationStore } from './migration-store';
               }
             } @else if (p.booksAppliedAt) {
               <div class="notice ok migration__actions" role="status">{{ 'ui.admin.migration.booksAppliedOn' | t: { date: p.booksAppliedAt.slice(0, 10) } }}</div>
+            }
+            <!-- Also outside the fieldset, and only for a done migration: the data it holds is deleted by this button, never by itself. -->
+            @if (p.status === 'done') {
+              @if (p.purgedAt; as when) {
+                <div class="notice ok" role="status">{{ 'ui.admin.migration.purgedOn' | t: { date: when.slice(0, 10) } }}</div>
+              } @else {
+                <div class="migration__purge">
+                  <p class="migration__hint">{{ 'ui.admin.migration.purge.hint' | t }}</p>
+                  <button appBtn="danger" type="button" [disabled]="s.busy" (click)="store.confirmPurge.set(true)">{{ 'ui.admin.migration.purge.button' | t }}</button>
+                </div>
+              }
+              @if (store.confirmPurge()) {
+                <div class="migration__shade" data-dialog-shade role="presentation">
+                  <div class="card migration__dialog" appDialog role="dialog" aria-labelledby="migration-purge-title" (escape)="store.confirmPurge.set(false)">
+                    <h2 id="migration-purge-title">{{ 'ui.admin.migration.purge.title' | t }}</h2>
+                    <p>{{ 'ui.admin.migration.purge.body' | t }}</p>
+                    <div class="admin__line">
+                      <button appBtn type="button" (click)="store.confirmPurge.set(false)">{{ 'ui.common.cancel' | t }}</button>
+                      <button appBtn="danger" type="button" [disabled]="s.busy" (click)="store.purge()">{{ 'ui.admin.migration.purge.confirm' | t }}</button>
+                    </div>
+                  </div>
+                </div>
+              }
             }
           }
 

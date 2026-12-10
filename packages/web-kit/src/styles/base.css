@@ -10,7 +10,11 @@
  * default look at zero specificity and is free to override it.
  */
 * { box-sizing: border-box; }
-html { font-family: var(--font); color: var(--fg); background: var(--bg); font-size: var(--font-size); line-height: var(--line-height); }
+html { font-family: var(--font); color: var(--fg); background: var(--bg); font-size: var(--font-size); line-height: var(--line-height); scroll-padding-top: calc(var(--bar-height) + 8px); }
+@media (max-width: 759.98px) {
+  /* A focused field scrolls clear of the sticky bar and the bottom navigation. */
+  html { scroll-padding-bottom: calc(var(--nav-height) + 24px); }
+}
 body { margin: 0; padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); font-size: var(--body-size); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 a { color: var(--brand); }
 h1 { font-size: var(--title-size); font-weight: 700; margin: 0 0 10px; }
@@ -42,6 +46,19 @@ pre { white-space: pre-wrap; overflow: auto; }
 .app-btn--link, .link-button { border: 0; background: transparent; color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; padding: 2px 4px; }
 :where(button):disabled, .app-btn:disabled { opacity: .55; cursor: default; }
 :where(button, .button):focus-visible, .app-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+/* A button whose work is running: a small spinner before the label (the caller also disables it). */
+.app-btn--busy::before {
+  content: ''; display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; vertical-align: -2px; box-sizing: border-box;
+  border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: app-spin .8s linear infinite;
+}
+@keyframes app-spin { to { transform: rotate(360deg); } }
+/* A placeholder block while content loads: size it with width and height. Still under reduced motion. */
+.skeleton { display: block; min-height: 1em; border-radius: 8px; background: linear-gradient(90deg, var(--surface-sunk) 25%, var(--line-soft) 37%, var(--surface-sunk) 63%); background-size: 400% 100%; animation: app-shimmer 1.4s ease infinite; }
+@keyframes app-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-btn--busy::before { animation-duration: 2.4s; }
+  .skeleton { animation: none; }
+}
 /* The action row: equal widths, wraps when crowded. */
 .app-btn-group { display: flex; flex-wrap: wrap; gap: 7px; }
 .app-btn-group > .app-btn { flex: 1 1 0; min-width: max-content; }

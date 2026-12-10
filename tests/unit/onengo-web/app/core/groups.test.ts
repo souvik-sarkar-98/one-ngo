@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CollapsedGroups, homeGroups, recordsModel, type KeyValueStore } from '../../../../../apps/onengo/web/src/app/core/groups';
+import { CollapsedGroups, homeGroups, monogram, recordsModel, type KeyValueStore } from '../../../../../apps/onengo/web/src/app/core/groups';
 import type { RuntimeDefinitions, RuntimeRecordType } from '../../../../../apps/onengo/web/src/app/core/models';
 import { memoryGateway } from '../../../../../apps/onengo/web/src/app/core/testing/memory-gateway';
 
@@ -91,5 +91,20 @@ describe('the Records screen', () => {
     expect([...seva.toggle('fundraising')]).toEqual([]);
     store.data.set('ngo.groups.collapsed.broken', '{not json');
     expect([...new CollapsedGroups(store, 'broken').value]).toEqual([]);
+  });
+});
+
+describe('monogram', () => {
+  it('is the first letter or digit, in capitals', () => {
+    expect(monogram('Donations')).toBe('D');
+    expect(monogram('  members')).toBe('M');
+    expect(monogram('(Grants)')).toBe('G');
+    expect(monogram('2024 audit')).toBe('2');
+    expect(monogram('ऋण')).toBe('ऋ');
+  });
+
+  it('falls back to a question mark when there is nothing to show', () => {
+    expect(monogram('')).toBe('?');
+    expect(monogram('  - ')).toBe('?');
   });
 });

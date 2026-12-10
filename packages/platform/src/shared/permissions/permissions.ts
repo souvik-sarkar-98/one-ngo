@@ -36,12 +36,20 @@ export function narrowed(a: string[], b: string[]): string[] {
 }
 
 /**
+ * Permission to give roles to people without managing roles. Its holder may give any role that does not
+ * itself manage roles (see `mayGrant`), so it cannot be used to reach `admin:roles`.
+ */
+export const GRANT_ROLES_PERMISSION = 'roles:grant';
+
+/**
  * Whether the actor may hand a role with these permissions to someone (a person
- * or an API key): they manage roles, or they already hold every one of them.
+ * or an API key): they manage roles, or they already hold every one of them, or
+ * they hold `roles:grant` and the role does not manage roles (not even by wildcard).
  * A wildcard is only covered by a grant at least as wide.
  */
 export function mayGrant(actor: Actor, permissions: string[]): boolean {
-  return can(actor, 'admin:roles') || permissions.every((p) => can(actor, p));
+  if (can(actor, 'admin:roles') || permissions.every((p) => can(actor, p))) return true;
+  return can(actor, GRANT_ROLES_PERMISSION) && !permissions.some((p) => permissionMatches(p, 'admin:roles'));
 }
 
 /** Refuses roles whose permissions go beyond the actor's own, unless they manage roles. */

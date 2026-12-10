@@ -8,7 +8,7 @@ import { ANOTHER_ORGANISATION } from '../core/organisation/sign-in';
 import { Btn, safeNext } from '@onengo/web-kit';
 import { organisationLogo } from '../core/shell/shell';
 import { applyTheme } from '../core/theme';
-import { pointAppleTouchIcon } from '../pwa/install';
+import { pointAppleTitle, pointAppleTouchIcon, pointManifest } from '../pwa/install';
 import { ApiError } from '../services/api';
 import { TranslatePipe } from '../services/i18n';
 import { Session } from '../services/session';
@@ -122,7 +122,7 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
           @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
           <div class="field">
             <label for="org">{{ 'ui.auth.organisationCode' | t }}</label>
-            <input id="org" name="org" autocomplete="organization" spellcheck="false" [value]="tenant()" (input)="tenant.set(value($event))" required />
+            <input id="org" name="org" autocomplete="organization" spellcheck="false" [placeholder]="'ui.auth.organisationCodePlaceholder' | t" [value]="tenant()" (input)="tenant.set(value($event))" required />
           </div>
           <div class="acts">
             <button appBtn="primary" type="submit" [disabled]="busy()">{{ 'ui.auth.continue' | t }}</button>
@@ -145,24 +145,24 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
           @if (mode() !== 'ticket') {
             <div class="field">
               <label for="email">{{ 'ui.auth.email' | t }}</label>
-              <input id="email" name="email" type="email" autocomplete="username" [value]="email()" (input)="email.set(value($event))" required />
+              <input id="email" name="email" type="email" autocomplete="username" [placeholder]="'ui.auth.emailPlaceholder' | t" [value]="email()" (input)="email.set(value($event))" required />
             </div>
           }
           @if (mode() === 'password') {
             <div class="field">
               <label for="password">{{ 'ui.auth.password' | t }}</label>
-              <input id="password" name="password" type="password" autocomplete="current-password" (input)="password.set(value($event))" required />
+              <input id="password" name="password" type="password" autocomplete="current-password" [placeholder]="'ui.auth.passwordPlaceholder' | t" (input)="password.set(value($event))" required />
             </div>
           } @else if (mode() === 'code' && codeSent()) {
             <div class="field">
               <label for="code">{{ 'ui.auth.emailCode' | t }}</label>
-              <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" (input)="code.set(value($event))" required />
+              <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [placeholder]="'ui.auth.codePlaceholder' | t" (input)="code.set(value($event))" required />
             </div>
           }
           @if (needTotp() || mode() === 'ticket') {
             <div class="field">
               <label for="totp">{{ 'ui.auth.totp' | t }}</label>
-              <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" (input)="totp.set(value($event))" required />
+              <input id="totp" name="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [placeholder]="'ui.auth.totpPlaceholder' | t" (input)="totp.set(value($event))" required />
             </div>
           }
 
@@ -270,6 +270,8 @@ export class SignInPage {
       const found = await this.store.organisationFor(code);
       if (found === 'not-found') {
         pointAppleTouchIcon(null);
+        pointAppleTitle(null);
+        pointManifest(null);
         this.paintTheme(null);
         this.orgState.set('not-found');
         this.title.setTitle(browserTitle(t('ui.auth.signIn')));
@@ -281,6 +283,8 @@ export class SignInPage {
       const logo = organisationLogo(found.logoUrl);
       this.logo.set(logo);
       pointAppleTouchIcon(logo ? `/api/auth/organisations/${found.code}/icon/180` : null);
+      pointAppleTitle(found.displayName);
+      pointManifest(found.code);
       this.paintTheme(found);
       this.title.setTitle(browserTitle(found.displayName));
       this.orgState.set('ready');

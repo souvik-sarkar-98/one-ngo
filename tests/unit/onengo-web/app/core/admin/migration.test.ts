@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldDef, Me, RecordTypeBody } from '../../../../../../apps/onengo/web/src/app/core/models';
 import { memoryMigrations } from '../../../../../../apps/onengo/web/src/app/core/testing/memory-migrations';
+import { catalogue } from '../../../../../support/platform/locale-files.js';
 import { adminHome, mayOpen } from '../../../../../../apps/onengo/web/src/app/core/admin/areas';
 import {
   ATTACHMENT_LIMIT,
@@ -320,6 +321,25 @@ describe('mapping a file of any columns', () => {
       expect(gateway.calls).toEqual(['create Legacy extract', 'add donors.csv', 'add ledger.xlsx', 'add visits.csv', `map ${donors.id} supporter`, `order s3,${donors.id}`]);
     });
 
+    it('replaces a file with a corrected one, keeping its place and mapping, and refuses one missing a column the mapping uses', async () => {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
+      await session.open((await session.create('Corrections'))!);
+      await session.addFiles([{ body: new Blob(['DonorId,Full Name\nD-1,Asha\n']), name: 'donors.csv' }]);
+      const donors = session.state.value.profile!.sources[0]!;
+      await session.saveMapping(donors.id, { targets: [suggestTarget(supporter, donors.columns.map((c) => c.name))] });
+      const mapped = session.state.value.profile!.sources[0]!.mapping;
+
+      await session.replaceSource(donors.id, new Blob(['DonorId,Full Name\nD-1,Asha\nD-2,Ravi\n']), 'donors.csv');
+      expect(session.state.value.error).toBe('');
+      expect(session.state.value.profile!.sources).toEqual([expect.objectContaining({ id: donors.id, position: 0, fileName: 'donors.csv', rowCount: 2, mapping: mapped })]);
+
+      await session.replaceSource(donors.id, new Blob(['Id,Name\n1,A\n']), 'donors.csv');
+      expect(session.state.value.error).toBe("The new file has no 'DonorId', which this file's mapping uses.");
+      expect(session.state.value.profile!.sources[0]).toMatchObject({ rowCount: 2, mapping: mapped });
+      expect(gateway.calls.filter((c) => c.startsWith('replace'))).toEqual([`replace ${donors.id} donors.csv`, `replace ${donors.id} donors.csv`]);
+    });
+
     it('follows a run until its job ends, then reads the migration again', async () => {
       const gateway = memoryMigrations();
       const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
@@ -333,6 +353,7 @@ describe('mapping a file of any columns', () => {
       expect(gateway.jobReads).toBe(2);
       expect(session.state.value.job).toMatchObject({ status: 'done', progress: 2, total: 2 });
       expect(session.state.value.profile!.status).toBe('done');
+      expect(session.state.value.runLog?.activity).toBe('Migration finished');
       session.dispose();
     });
 
@@ -368,6 +389,38 @@ describe('mapping a file of any columns', () => {
       expect(session.state.value.job).toBeNull();
       await settle();
       expect(session.state.value.profile!).toMatchObject({ checkJobId: null, status: 'checked', check: { rows: 2 } });
+      session.dispose();
+    });
+
+    it('keeps the check’s job while it runs, so its progress and what the server is doing show', async () => {
+      const gateway = memoryMigrations();
+      gateway.backgroundChecks = true;
+      const finish = gateway.job.bind(gateway);
+      let reads = 0;
+      gateway.job = async (jobId) =>
+        reads++ === 0
+          ? { id: jobId, status: 'running', progress: 1, total: 2, error: null, cancelRequested: false, result: { live: { activity: 'Checking people.csv: row 1 of 2', log: [{ at: '2026-11-06T10:00:00.000Z', message: 'Reading people.csv (file 1 of 1).', level: 'info' }] } } }
+          : finish(jobId);
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
+      const seen: string[] = [];
+      session.state.subscribe((s) => {
+        if (s.job?.result?.live) seen.push(`${s.job.progress}/${s.job.total} ${s.job.result.live.activity} | ${s.job.result.live.log?.[0]?.message}`);
+      });
+      const id = (await session.create('Live check'))!;
+      await session.open(id);
+      await session.addFiles([{ body: new Blob(['Id,Name\n1,A\n2,B\n']), name: 'people.csv' }]);
+      await session.check();
+      await settle();
+      expect(seen[0]).toBe('1/2 Checking people.csv: row 1 of 2 | Reading people.csv (file 1 of 1).');
+      expect(session.state.value.profile!).toMatchObject({ checkJobId: null, status: 'checked' });
+      // The log stays after the result, and opening the migration again reads it back.
+      expect(session.state.value.checkLog?.activity).toBe('Check finished');
+      await session.open(id);
+      await settle();
+      expect(session.state.value.checkLog?.log?.[0]?.message).toBe('Check finished.');
+      // The check's job is not the run's: starting the run drops it until the run's own job is read.
+      await session.run();
+      expect(session.state.value.job).toBeNull();
       session.dispose();
     });
 
@@ -541,6 +594,18 @@ describe('mapping a file of any columns', () => {
       expect(group).toMatchObject({ title: 'ui.admin.migration.warningGroup.optionalTargetLeftOut', items: [{ target: 'gift', more: 5 }] });
     });
 
+    it('gives each group a hint that exists in the English catalogue, and unknown kinds the "other" hint', () => {
+      const en = catalogue('en');
+      const kinds = ['unresolved-legacy-users', 'already-members', 'duplicate-email', 'roles-skipped-suspended', 'script-effects-suppressed', 'missing-attachments', 'storage-over-quota', 'optional-target-left-out', 'something-new'];
+      const groups = groupWarnings(kinds.map((kind) => ({ kind, sourceId: null, fileName: null, count: 1, samples: [] })));
+      for (const g of groups) expect(g.hint in en, g.hint).toBe(true);
+      expect(groupWarnings(warnings).map((g) => g.hint)).toEqual([
+        'ui.admin.migration.warningHint.unresolvedLegacyUsers',
+        'ui.admin.migration.warningHint.duplicateEmail',
+        'ui.admin.migration.warningHint.other',
+      ]);
+    });
+
     it('adds the per-file figures up per kind, people first', () => {
       const check = {
         sources: [
@@ -580,6 +645,17 @@ describe('mapping a file of any columns', () => {
       await session.run();
       expect(session.state.value.profile!).toMatchObject({ status: 'checked', jobId: null });
       expect(gateway.jobReads).toBe(0);
+      session.dispose();
+    });
+
+    it('asks for the problems CSV of the whole check, or of one file', async () => {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
+      await session.open((await session.create('Problems'))!);
+      const id = session.state.value.profile!.id;
+      expect((await session.problemsCsv()).fileName).toBe('Problems.csv');
+      await session.problemsCsv('s1');
+      expect(gateway.calls.filter((c) => c.startsWith('problems '))).toEqual([`problems ${id}`, `problems ${id} s1`]);
       session.dispose();
     });
   });

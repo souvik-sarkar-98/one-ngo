@@ -9,7 +9,7 @@ import { EditableTable } from '../ui/editable-table';
 import { MobileFormSheet } from '../ui/form-panel';
 import { ImportStore } from './import-store';
 import { ListStore } from './list-store';
-import { Btn } from '@onengo/web-kit';
+import { Btn, LoadingState } from '@onengo/web-kit';
 
 const field = (key: string, label: string, type: CfFieldDef['type'], extra: Partial<CfFieldDef> = {}): CfFieldDef => ({
   key,
@@ -28,7 +28,7 @@ const field = (key: string, label: string, type: CfFieldDef['type'], extra: Part
  */
 @Component({
   selector: 'app-import-panel',
-  imports: [Btn, MobileFormSheet, EditableTable, CfForm, TranslatePipe],
+  imports: [LoadingState, Btn, MobileFormSheet, EditableTable, CfForm, TranslatePipe],
   styles: `
     .import-panel__head {
       display: flex;
@@ -161,7 +161,7 @@ const field = (key: string, label: string, type: CfFieldDef['type'], extra: Part
           <p class="import-panel__error" role="alert">{{ s.error }}</p>
         }
         @if (s.loading) {
-          <p class="import-panel__muted" role="status">{{ 'ui.common.loading' | t }}</p>
+          <app-loading-state showLabel [label]="'ui.common.loading' | t" />
         } @else {
           @switch (s.step) {
             @case (0) {
@@ -255,6 +255,8 @@ const field = (key: string, label: string, type: CfFieldDef['type'], extra: Part
               @if (counts.failed) {
                 <button appBtn type="button" class="import-panel__block" (click)="io.downloadFailed()">{{ 'ui.imports.downloadFailed' | t }}</button>
                 <p class="import-panel__muted">{{ 'ui.imports.failedHint' | t }}</p>
+                <button appBtn type="button" class="import-panel__block" (click)="io.imports.correct()">{{ 'ui.imports.importCorrected' | t }}</button>
+                <p class="import-panel__muted">{{ 'ui.imports.correctHint' | t }}</p>
               }
             }
           }

@@ -1,9 +1,13 @@
 import { t } from '../../i18n/i18n';
-import type { PageDef, PageWidget, WidgetView } from '../../models';
+import type { FieldFilter, PageDef, PageWidget, WidgetView } from '../../models';
 import type { RowView } from '../../rows';
 import { moveItem } from '../../ui-logic/reorder';
+import { chipValues } from './list-view';
 
-export const WIDGET_TYPES = ['stat', 'chart', 'list', 'links', 'wizards', 'groups'] as const;
+/** How a field condition is entered, and the values it names: the same as a list view chip's. */
+export { chipValues, conditionKind, filterableFields } from './list-view';
+
+export const WIDGET_TYPES = ['stat', 'chart', 'list', 'links', 'wizards', 'approvals', 'balance', 'groups'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 export type GroupBy = Extract<PageWidget, { type: 'chart' }>['groupBy'];
 export type PageLinkItem = Extract<PageWidget, { type: 'links' }>['items'][number];
@@ -25,6 +29,9 @@ export function newWidget(type: WidgetType, label = widgetTypeName(type)): PageW
       return { type, label, items: [{ label: t('ui.builder.page.newLink'), to: '/' }] };
     case 'wizards':
       return { type, label, items: [{ label: t('ui.builder.page.newTask'), to: '/' }] };
+    case 'approvals':
+    case 'balance':
+      return { type, label };
     case 'groups':
       return { type };
   }
@@ -83,6 +90,8 @@ export function changeWidgetType(page: PageDef, index: number, type: WidgetType)
     const keep = [
       'permission',
       ...(type === 'stat' || type === 'chart' ? ['recordType', 'measure', 'field', 'view'] : []),
+      // A metric group goes with its numbers, from a count to a balance and back.
+      ...(type === 'stat' || type === 'balance' ? ['group'] : []),
       // Links and task cards are the same list of links, so turning one into the other keeps them.
       ...((type === 'links' || type === 'wizards') && (w.type === 'links' || w.type === 'wizards') ? ['items'] : []),
     ];
@@ -101,6 +110,57 @@ export function setWidgetView(page: PageDef, index: number, patch: Partial<Widge
     const { view: _, ...rest } = w as PageWidget & { view?: WidgetView };
     return (Object.keys(view).length ? { ...rest, view } : rest) as PageWidget;
   });
+}
+
+/** Ticks or unticks one status the widget is limited to; none ticked removes the limit. */
+export function toggleViewStatus(page: PageDef, index: number, status: string, on: boolean): PageDef {
+  const w = widgets(page)[index] as { view?: WidgetView } | undefined;
+  const rest = (w?.view?.statusIn ?? []).filter((s) => s !== status);
+  const next = on ? [...rest, status] : rest;
+  return setWidgetView(page, index, { statusIn: next.length ? next : undefined });
+}
+
+function viewFilters(page: PageDef, index: number): Record<string, FieldFilter> {
+  return { ...((widgets(page)[index] as { view?: WidgetView } | undefined)?.view?.filters ?? {}) };
+}
+
+const writeViewFilter = (page: PageDef, index: number, field: string, filter: FieldFilter): PageDef =>
+  field ? setWidgetView(page, index, { filters: { ...viewFilters(page, index), [field]: Object.fromEntries(Object.entries(filter).filter(([, v]) => v !== undefined)) } }) : page;
+
+/** Adds a condition on a field. It stays in the widget before a value is chosen. */
+export function addViewFilter(page: PageDef, index: number, field: string): PageDef {
+  return !field || viewFilters(page, index)[field] ? page : writeViewFilter(page, index, field, {});
+}
+
+/** Drops the condition on a field; the last one removed takes the filters out of the widget. */
+export function removeViewFilter(page: PageDef, index: number, field: string): PageDef {
+  const filters = viewFilters(page, index);
+  if (!Object.hasOwn(filters, field)) return page;
+  delete filters[field];
+  return setWidgetView(page, index, { filters: Object.keys(filters).length ? filters : undefined });
+}
+
+/** Sets the exact value of a condition. An empty value clears it. */
+export function setViewEquals(page: PageDef, index: number, field: string, value: string | number | boolean | null): PageDef {
+  const { in: _in, ...current } = viewFilters(page, index)[field] ?? {};
+  if (value === null || value === '') delete current.eq;
+  else current.eq = value;
+  return writeViewFilter(page, index, field, current);
+}
+
+/** Ticks or unticks one choice of a condition. A single remaining value is kept as an exact one. */
+export function toggleViewValue(page: PageDef, index: number, field: string, value: string, on: boolean): PageDef {
+  const selected = chipValues(viewFilters(page, index)[field]).filter((v) => v !== value);
+  const next = on ? [...selected, value] : selected;
+  return writeViewFilter(page, index, field, next.length === 1 ? { eq: next[0] } : next.length ? { in: next } : {});
+}
+
+/** Sets the lower or upper bound of a number, money or date condition. An empty bound clears it. */
+export function setViewBound(page: PageDef, index: number, field: string, side: 'from' | 'to', value: string | number | null): PageDef {
+  const current = { ...(viewFilters(page, index)[field] ?? {}) };
+  if (value === null || value === '') delete current[side];
+  else current[side] = value;
+  return writeViewFilter(page, index, field, current);
 }
 
 export function setGroupBy(page: PageDef, index: number, groupBy: GroupBy): PageDef {
@@ -147,6 +207,7 @@ function viewText(w: { view?: WidgetView }, recordType: string, names: WidgetNam
   const filters = Object.keys(v.filters ?? {}).length;
   return [
     ...(v.chip ? [t('ui.builder.page.shows.chip', { chip: names.chip(recordType, v.chip) ?? v.chip })] : []),
+    ...(v.statusIn?.length ? [t('ui.builder.page.shows.statuses', { count: v.statusIn.length })] : []),
     ...(v.owner === 'me' ? [t('ui.builder.schema.enum.me')] : []),
     ...(filters ? [t('ui.builder.page.shows.filters', { count: filters })] : []),
   ];
@@ -161,6 +222,10 @@ export function widgetSummary(w: PageWidget, names: WidgetNames): string {
       return t('ui.builder.page.shows.links', { count: w.items.length });
     case 'wizards':
       return t('ui.builder.page.shows.wizards', { count: w.items.length });
+    case 'approvals':
+      return t('ui.builder.page.shows.approvals');
+    case 'balance':
+      return t('ui.builder.page.shows.balance');
     case 'list': {
       const listView = w.listView ? (names.listView(w.listView) ?? w.listView) : t('ui.builder.page.shows.none');
       return [t('ui.builder.page.shows.list', { view: listView, count: w.limit }), ...viewText(w, '', names)].join(' · ');

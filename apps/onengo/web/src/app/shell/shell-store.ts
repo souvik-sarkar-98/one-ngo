@@ -4,12 +4,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { trail } from '../core/shell/breadcrumbs';
-import { changesApprovals, httpShell } from '../core/http/http-shell';
+import { changesApprovals, changesNotifications, httpShell, unreadNotifications } from '../core/http/http-shell';
 import { browserTitle } from '../core/organisation/organisation';
 import { organisationCode } from '../core/organisation/sign-in';
-import { pointAppleTouchIcon } from '../pwa/install';
+import { pointAppleTitle, pointAppleTouchIcon, pointManifest } from '../pwa/install';
 import { languageName } from '../core/i18n/languages';
-import { ApprovalsBadge, PHONE_SLOTS, activeNavItem, appTitle, initials, isTopLevel, navFor, navigationLayout, organisationLogo, railCapacity, shellRoute, signOutOnPhone } from '../core/shell/shell';
+import { ApprovalsBadge, PHONE_SLOTS, activeNavItem, appTitle, isTopLevel, navFor, navigationLayout, organisationLogo, railCapacity, shellRoute } from '../core/shell/shell';
 import { applyTheme } from '../core/theme';
 import { Api } from '../services/api';
 import { I18n } from '../services/i18n';
@@ -36,9 +36,14 @@ export class ShellStore {
   private readonly i18n = inject(I18n);
   private readonly brand = inject(Organisation);
   private readonly approvals = new ApprovalsBadge(httpShell(inject(Api)), () => document.visibilityState !== 'hidden');
+  private readonly countUnread = unreadNotifications(inject(Api));
+  private unreadSeq = 0;
 
   readonly route = signal(shellRoute(this.router.url));
+  /** Approvals waiting for the person: the Inbox destination's badge. */
   readonly badge = signal(0);
+  /** Unread notifications: the bell's count. */
+  readonly unread = signal(0);
   readonly narrow = inject(Viewport).narrow;
   readonly navPosition = computed(() => (this.narrow() ? 'bottom' : 'rail'));
   readonly viewportHeight = signal(typeof window === 'undefined' ? 0 : window.innerHeight);
@@ -49,10 +54,7 @@ export class ShellStore {
   });
   /** Phone keeps four slots. The rail keeps as many standard-size icons as the window height allows. */
   private readonly capacity = computed(() => (this.navPosition() === 'bottom' ? PHONE_SLOTS : railCapacity(this.viewportHeight())));
-  private readonly placed = computed(() => {
-    const placed = navFor(this.layout(), this.capacity());
-    return this.navPosition() === 'bottom' ? signOutOnPhone(placed) : placed;
-  });
+  private readonly placed = computed(() => navFor(this.layout(), this.capacity()));
   readonly destinations = computed(() => this.placed().items);
   readonly moreTiles = computed(() => this.placed().more);
   readonly languageLabel = computed(() => languageName(this.i18n.locale()));
@@ -72,7 +74,6 @@ export class ShellStore {
     return browserTitle(route.path === '' ? this.organisation() : appTitle(route, this.session.defs(), this.session.me()));
   });
   readonly showBack = computed(() => !isTopLevel(this.route().path));
-  readonly initials = computed(() => initials(this.session.me()?.displayName));
   readonly confirmSignOut = signal(false);
   readonly signingOut = signal(false);
 
@@ -82,14 +83,20 @@ export class ShellStore {
       this.route.set(shellRoute(e.urlAfterRedirects));
       this.moreOpen.set(false);
       void this.approvals.refresh();
+      void this.refreshUnread();
     });
     const unsubscribe = this.approvals.subscribe((n) => this.badge.set(n));
     this.approvals.start((ms, run) => {
-      const id = setInterval(run, ms);
+      const id = setInterval(() => {
+        run();
+        if (document.visibilityState !== 'hidden') void this.refreshUnread();
+      }, ms);
       return () => clearInterval(id);
     });
+    void this.refreshUnread();
     const offWrite = inject(Api).onWrite((method, url) => {
       if (changesApprovals(method, url)) void this.approvals.refresh();
+      if (changesNotifications(method, url)) void this.refreshUnread();
     });
     effect((onCleanup) => {
       applyTheme(this.session.defs()?.theme ?? null);
@@ -100,6 +107,8 @@ export class ShellStore {
     effect(() => {
       const code = organisationCode(this.session.me()?.tenant.key);
       pointAppleTouchIcon(code && this.logo() ? `/api/auth/organisations/${code}/icon/180` : null);
+      pointAppleTitle(code ? this.organisation() : null);
+      pointManifest(code);
     });
     effect(() => {
       if (this.moreTiles().length === 0) this.moreOpen.set(false);
@@ -113,6 +122,17 @@ export class ShellStore {
       window.removeEventListener('resize', onResize);
       this.approvals.stop();
     });
+  }
+
+  /** Refreshes the bell's count. A late answer is dropped when a newer request has started. */
+  private async refreshUnread(): Promise<void> {
+    const id = ++this.unreadSeq;
+    try {
+      const n = await this.countUnread();
+      if (id === this.unreadSeq) this.unread.set(n);
+    } catch {
+      // Keeps the last count; the next refresh tries again.
+    }
   }
 
   go(link: string): void {

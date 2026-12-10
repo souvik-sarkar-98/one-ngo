@@ -18,6 +18,6 @@
       "guard": "record.paidOn <= today()",
       "guardMessage": "The payment date cannot be in the future."
     },
-    { "key": "cancel", "label": "Cancel", "from": ["raised"], "to": "cancelled" }
+    { "key": "cancel", "label": "Mark as cancelled", "from": ["raised"], "to": "cancelled" }
   ]
 }

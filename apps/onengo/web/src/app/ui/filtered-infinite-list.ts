@@ -14,12 +14,12 @@ import { InfiniteListRow } from './card-rows';
 import { ListFilterToolbar } from './list-toolbar';
 import { LongPress } from './long-press';
 import { TableRows, type TableColumn } from './table-rows';
-import { Btn } from '@onengo/web-kit';
+import { Btn, EmptyState } from '@onengo/web-kit';
 
 /** Chips, search, pills, and the card or table rows with infinite scrolling, inside the list toolkit's panel. */
 @Component({
   selector: 'app-filtered-infinite-list',
-  imports: [Btn, ChipFilterBar, ListFilterToolbar, AppliedFilterPills, InfiniteListRow, TableRows, InfiniteScrollDirective, LongPress, NgTemplateOutlet, TranslatePipe],
+  imports: [Btn, EmptyState, ChipFilterBar, ListFilterToolbar, AppliedFilterPills, InfiniteListRow, TableRows, InfiniteScrollDirective, LongPress, NgTemplateOutlet, TranslatePipe],
   styleUrl: './styles/app-filtered-infinite-list.css',
   template: `
     <div class="filtered-infinite-list">
@@ -136,7 +136,13 @@ import { Btn } from '@onengo/web-kit';
         }
 
         @if (!items().length && !loading() && !error()) {
-          <p class="filtered-infinite-list__empty">{{ emptyMessage() }}</p>
+          @if (emptyTitle()) {
+            <app-empty-state [icon]="emptyIcon()" [tone]="emptyTone()" [title]="emptyTitle()" [text]="emptyMessage()">
+              <ng-content select="[emptyActions]" />
+            </app-empty-state>
+          } @else {
+            <p class="filtered-infinite-list__empty">{{ emptyMessage() }}</p>
+          }
         }
 
         @if (loadingMore()) {
@@ -224,6 +230,10 @@ export class FilteredInfiniteList {
   readonly hasMore = input(false);
   readonly error = input('');
   readonly emptyMessage = input(t('ui.common.noItemsFound'));
+  /** A headline for the empty state; when set, the empty list shows an icon, this title and the message, with any `emptyActions` content. */
+  readonly emptyTitle = input('');
+  readonly emptyIcon = input('check');
+  readonly emptyTone = input<'' | 'ok' | 'warn'>('');
   readonly searchText = input('');
   readonly searchPlaceholder = input('');
   readonly appliedFilters = input<FilterPill[]>([]);

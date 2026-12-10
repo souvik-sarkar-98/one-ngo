@@ -15,7 +15,8 @@ import { atPortBoundary } from './infrastructure-errors.js';
 /** Background work: the outbox dispatcher, the job runner with the rebuild jobs, and the managed indexes. */
 export function wireJobs(base: Base, { definitions }: Definitions, { records }: Records, { notifications }: Messaging, { currentActor }: Pick<Identity, 'currentActor'>) {
   const { db, owner, logger, options } = base;
-  const dispatcher = new OutboxDispatcher(new PostgresOutboxStore(db), logger);
+  const outbox = new PostgresOutboxStore(db);
+  const dispatcher = new OutboxDispatcher(outbox, logger);
   const jobs = atPortBoundary(
     new JobRunner(new PostgresJobStore(db), {
       logger,
@@ -41,6 +42,6 @@ export function wireJobs(base: Base, { definitions }: Definitions, { records }: 
       return { state: { done, failed: [...(state.failed ?? []), ...r.failed] }, progress: done, done: r.remaining === 0 };
     },
   });
-  return { dispatcher, jobs, indexes };
+  return { dispatcher, jobs, indexes, outbox };
 }
 export type Jobs = ReturnType<typeof wireJobs>;

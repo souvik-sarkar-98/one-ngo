@@ -1,6 +1,6 @@
 {
   "name": "@onengo/workspace",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -51,6 +51,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
     "playwright": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
@@ -63,5 +64,12 @@
     "@parcel/watcher@2.6.0": true,
     "lmdb@3.5.1": true,
     "msgpackr-extract@3.0.7": true
+  },
+  "overrides": {
+    "glob": ">=14.0.6",
+    "image-size": ">=2.0.3",
+    "minimatch": ">=11.0.8",
+    "tar": ">=8.0.2",
+    "uuid": ">=11.1.1"
   }
 }

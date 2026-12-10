@@ -26,14 +26,14 @@ const HEX = /^#[0-9a-f]{6}$/i;
       @case ('text') {
         <div class="field">
           <label [for]="n.id">{{ n.label }}</label>
-          <input [id]="n.id" [value]="text()" [readOnly]="!!leaf().readOnly" (input)="enter($any($event.target).value)" />
+          <input [placeholder]="'ui.placeholder.enterValue' | t" [id]="n.id" [value]="text()" [readOnly]="!!leaf().readOnly" (input)="enter($any($event.target).value)" />
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
         </div>
       }
       @case ('textarea') {
         <div class="field">
           <label [for]="n.id">{{ n.label }}</label>
-          <textarea class="gen-long" [id]="n.id" [value]="text()" (focus)="store.focusMessage(n.path)" (input)="enter($any($event.target).value)"></textarea>
+          <textarea [placeholder]="'ui.placeholder.enterText' | t" class="gen-long" [id]="n.id" [value]="text()" (focus)="store.focusMessage(n.path)" (input)="enter($any($event.target).value)"></textarea>
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
         </div>
       }
@@ -43,7 +43,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
       @case ('code') {
         <div class="field">
           <label [for]="n.id">{{ n.label }}</label>
-          <textarea class="code" spellcheck="false" [id]="n.id" [value]="text()" [attr.aria-describedby]="n.id + '-keys'" (focus)="store.focusMessage(n.path)" (keydown)="codeKey($event)" (input)="enter($any($event.target).value)"></textarea>
+          <textarea [placeholder]="'ui.placeholder.enterCode' | t" class="code" spellcheck="false" [id]="n.id" [value]="text()" [attr.aria-describedby]="n.id + '-keys'" (focus)="store.focusMessage(n.path)" (keydown)="codeKey($event)" (input)="enter($any($event.target).value)"></textarea>
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
           <div class="help" [id]="n.id + '-keys'">{{ 'ui.builder.generic.codeKeys' | t }}</div>
         </div>
@@ -53,7 +53,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
           <label [for]="n.id">{{ n.label }}</label>
           <span class="gen-colour">
             <input type="color" [value]="colour()" [attr.aria-label]="n.label" (input)="enter($any($event.target).value)" />
-            <input [id]="n.id" [value]="text()" spellcheck="false" (change)="enter($any($event.target).value.trim())" />
+            <input [placeholder]="'ui.placeholder.enterValue' | t" [id]="n.id" [value]="text()" spellcheck="false" (change)="enter($any($event.target).value.trim())" />
           </span>
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
         </div>
@@ -61,7 +61,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
       @case ('number') {
         <div class="field">
           <label [for]="n.id">{{ n.label }}</label>
-          <input type="number" [id]="n.id" [value]="text()" [attr.step]="leaf().integer ? 1 : null" (change)="enter($any($event.target).value)" />
+          <input [placeholder]="'ui.placeholder.enterNumber' | t" type="number" [id]="n.id" [value]="text()" [attr.step]="leaf().integer ? 1 : null" (change)="enter($any($event.target).value)" />
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
           @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
         </div>
@@ -76,7 +76,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
         <div class="field">
           <label [for]="n.id">{{ n.label }}</label>
           <select [id]="n.id" (change)="enter($any($event.target).value)">
-            @if (!n.required) { <option value="" [selected]="text() === ''">—</option> }
+            <option value="" [disabled]="!!n.required" [selected]="text() === ''">{{ 'ui.placeholder.selectOption' | t }}</option>
             @for (o of leaf().options; track o.value) { <option [value]="o.value" [selected]="o.value === text()">{{ o.label }}</option> }
           </select>
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
@@ -133,7 +133,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
       @case ('json') {
         <div class="field">
           <label [for]="n.id">{{ n.label }}</label>
-          <textarea class="gen-json" spellcheck="false" [id]="n.id" [value]="text()" (change)="enter($any($event.target).value)"></textarea>
+          <textarea [placeholder]="'ui.placeholder.enterJSON' | t" class="gen-json" spellcheck="false" [id]="n.id" [value]="text()" (change)="enter($any($event.target).value)"></textarea>
           @if (n.hint) { <div class="help">{{ n.hint }}</div> }
           @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
         </div>
@@ -168,7 +168,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
             <div class="gen-entry">
               <div class="field">
                 <label [for]="e.id + '-name'">{{ 'ui.builder.generic.entryName' | t }}</label>
-                <input [id]="e.id + '-name'" [value]="e.name" (change)="store.renameEntry(map(), e.name, $any($event.target).value.trim())" />
+                <input [placeholder]="'ui.placeholder.enterName' | t" [id]="e.id + '-name'" [value]="e.name" (change)="store.renameEntry(map(), e.name, $any($event.target).value.trim())" />
               </div>
               @if (e.control === 'expression') {
                 <div class="field">
@@ -177,7 +177,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
               } @else {
                 <div class="field">
                   <label [for]="e.id">{{ 'ui.builder.generic.entryValue' | t }}</label>
-                  <input [id]="e.id" [value]="$any(e.value) ?? ''" (input)="store.set(e.path, $any($event.target).value)" />
+                  <input [placeholder]="'ui.placeholder.enterValue' | t" [id]="e.id" [value]="$any(e.value) ?? ''" (input)="store.set(e.path, $any($event.target).value)" />
                 </div>
               }
               <button appBtn="danger" size="sm" type="button" class="gen-entry__remove" [attr.aria-label]="('ui.common.remove' | t) + ': ' + e.name" (click)="store.set(e.path, undefined)">✕</button>
@@ -212,6 +212,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
               <div class="field">
                 <label [for]="n.id + '-kind'">{{ 'ui.builder.generic.kind' | t }}</label>
                 <select [id]="n.id + '-kind'" (change)="store.switchVariant(variant(), +$any($event.target).value)">
+                  <option value="" disabled [selected]="variant().active == null">{{ 'ui.placeholder.selectKind' | t }}</option>
                   @for (o of variant().variants; track o.value) { <option [value]="o.value" [selected]="+o.value === variant().active">{{ o.label }}</option> }
                 </select>
               </div>

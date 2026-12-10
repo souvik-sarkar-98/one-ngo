@@ -44,7 +44,9 @@
               "recordType": { "$ref": "#/definitions/recordType" },
               "view": { "$ref": "#/definitions/view" },
               "measure": { "$ref": "#/definitions/measure" },
-              "field": { "$ref": "#/definitions/field" }
+              "field": { "$ref": "#/definitions/field" },
+              "group": { "$ref": "#/definitions/metricGroup" },
+              "icon": { "$ref": "#/definitions/tileIcon" }
             }
           },
           {
@@ -133,6 +135,29 @@
           {
             "type": "object",
             "additionalProperties": false,
+            "required": ["type", "label"],
+            "description": "How many approvals are waiting for the person; opens the Inbox",
+            "properties": {
+              "type": { "const": "approvals", "description": "Waiting approvals" },
+              "label": { "$ref": "#/definitions/label" },
+              "permission": { "$ref": "#/definitions/permission" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "label"],
+            "description": "The total of the money account balances today. Only people who may see money accounts get it",
+            "properties": {
+              "type": { "const": "balance", "description": "Available balance" },
+              "label": { "$ref": "#/definitions/label" },
+              "permission": { "$ref": "#/definitions/permission" },
+              "group": { "$ref": "#/definitions/metricGroup" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
             "required": ["type", "label", "items"],
             "description": "Task cards: each link opens a form or screen as a card. The label is the area, shown as a filter pill. Works on Home and on any page",
             "properties": {
@@ -170,6 +195,12 @@
   "definitions": {
     "key": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9_-]{0,62}$" },
     "label": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Heading shown on the widget" },
+    "metricGroup": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "Heading of a metric group on Home: the numbers and balances with the same group are shown together under it, in page order"
+    },
     "permission": {
       "type": "string",
       "minLength": 1,
@@ -179,13 +210,15 @@
     },
     "recordType": { "type": "string", "description": "Record type counted", "x-ref": "recordType" },
     "measure": { "enum": ["count", "sum"], "description": "How many records, or the total of a field" },
+    "tileIcon": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Icon drawn on a number's tile, from the icon list. Without one, the tile uses the automatic icon: a wallet for money totals, the records mark for counts" },
     "field": { "type": "string", "description": "Number or money field to total", "x-ref": "field" },
     "view": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Which records: a chip of the record type's list view, filters, or only the person's own",
+      "description": "Which records: a chip of the record type's list view, statuses, filters by field, or only the person's own",
       "properties": {
         "chip": { "type": "string", "description": "A chip of the record type's list view" },
+        "statusIn": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Records in any of these statuses. With a chip that names statuses too, only the statuses in both" },
         "filters": {
           "type": "object",
           "description": "Filters by field, the same as the list's",

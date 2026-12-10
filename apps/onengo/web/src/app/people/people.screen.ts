@@ -241,14 +241,14 @@ import { PeopleStore } from './people-store';
             (save)="store.saveAdd()">
             <div class="field">
               <label for="add-email">{{ 'ui.people.col.email' | t }} <span class="people__required" aria-hidden="true">*</span></label>
-              <input id="add-email" type="email" autocomplete="off" required aria-required="true" [attr.aria-invalid]="store.addErrors()['email'] ? 'true' : null" [attr.aria-describedby]="store.addErrors()['email'] ? 'add-email-error' : null" [value]="store.addEmail()" (input)="store.addEmail.set($any($event.target).value)" />
+              <input [placeholder]="'ui.placeholder.enterEmailAddress' | t" id="add-email" type="email" autocomplete="off" required aria-required="true" [attr.aria-invalid]="store.addErrors()['email'] ? 'true' : null" [attr.aria-describedby]="store.addErrors()['email'] ? 'add-email-error' : null" [value]="store.addEmail()" (input)="store.addEmail.set($any($event.target).value)" />
               @if (store.addErrors()['email']; as e) {
                 <span id="add-email-error" class="error" role="alert">{{ e }}</span>
               }
             </div>
             <div class="field">
               <label for="add-name">{{ 'ui.people.col.name' | t }} <span class="people__required" aria-hidden="true">*</span></label>
-              <input id="add-name" type="text" autocomplete="off" required aria-required="true" [attr.aria-invalid]="store.addErrors()['displayName'] ? 'true' : null" [attr.aria-describedby]="store.addErrors()['displayName'] ? 'add-name-error' : null" [value]="store.addName()" (input)="store.addName.set($any($event.target).value)" />
+              <input [placeholder]="'ui.placeholder.enterName' | t" id="add-name" type="text" autocomplete="off" required aria-required="true" [attr.aria-invalid]="store.addErrors()['displayName'] ? 'true' : null" [attr.aria-describedby]="store.addErrors()['displayName'] ? 'add-name-error' : null" [value]="store.addName()" (input)="store.addName.set($any($event.target).value)" />
               @if (store.addErrors()['displayName']; as e) {
                 <span id="add-name-error" class="error" role="alert">{{ e }}</span>
               }
@@ -288,7 +288,7 @@ import { PeopleStore } from './people-store';
               <div class="field">
                 <label for="bulk-role">{{ 'ui.bulk.role' | t }}</label>
                 <select id="bulk-role" [value]="store.bulkRole()" (change)="store.bulkRole.set($any($event.target).value)">
-                  <option value=""></option>
+                  <option value="" disabled [selected]="!store.bulkRole()">{{ 'ui.placeholder.selectRole' | t }}</option>
                   @for (r of store.roleOptions(); track r.key) {
                     <option [value]="r.key">{{ r.label }}</option>
                   }

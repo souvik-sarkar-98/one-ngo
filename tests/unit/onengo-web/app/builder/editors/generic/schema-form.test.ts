@@ -71,7 +71,7 @@ describe('generic schema editor: body → form → body', () => {
   it('is lossless for every definition of the shipped module', () => {
     expect(moduleDefinitions.length).toBeGreaterThanOrEqual(14);
     expect(new Set(moduleDefinitions.map((d) => d.kind))).toEqual(
-      new Set(['recordType', 'workflow', 'listView', 'recordGroup', 'template', 'automation', 'postingRule', 'receiptRule', 'action', 'report', 'reportGroup']),
+      new Set(['recordType', 'workflow', 'listView', 'recordGroup', 'template', 'automation', 'postingRule', 'receiptRule', 'script', 'action', 'report', 'reportGroup']),
     );
     for (const d of moduleDefinitions) expectLossless(d.kind, d.body);
   });

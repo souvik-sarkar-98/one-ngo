@@ -58,7 +58,7 @@ import { RolesStore } from './roles-store';
         (save)="store.create(name())">
         <div class="field">
           <label for="new-role">{{ 'ui.builder.roles.name' | t }}</label>
-          <input id="new-role" [value]="name()" (input)="name.set($any($event.target).value)" />
+          <input [placeholder]="'ui.placeholder.enterRoleName' | t" id="new-role" [value]="name()" (input)="name.set($any($event.target).value)" />
           @if (newKey()) { <div class="help">{{ 'ui.builder.keyHint' | t: { key: newKey() } }}</div> }
         </div>
         @if (store.createError()) { <div class="error" role="alert">{{ store.createError() }}</div> }

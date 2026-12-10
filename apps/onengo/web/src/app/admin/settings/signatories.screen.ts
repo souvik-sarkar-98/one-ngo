@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { ScreenHeading } from '../../ui/screen-heading';
 import { OrganisationStore } from './organisation-store';
@@ -11,7 +11,7 @@ import { OrganisationStore } from './organisation-store';
  */
 @Component({
   selector: 'app-admin-signatories',
-  imports: [Btn, PageFrame, ScreenHeading, TranslatePipe],
+  imports: [LoadingState, Btn, PageFrame, ScreenHeading, TranslatePipe],
   providers: [OrganisationStore],
   styleUrl: '../admin.css',
   styles: `
@@ -36,6 +36,10 @@ import { OrganisationStore } from './organisation-store';
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
       border: 0;
+    }
+    /* The upload control is a <label> around a file input, so the global label margins would push it off the row's centre line. */
+    .org__upload {
+      margin: 0;
     }
     .org__signature {
       flex: 0 0 auto;
@@ -70,7 +74,7 @@ import { OrganisationStore } from './organisation-store';
         <div class="notice error" role="alert">{{ org.error() }}</div>
       }
       @if (org.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (org.view(); as o) {
         <section class="card" aria-labelledby="org-signatory-title">
           <div class="admin__line">
@@ -97,7 +101,7 @@ import { OrganisationStore } from './organisation-store';
                       <span class="muted">{{ 'ui.admin.organisation.noSignature' | t }}</span>
                     }
                     <button appBtn type="button" [disabled]="org.signatoryBusy()" (click)="org.beginEdit(signatory.id)">{{ 'ui.common.edit' | t }}</button>
-                    <label class="app-btn">
+                    <label class="app-btn org__upload">
                       {{ (signatory.image ? 'ui.admin.organisation.replaceSignature' : 'ui.admin.organisation.uploadSignature') | t }}
                       <input class="org__file" type="file" accept="image/png" [disabled]="org.signatoryBusy()" (change)="chooseSignature(signatory.id, $event)" />
                     </label>
@@ -116,14 +120,14 @@ import { OrganisationStore } from './organisation-store';
               <div class="org__fields">
                 <div class="field">
                   <label for="org-signatory-name">{{ 'ui.admin.organisation.signatoryName' | t }}</label>
-                  <input id="org-signatory-name" [value]="org.signatoryName()" [attr.aria-invalid]="org.signatoryErrors()['name'] ? true : null" [disabled]="org.signatoryBusy()" (input)="org.signatoryName.set(fieldValue($event))" />
+                  <input [placeholder]="'ui.placeholder.enterSignatoryName' | t" id="org-signatory-name" [value]="org.signatoryName()" [attr.aria-invalid]="org.signatoryErrors()['name'] ? true : null" [disabled]="org.signatoryBusy()" (input)="org.signatoryName.set(fieldValue($event))" />
                   @if (org.signatoryErrors()['name']) {
                     <div class="org__error" role="alert">{{ org.signatoryErrors()['name'] }}</div>
                   }
                 </div>
                 <div class="field">
                   <label for="org-signatory-designation">{{ 'ui.admin.organisation.signatoryDesignation' | t }}</label>
-                  <input id="org-signatory-designation" [value]="org.signatoryDesignation()" [attr.aria-invalid]="org.signatoryErrors()['designation'] ? true : null" [disabled]="org.signatoryBusy()" (input)="org.signatoryDesignation.set(fieldValue($event))" />
+                  <input [placeholder]="'ui.placeholder.enterDesignation' | t" id="org-signatory-designation" [value]="org.signatoryDesignation()" [attr.aria-invalid]="org.signatoryErrors()['designation'] ? true : null" [disabled]="org.signatoryBusy()" (input)="org.signatoryDesignation.set(fieldValue($event))" />
                   @if (org.signatoryErrors()['designation']) {
                     <div class="org__error" role="alert">{{ org.signatoryErrors()['designation'] }}</div>
                   }

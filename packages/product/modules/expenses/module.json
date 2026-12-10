@@ -1,6 +1,6 @@
 {
   "key": "expenses",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "label": "Expenses",
   "description": "Expense claims with the bill attached. A treasurer approves each claim and records its payment, which posts to the books.",
   "engine": "1.0.0",
@@ -28,10 +28,19 @@
       },
       {
         "key": "expense-approver",
-        "label": "Expense approver",
+        "label": "Expenses Manager",
         "permissions": [
           "record:expenseClaim:*",
           "record:expenseClaim:transition:*",
+          "money:accounts:read",
+          "report:expenseRegister:run"
+        ]
+      },
+      {
+        "key": "expense-viewer",
+        "label": "Expenses Viewer",
+        "permissions": [
+          "record:expenseClaim:read",
           "money:accounts:read",
           "report:expenseRegister:run"
         ]

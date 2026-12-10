@@ -11,6 +11,7 @@ import {
   pinEntries,
   pinList,
   pinMenu,
+  formatWholeMoney,
   planPage,
   type PlannedWidget,
 } from '../../../../../apps/onengo/web/src/app/core/pages';
@@ -44,10 +45,37 @@ const listState = (defs: RuntimeDefinitions, query: string) => {
 };
 
 describe('page plans', () => {
-  it('show the record groups on Home when there is no Home page', async () => {
+  it('show counts, waiting approvals and the record groups on Home when there is no Home page', async () => {
     const { defs } = await world([]);
-    expect(planPage(defs, 'home', ['admin'])!.widgets.map((w) => w.kind)).toEqual(['groups']);
+    const kinds = planPage(defs, 'home', ['admin'])!.widgets.map((w) => w.kind);
+    expect(kinds.at(-1)).toBe('groups');
+    expect(kinds.at(-2)).toBe('approvals');
+    expect(kinds.slice(0, -2).length).toBeGreaterThan(0);
+    expect(kinds.slice(0, -2).every((k) => k === 'stat')).toBe(true);
     expect(planPage(defs, 'fundraising', ['admin'])).toBeNull();
+  });
+
+  it('add the available balance to the default Home only for people who may see money', async () => {
+    const { defs } = await world([]);
+    expect(planPage(defs, 'home', ['admin'])!.widgets.some((w) => w.kind === 'balance')).toBe(false);
+    const kinds = planPage(defs, 'home', ['admin'], [], { money: true })!.widgets.map((w) => w.kind);
+    expect(kinds.slice(-3)).toEqual(['approvals', 'balance', 'groups']);
+  });
+
+  it('ask for no widget place for the default counts, since no published page names them', async () => {
+    const { defs } = await world([]);
+    const requests = aggregateRequests(planPage(defs, 'home', ['admin'])!);
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((r) => r.request.widget === undefined)).toBe(true);
+  });
+
+  it('read the balance from the money source, and fail when it is not available', async () => {
+    const { gw, defs } = await world([{ key: 'home', label: 'Home', widgets: [{ type: 'balance', label: 'Cash' }, { type: 'approvals', label: 'Waiting' }] }]);
+    const [balance, approvals] = planPage(defs, 'home', ['admin'], [], { money: true })!.widgets;
+    expect(approvals!.kind).toBe('approvals');
+    const gateways = { pages: gw.pages, records: gw.records };
+    expect(await loadWidget(balance!, { ...gateways, money: { total: async () => 1250 } }, defs)).toEqual({ kind: 'stat', label: 'Cash', value: formatWholeMoney(1250), link: '/accounts' });
+    await expect(loadWidget(balance!, { ...gateways, money: { total: async () => null } }, defs)).rejects.toThrow();
   });
 
   it('keep the page order, leave out what the person cannot read, and allow only in-app links', async () => {
@@ -82,7 +110,7 @@ describe('page plans', () => {
     const { defs } = await world([{ ...HOME, audience: ['finance'] }, desk]);
     expect(planPage(defs, 'desk', ['admin'])).toBeNull();
     expect(planPage(defs, 'desk', ['finance'])!.label).toBe('Finance desk');
-    expect(planPage(defs, 'home', ['admin'])!.widgets.map((w) => w.kind)).toEqual(['groups']);
+    expect(planPage(defs, 'home', ['admin'])!.widgets.at(-1)!.kind).toBe('groups');
   });
 });
 
@@ -91,7 +119,7 @@ describe('widgets with the memory gateway', () => {
     const { defs, load } = await world();
     const [outstanding, raised, chart, list] = planPage(defs, 'home', ['admin'])!.widgets;
     expect(await load(outstanding!)).toEqual({ kind: 'stat', label: 'Outstanding', value: '6' });
-    expect(await load(raised!)).toEqual({ kind: 'stat', label: 'Raised', value: formatMoney(143000) });
+    expect(await load(raised!)).toEqual({ kind: 'stat', label: 'Raised', value: formatWholeMoney(143000) });
     expect(await load(chart!)).toMatchObject({ kind: 'chart', buckets: [{ key: 'education', label: 'Education', value: 4 }, { key: 'general', value: 5 }, { key: 'health', value: 3 }] });
     const rows = await load(list!);
     expect(rows.kind === 'list' && rows.rows.map((r) => r.id)).toEqual(['donation-12', 'donation-10']);

@@ -7,7 +7,8 @@ import { DraftSession, type DraftSnapshot, type LocalDrafts } from '../core/buil
 import { expressionAssist } from '../core/builder/expression-assist';
 import type { ChangesAgainst } from '../core/builder/http-builder';
 import { httpBuilder } from '../core/builder/http-builder';
-import { intlLocale } from '../core/i18n/i18n';
+import { intlLocale, t } from '../core/i18n/i18n';
+import { HOME_PAGE, defaultHomeWidgets } from '../core/pages';
 import type { DefinitionKind } from '../core/models';
 import { httpGateway } from '../core/records/gateway/http-gateway';
 import { Api } from '../services/api';
@@ -54,6 +55,8 @@ export class BuilderStore {
   /** Suggestions, the live check and "Try it" for every expression field of the editor. */
   readonly expressions = expressionAssist(this.gateway, httpGateway(inject(Api)));
   readonly state = signal<DraftSnapshot | null>(null);
+  /** Why the Home page could not be started, or ''. */
+  readonly startError = signal('');
   readonly address = signal<EditorAddress>({ tab: 'visual', create: false });
   readonly narrow = inject(Viewport).narrow;
 
@@ -183,6 +186,22 @@ export class BuilderStore {
 
   openDefinition(kind: DefinitionKind, key: string): void {
     void this.router.navigate(['/builder', kind, key]);
+  }
+
+  /**
+   * Starts the Home page's draft from the widgets Home shows today, then opens it. Home is a page that
+   * may not be saved yet, so the Builder has nothing to open until its first draft exists.
+   */
+  async startHome(): Promise<void> {
+    this.startError.set('');
+    try {
+      const money = !!this.session.me()?.capabilities?.money;
+      await this.gateway.saveDraft('page', HOME_PAGE, { key: HOME_PAGE, label: t('ui.nav.home'), widgets: defaultHomeWidgets(this.session.defs(), money) });
+    } catch {
+      this.startError.set(t('ui.builder.homeStartFailed'));
+      return;
+    }
+    this.use('page', HOME_PAGE);
   }
 
   backToCatalogue(): void {

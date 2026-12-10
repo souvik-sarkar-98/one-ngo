@@ -22,12 +22,13 @@
     "@simplewebauthn/server": "^13.3.3",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "exceljs": "^4.4.0",
     "jose": "^6.2.19",
     "jpeg-js": "^0.4.4",
     "kysely": "^0.29.7",
     "pg": "^8.23.1",
-    "quickjs-emscripten": "^0.32.0"
+    "quickjs-emscripten": "^0.32.0",
+    "sharp": "^0.35.6",
+    "wasm-xlsxwriter": "^0.13.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

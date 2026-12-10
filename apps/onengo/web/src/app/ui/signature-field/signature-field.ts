@@ -116,7 +116,7 @@ import { Btn } from '@onengo/web-kit';
       @if (f.typedName) {
         <label class="signature-field__signer">
           {{ 'ui.fields.signature.signer' | t }}
-          <input [value]="signer()" maxlength="200" (input)="setSigner($event)" />
+          <input [placeholder]="'ui.placeholder.enterSignerSName' | t" [value]="signer()" maxlength="200" (input)="setSigner($event)" />
         </label>
       }
     }

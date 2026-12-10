@@ -1,23 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import type { PageDef } from '../../../../../../../apps/onengo/web/src/app/core/models';
-import { planWidget } from '../../../../../../../apps/onengo/web/src/app/core/pages';
+import { narrowStatuses, planWidget } from '../../../../../../../apps/onengo/web/src/app/core/pages';
 import { memoryGateway } from '../../../../../../../apps/onengo/web/src/app/core/testing/memory-gateway';
 import {
   addLink,
+  addViewFilter,
   addWidget,
   changeWidgetType,
   moveLink,
   moveWidget,
   newWidget,
   removeLink,
+  removeViewFilter,
   removeWidget,
   setAudience,
   setGroupBy,
   setLink,
+  setViewBound,
+  setViewEquals,
   setWidget,
   setWidgetPermission,
   setWidgetView,
   toggleAudience,
+  toggleViewStatus,
+  toggleViewValue,
   widgetRows,
   widgetSummary,
   type WidgetNames,
@@ -41,6 +47,14 @@ const names: WidgetNames = {
 };
 
 describe('page widget operations', () => {
+  it('set and clear the metric group of a number or balance, and keep it from a number to a balance', () => {
+    const grouped = setWidget(page(), 0, { group: 'Org metrics' });
+    expect(grouped.widgets[0]).toMatchObject({ type: 'stat', group: 'Org metrics' });
+    expect(changeWidgetType(grouped, 0, 'balance').widgets[0]).toMatchObject({ type: 'balance', group: 'Org metrics' });
+    expect(setWidget(grouped, 0, { group: undefined }).widgets[0]).not.toHaveProperty('group');
+    expect(changeWidgetType(grouped, 0, 'chart').widgets[0]).not.toHaveProperty('group');
+  });
+
   it('adds widgets the page rules accept as they are', () => {
     for (const type of ['stat', 'chart', 'list', 'links', 'wizards'] as const) {
       const w = newWidget(type) as { label: string };
@@ -74,6 +88,50 @@ describe('page widget operations', () => {
     expect(setWidgetView(page(), 0, { owner: 'me' }).widgets[0]).toMatchObject({ view: { chip: 'paid', owner: 'me' } });
     const chart = addWidget(page(), 'chart');
     expect(setGroupBy(chart, 3, { field: 'method' }).widgets[3]).toMatchObject({ groupBy: { field: 'method' } });
+  });
+
+  it('limits a widget by statuses and by field values, not only by chip', () => {
+    const view = (p: PageDef) => (p.widgets[0] as { view?: object }).view;
+    const status = toggleViewStatus(toggleViewStatus(page(), 0, 'paid', true), 0, 'pending', true);
+    expect(view(status)).toEqual({ chip: 'paid', statusIn: ['paid', 'pending'] });
+    expect(view(toggleViewStatus(status, 0, 'paid', false))).toEqual({ chip: 'paid', statusIn: ['pending'] });
+    expect(view(toggleViewStatus(toggleViewStatus(page(), 0, 'paid', true), 0, 'paid', false))).toEqual({ chip: 'paid' });
+
+    // A condition stays in the widget before a value is chosen, and is not added twice.
+    const added = addViewFilter(page(), 0, 'method');
+    expect(view(added)).toEqual({ chip: 'paid', filters: { method: {} } });
+    expect(addViewFilter(added, 0, 'method')).toBe(added);
+    // Ticked choices: one is an exact value, several are a list, none clears it.
+    const one = toggleViewValue(added, 0, 'method', 'upi', true);
+    expect(view(one)).toMatchObject({ filters: { method: { eq: 'upi' } } });
+    const two = toggleViewValue(one, 0, 'method', 'cash', true);
+    expect(view(two)).toMatchObject({ filters: { method: { in: ['upi', 'cash'] } } });
+    expect(view(toggleViewValue(two, 0, 'method', 'upi', false))).toMatchObject({ filters: { method: { eq: 'cash' } } });
+    expect(view(setViewEquals(two, 0, 'method', 'card'))).toMatchObject({ filters: { method: { eq: 'card' } } });
+    expect(view(setViewEquals(two, 0, 'method', ''))).toMatchObject({ filters: { method: {} } });
+    // Bounds of a range, and removing the last condition takes the filters out.
+    const range = setViewBound(setViewBound(page(), 0, 'amount', 'from', 100), 0, 'amount', 'to', 500);
+    expect(view(range)).toMatchObject({ filters: { amount: { from: 100, to: 500 } } });
+    expect(view(setViewBound(range, 0, 'amount', 'from', null))).toMatchObject({ filters: { amount: { to: 500 } } });
+    expect(view(removeViewFilter(range, 0, 'amount'))).toEqual({ chip: 'paid' });
+    expect(removeViewFilter(range, 0, 'missing')).toBe(range);
+  });
+
+  it('applies statuses and field values to what a widget counts', async () => {
+    const defs = await memoryGateway().auth.definitions();
+    const request = (view: object) => {
+      const planned = planWidget(defs, 'home', { type: 'stat', label: 'x', recordType: 'donation', measure: 'count', view } as never, 0);
+      if (!planned || planned.kind !== 'stat') throw new Error('expected a stat widget');
+      return planned.request;
+    };
+    expect(request({ statusIn: ['paid'] })).toMatchObject({ statusIn: ['paid'] });
+    expect(request({ filters: { method: { eq: 'upi' } } })).toMatchObject({ filters: { method: { eq: 'upi' } } });
+    // A condition with no value yet does not change the count.
+    expect(request({ filters: { method: {} } })).not.toHaveProperty('filters');
+    expect(narrowStatuses(['paid', 'pending'], ['pending', 'cancelled'])).toEqual(['pending']);
+    expect(narrowStatuses(undefined, ['paid'])).toEqual(['paid']);
+    expect(narrowStatuses(['paid'], undefined)).toEqual(['paid']);
+    expect(narrowStatuses(['paid'], ['cancelled'])).toEqual([]);
   });
 
   it('changes a widget type keeping what still applies', () => {

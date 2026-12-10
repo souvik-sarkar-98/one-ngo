@@ -437,13 +437,18 @@ openssl rand -base64 32     <span class="c"># paste as ENCRYPTION_KEY (32 random
                   <td>Service sandbox (HTTPS)</td>
                   <td>Fake outside services, and the mail inbox.</td>
                 </tr>
+                <tr>
+                  <td><code>4310</code></td>
+                  <td>Sandbox inbox (Angular dev server, proxies <code>/inbox</code> and <code>/mail</code> to 8095)</td>
+                  <td>Live-reload work on the sandbox inbox. Open <code>/inbox-app/</code>.</td>
+                </tr>
               </tbody>
             </table>
           </div>
           <p>Leave a part out with <code>--no-sandbox</code>, <code>--no-web</code>, <code>--no-guide</code>, or
             <code>--no-console</code>. Change a port with <code>--app-port</code>, <code>--app-web-port</code>,
-            <code>--app-web-guide-port</code>, <code>--console-port</code>, <code>--console-web-port</code>, or
-            <code>--sandbox-port</code>.</p>
+            <code>--app-web-guide-port</code>, <code>--console-port</code>, <code>--console-web-port</code>,
+            <code>--sandbox-port</code>, or <code>--sandbox-web-port</code>.</p>
 
           <h3>Step 5: Sign in</h3>
           <p>Open <code>http://localhost:4200/o/demo/sign-in</code>. The <code>demo</code> in the address is the
@@ -1089,7 +1094,7 @@ curl http://localhost:8080/ready       <span class="c"># {"status":"ready"}  the
                 <tr>
                   <td><code>SHIPPED_MODULES</code></td>
                   <td>no</td>
-                  <td>Modules the deploy step publishes. Default <code>donations</code>.</td>
+                  <td>Modules the deploy step publishes, comma separated, for example <code>members,donations</code>. Unset or empty publishes none.</td>
                 </tr>
                 <tr>
                   <td><code>ONENGO_PRODUCT_NAME</code></td>

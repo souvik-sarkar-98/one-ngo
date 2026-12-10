@@ -18,6 +18,9 @@ let nextId = 0;
       <div class="confirm__card" appDialog role="alertdialog" [attr.aria-labelledby]="id + '-title'" [attr.aria-describedby]="id + '-text'" (escape)="cancel.emit()">
         <h2 [id]="id + '-title'">{{ title() }}</h2>
         <p [id]="id + '-text'">{{ text() }}</p>
+        @if (error()) {
+          <p class="confirm__error" role="alert">{{ error() }}</p>
+        }
         <div class="confirm__acts">
           <button type="button" appBtn (click)="cancel.emit()">{{ cancelLabel() }}</button>
           <button type="button" [appBtn]="destructive() ? 'destructive' : 'primary'" [disabled]="busy()" (click)="confirm.emit()">{{ confirmLabel() }}</button>
@@ -36,6 +39,8 @@ export class ConfirmDialog {
   readonly destructive = input(true);
   /** The confirm is under way; its button is off so it cannot be pressed twice. */
   readonly busy = input(false);
+  /** What went wrong with the last attempt; shown above the buttons so the person can try again or cancel. */
+  readonly error = input('');
   readonly confirm = output<void>();
   readonly cancel = output<void>();
 }

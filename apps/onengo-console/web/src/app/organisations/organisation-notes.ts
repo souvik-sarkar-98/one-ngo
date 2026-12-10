@@ -21,7 +21,7 @@ const messageOf = (error: unknown): string => error instanceof Error ? error.mes
     </form>
     <h3 class="cap">Notes</h3>
     <form (ngSubmit)="addNote()">
-      <label>Add a note<textarea name="note" rows="2" maxlength="1000" [(ngModel)]="note"></textarea></label>
+      <label>Add a note<textarea placeholder="Enter a note" name="note" rows="2" maxlength="1000" [(ngModel)]="note"></textarea></label>
       <div class="row"><span class="sp"></span><button appBtn size="sm" type="submit" [disabled]="!note.trim()">Add note</button></div>
     </form>
     <div class="list">

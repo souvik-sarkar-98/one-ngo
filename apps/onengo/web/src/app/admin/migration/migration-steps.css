@@ -270,23 +270,9 @@
 .migration__stat[data-tone='brand'] {
   border-top-color: var(--brand);
 }
-.migration__problems {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--notice-error-border);
-  border-radius: var(--card-radius);
-  background: var(--notice-error-bg);
-  overflow: hidden;
-}
-.migration__problems li {
-  padding: 8px 12px;
-  color: var(--bad);
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-.migration__problems li + li {
-  border-top: 1px solid var(--notice-error-border);
+button.badge {
+  font: inherit;
+  cursor: pointer;
 }
 .migration__warnings {
   margin: 8px 0 0;
@@ -324,6 +310,46 @@
   border-radius: 999px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 75%, var(--card)), var(--brand));
   transition: width 0.4s ease;
+}
+/* What the server is doing now, and below it the latest lines of its log. */
+.migration__activity {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+/* The newest line is first in the markup and drawn last: a column-reverse box stays scrolled to its bottom as lines arrive. */
+.migration__serverlog {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 240px;
+  margin: 14px 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.migration__logline {
+  display: flex;
+  gap: 10px;
+}
+.migration__logline time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.migration__logline span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.migration__logline[data-level='warn'] span {
+  color: var(--warn);
+}
+.migration__logline[data-level='error'] span {
+  color: var(--bad);
 }
 
 /* ---------------------------------------------------------------- footer */

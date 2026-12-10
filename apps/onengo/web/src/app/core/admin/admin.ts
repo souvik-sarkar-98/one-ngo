@@ -77,6 +77,20 @@ export interface JobItem {
   message?: string;
 }
 
+export type OutboxStatus = 'pending' | 'processing' | 'done' | 'failed';
+
+/** A background event (email, webhook, automation, payment step). It has no payload: that can hold personal data. */
+export interface OutboxRow {
+  id: string;
+  type: string;
+  status: OutboxStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  availableAt: string;
+  processedAt: string | null;
+}
+
 export interface AuditEntry {
   id: number;
   at: string;
@@ -151,6 +165,12 @@ export interface DeletedQuery {
   offset: number;
 }
 
+export interface OutboxQuery {
+  status?: OutboxStatus[];
+  limit: number;
+  offset: number;
+}
+
 export interface AuditQuery {
   person?: string;
   area?: string;
@@ -192,6 +212,8 @@ export interface AdminGateway {
   job(id: string): Promise<JobRow>;
   failedItems(id: string): Promise<JobItem[]>;
   cancelJob(id: string): Promise<JobRow>;
+  /** Background events of the organisation, newest first (needs the same permission as jobs). */
+  outbox(q: OutboxQuery): Promise<Paged<OutboxRow>>;
   audit(q: AuditQuery): Promise<Paged<AuditEntry>>;
   /** The recycle bin: deleted records, most recently deleted first. */
   deletedRecords(q: DeletedQuery): Promise<DeletedPage>;

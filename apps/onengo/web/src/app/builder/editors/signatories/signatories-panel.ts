@@ -6,7 +6,7 @@ import type { DocumentSignatories } from '../../../core/organisation/organisatio
 import { movedSignatory, notInSet, withSignatory, withoutSignatory } from '../../../core/organisation/signatory-sets';
 import { TranslatePipe } from '../../../services/i18n';
 import { Organisation } from '../../../services/organisation';
-import { Btn } from '@onengo/web-kit';
+import { Btn, LoadingState } from '@onengo/web-kit';
 
 type Person = DocumentSignatories['signatories'][number];
 
@@ -85,7 +85,7 @@ export class SignatoriesPanelStore {
  */
 @Component({
   selector: 'app-signatories-panel',
-  imports: [Btn, RouterLink, TranslatePipe],
+  imports: [LoadingState, Btn, RouterLink, TranslatePipe],
   providers: [SignatoriesPanelStore],
   styles: `
     .sigs {
@@ -119,7 +119,7 @@ export class SignatoriesPanelStore {
         <div class="notice ok" role="status">{{ store.notice() }}</div>
       }
       @if (store.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (!store.roster().length) {
         <p class="muted">
           {{ 'ui.builder.signatories.noPeople' | t }}
@@ -143,7 +143,7 @@ export class SignatoriesPanelStore {
         <label>
           <span class="muted">{{ 'ui.builder.signatories.add' | t }}</span>
           <select [disabled]="store.busy() || store.named().length >= 4" (change)="addFrom($event)">
-            <option value=""></option>
+            <option value="" disabled selected>{{ 'ui.placeholder.selectPersonOrRole' | t }}</option>
             @for (choice of store.available(); track choice.id) {
               <option [value]="choice.id">{{ choice.label }}</option>
             }

@@ -3,7 +3,7 @@
 -- That skip is a notice, not an error.
 -- @password Password@01
 -- The block stores the scrypt hash of that password.
--- Keep the donations setup in step with packages/product/modules/donations/module.json (version 0.2.1).
+-- Keep the donations setup in step with packages/product/modules/donations/module.json (version 0.14.0).
 -- @organisation demo
 do $seed$
 declare
@@ -39,8 +39,8 @@ begin
   insert into role (tenant_id, key, label, permissions, require_two_step, customised)
   values
     (v_tenant, 'admin', 'Administrator', array['*']::text[], false, true),
-    (v_tenant, 'finance', 'Finance', array['record:donor:*', 'record:donation:*', 'record:donation:transition:*', 'record:donation:action:*', 'payments:create', 'payments:confirm', 'money:accounts:read', 'people:read']::text[], false, false),
-    (v_tenant, 'viewer', 'Viewer', array['record:donor:read', 'record:donation:read', 'people:read']::text[], false, false)
+    (v_tenant, 'finance', 'Donations Manager', array['record:donor:*', 'record:donation:*', 'record:donation:transition:*', 'record:donation:action:*', 'payments:create', 'payments:confirm', 'money:accounts:read', 'people:read']::text[], false, false),
+    (v_tenant, 'viewer', 'Donations Viewer', array['record:donor:read', 'record:donation:read', 'people:read']::text[], false, false)
   on conflict (tenant_id, key) do nothing;
   get diagnostics v_count = row_count;
   if v_count < 3 then
@@ -76,7 +76,7 @@ begin
   -- Turn on Donations at the version shipped with this seed.
   -- An existing module row is skipped and reported.
   insert into tenant_module (tenant_id, module_key, module_version)
-  values (v_tenant, 'donations', '0.2.1')
+  values (v_tenant, 'donations', '0.14.0')
   on conflict (tenant_id, module_key) do nothing;
   get diagnostics v_count = row_count;
   if v_count = 0 then

@@ -15,7 +15,7 @@ export interface FileTransfer {
 
 /** CSV imports from upload to the failed-rows file. */
 export interface ImportRuns {
-  upload(ctx: TenantContext, typeKey: string, body: UploadInput['body'], name: string): Promise<ImportView>;
+  upload(ctx: TenantContext, typeKey: string, body: UploadInput['body'], name: string, corrects?: string): Promise<ImportView>;
   get(ctx: TenantContext, id: string): Promise<ImportView>;
   setMapping(ctx: TenantContext, id: string, input: MappingInput): Promise<ImportView>;
   check(ctx: TenantContext, id: string): Promise<CheckResult>;

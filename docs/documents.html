@@ -485,7 +485,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <p><strong>Records.</strong> A generic record engine. Fields: text, long text, rich text, email, phone, number, money, date, choice, links to other records, files and photos, location, signature, calculated and copied fields, state-driven show and lock, and encrypted sensitive fields (masked without permission). Lists with search, filters, cards or table, &quot;Assigned to me&quot; and &quot;Shared with me&quot;. Share a record with a person or role (view or edit, optional end date). Pin a list to your Home. Bulk edit or share the selection or everything matching the filter. Import a CSV (10 MB, 20,000 rows; map columns, create or update, download failed rows). Export (large ones run in the background). Change history per record and an organisation audit log.</p>
 <p><strong>Workflows and automation.</strong> Named steps that can require fields or refuse themselves. A step needing approval waits in Inbox until enough different people approve; the requester cannot approve their own request; a changed record needs the decision again. Record actions appear by role and state. Automations start on record changes using message templates. Background jobs (Waiting, Running, Done, Failed, Cancelled) show failed rows and can be cancelled.</p>
 <p><strong>Money and receipts.</strong> A double-entry ledger that refuses unbalanced journals. Posting rules say which record and status posts where. A financial year starting in a chosen month (April default); a closed year changes only by reopening with a recorded reason. Receipt series are gap-free, restart each year, are never reused, and a void keeps its number. Each receipt keeps the issuer details of that day. A public receipt link needs no account and can be revoked. UPI is the default payment method (pending until matched or confirmed). <strong>Server only:</strong> Razorpay and Cashfree can be saved per organisation with encrypted secrets; there is no gateway setup screen.</p>
-<p><strong>Donations module.</strong> Donors and donations numbered per financial year (<code>DON/2026-27/00001</code>). Choosing a donor copies name, email, phone and PAN. Workflow Raised, then Paid or Cancelled; Mark as paid takes the method and a payment date not in the future. Methods: UPI, cash, bank transfer, cheque, online gateway. Amount, fee (never above the donation) and net. A paid donation posts to Bank or Cash and Donations received and issues a numbered acknowledgement. Thank-you and reminder messages, a summary and a register.</p>
+<p><strong>Donations module.</strong> Donors and donations numbered per financial year (<code>DON/2026-27/00001</code>). Choosing a donor copies name, email, phone and PAN. Workflow Pending, then Paid or Cancelled; Mark as paid takes the method and a payment date not in the future. Methods: UPI, cash, bank transfer, cheque, online gateway. Amount, fee (never above the donation) and net. A paid donation posts to Bank or Cash and Donations received and issues a numbered acknowledgement. Thank-you and reminder messages, a summary and a register.</p>
 <p><strong>Organisation setup.</strong> An operator onboards an approved NGO from one validated, retry-safe request. Identity, registrations (80G, 12A, FCRA), logo (1 MB), authorised signatory, a setup checklist, storage quota and API limit. Lifecycle by an operator: Active, Suspended, Closed (permanent, data kept). Nothing here deletes records.</p>
 <p><strong>Builder.</strong> Drafts until published; history restores an older version as the newest; publishing never alters historical records. Definitions: record types, workflows, list views, record groups, pages, actions, automations and templates, posting and receipt rules, scripts, theme and layout, translations, roles and an access map, and modules. A module definition keeps the organisation&#39;s edits as a patch so product updates still arrive. A data migrator loads CSV exports of an earlier system and keeps each old id.</p>
 <p><strong>Override scripts.</strong> Logic at defined moments (before save, validate, after save, workflow guard, custom button). A script only proposes changes; the platform checks and applies them in the same save or not at all. Limits: 20 proposals per run, 50 per save, five levels of nested saves. Journals must balance, use declared accounts and fall in an open year. A script cannot issue or change receipts, reverse entries, open or close a year, or delete records. A trial run changes nothing. <strong>Server only:</strong> proposed actions are not shown on the Builder screen. <strong>Described, not built:</strong> calculated fields, scheduled jobs, report shaping and payment matching as script moments.</p>
@@ -499,7 +499,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <p>What is planned or open (this section was the standalone <code>roadmap.md</code>). Built behaviour is in <code>docs/documents.html#architecture</code> and <code>user-guide.html</code>. The full text of the plans this page condenses is kept in <code>docs/deleted/plans/ngo-release-2-build-blocks.md</code> and <code>docs/deleted/plans/pwa-plan.md</code>. The backend block status (section 5.1, read by tests) stays in <code>plans/ngo-backend-enhancement-plan.md</code>.</p>
 <h4 id="product-brief--81-product-100-eight-modules-as-configuration">8.1 Product 1.0.0: eight modules as configuration</h4>
 <p><strong>Status.</strong> Written as definition packages under <code>packages/product/modules/</code>. No engine code changed. Each package passes the schema checks and the publish-time cross-reference rules as a set. Not yet loaded into a running tenant or exercised in the app; that is the next step.</p>
-<p><strong>Shipping.</strong> A package reaches an organisation only when its folder is named in <code>SHIPPED_MODULES</code> (see <code>docs/documents.html#deployment</code>). The default is still <code>donations</code>, so nothing new goes live until that variable is changed.</p>
+<p><strong>Shipping.</strong> A package reaches an organisation only when its folder is named in <code>SHIPPED_MODULES</code> (see <code>docs/documents.html#deployment</code>). There is no default: nothing goes live until that variable names it. Donations needs members, so name both, as <code>.env.example</code> does: <code>members,donations</code>.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -1104,7 +1104,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <td>The deploy step with <code>--reencrypt-sensitive-fields</code> (section 8.5)</td>
 </tr>
 </tbody></table></div>
-<p><strong>The deploy step runs once per release, before the new version starts</strong> (<code>packages/platform/src/prepare-deployment.ts</code>, wired by <code>packages/platform/src/composition/deployment.ts</code>). It applies pending migrations, publishes the platform package (<code>packages/platform/</code>), re-applies each organisation&#39;s changes onto a changed platform definition, creates missing member profiles, and publishes the shipped modules named in <code>SHIPPED_MODULES</code> (comma-separated folders under <code>packages/product/modules/</code>; default <code>donations</code>, empty for none). It reads <code>OWNER_DATABASE_URL</code> and <code>SHIPPED_MODULES</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA. It does not read <code>TOKEN_SECRET</code>. <code>npm run fields:reencrypt</code> also reads <code>ENCRYPTION_KEY</code>. Running it again changes nothing. Last, it builds the managed record indexes, which only the owner can build (<code>CREATE INDEX CONCURRENTLY</code>); a build that fails is logged with the <code>index.build_failed</code> alert and does not fail the step. <code>npm run indexes:build</code> (<code>dist/deploy.js --managed-indexes-only</code>) runs only that part. Between deploys, the deploy repository's <code>.github/workflows/managed-indexes.yml</code> runs it by hand with the release named by the target's <code>current/&lt;target&gt;</code> tag; a run on <code>prod</code> waits for the prod reviewer. Nothing runs it on a schedule. That run exits 0 when every index built or there was nothing to do, 3 when at least one build (or the run itself) failed, and 1 when the database cannot be reached, so a failed build fails that run. Organisations whose changes no longer fit a new platform definition keep their version and are logged as a warning. Run one copy at a time.</p>
+<p><strong>The deploy step runs once per release, before the new version starts</strong> (<code>packages/platform/src/prepare-deployment.ts</code>, wired by <code>packages/platform/src/composition/deployment.ts</code>). It applies pending migrations, publishes the platform package (<code>packages/platform/</code>), re-applies each organisation&#39;s changes onto a changed platform definition, creates missing member profiles, and publishes the shipped modules named in <code>SHIPPED_MODULES</code> (comma-separated folders under <code>packages/product/modules/</code>; no default, so unset or empty publishes none; name <code>members,donations</code> to ship donations, which needs members). It reads <code>OWNER_DATABASE_URL</code> and <code>SHIPPED_MODULES</code>. Set <code>DB_CA_CERT</code> when that database presents a private CA. It does not read <code>TOKEN_SECRET</code>. <code>npm run fields:reencrypt</code> also reads <code>ENCRYPTION_KEY</code>. Running it again changes nothing. Last, it builds the managed record indexes, which only the owner can build (<code>CREATE INDEX CONCURRENTLY</code>); a build that fails is logged with the <code>index.build_failed</code> alert and does not fail the step. <code>npm run indexes:build</code> (<code>dist/deploy.js --managed-indexes-only</code>) runs only that part. Between deploys, the deploy repository's <code>.github/workflows/managed-indexes.yml</code> runs it by hand with the release named by the target's <code>current/&lt;target&gt;</code> tag; a run on <code>prod</code> waits for the prod reviewer. Nothing runs it on a schedule. That run exits 0 when every index built or there was nothing to do, 3 when at least one build (or the run itself) failed, and 1 when the database cannot be reached, so a failed build fails that run. Organisations whose changes no longer fit a new platform definition keep their version and are logged as a warning. Run one copy at a time.</p>
 <p><strong>Process start does no deploy work.</strong> It does not migrate, publish or walk organisations, so a second instance starts as fast as the first. It stops with exit code 1 and a <code>Start-up failed</code> log entry naming the deploy step if either check fails: every file in <code>packages/platform/migrations/</code> is recorded in <code>kysely_migration</code> and no recorded migration is unknown to this version; each platform definition is published at the checksum of the files in this version.</p>
 <p><strong>App Engine order.</strong> Build (<code>npm run build:server</code>, <code>npm run web:build</code>), run <code>npm run deploy:prepare</code> from the build machine or CI with the production <code>OWNER_DATABASE_URL</code>, then <code>gcloud app deploy</code>. Migrations must stay compatible with the version still serving: add before use, drop in a later release. If the deploy step fails, do not deploy; a failed migration file rolls back, so the serving version keeps its schema.</p>
 <ul>
@@ -1530,7 +1530,7 @@ footer { max-width: 1360px; margin: 0 auto; padding: 4px 24px 40px; color: var(-
 <p>Contents today:</p>
 <ul>
 <li><code>platform/</code> (key <code>platform</code>, 0.1.0): <code>person.recordType.json</code> (one profile per member, linked by <code>userId</code>; name and email stay on the account) and <code>people.listView.json</code>.</li>
-<li><code>modules/donations/</code> (key <code>donations</code>, 0.2.1): donor and donation record types, the donation workflow, thank-you and reminder templates, a posting rule and a receipt rule, a thank-you automation, list views, the Fundraising group, the actions Send reminder, Pay now and Print receipt, rollups on the donor and unique PAN. Enabling it also creates the Finance and Viewer roles (both with <code>people:read</code>), the bank, cash and donation-income accounts, an opening-funds equity account for a data migration&#39;s opening balances, and the donation receipt series.</li>
+<li><code>modules/donations/</code> (key <code>donations</code>, 0.12.0): donor and donation record types, the donation workflow (a new donation starts Pending), thank-you, reminder and pending-summary templates, a posting rule and a receipt rule, a thank-you automation, a weekly automation that emails each donor a summary of their pending donations every Saturday at 04:00 UTC, list views, the Fundraising group, the actions Send reminder, Pay now and Print receipt, rollups on the donor and unique PAN. Enabling it also creates the Finance and Viewer roles (both with <code>people:read</code>), the bank, cash and donation-income accounts, an opening-funds equity account for a data migration&#39;s opening balances, and the donation receipt series.</li>
 </ul>
 <p><strong>Leave <code>platform/</code> at the product root.</strong> Moving it under <code>modules/</code> without code changes stops the deploy step and the server. Moving it and repointing the deploy step and start-up check boots, but the Builder then lists Platform as an optional module: enabling and disabling it copy and retire organisation copies while the shared base keeps People working, and the module screen tracks a version separate from the one the deploy step reapplies.</p>
 <h4 id="architecture--54-layers-base-organisation-copy-patch">5.4 Layers: base, organisation copy, patch</h4>
@@ -2608,8 +2608,9 @@ consent_event, erasure_request
   cells: { key: string; label: string; value: string }[]; actions: { id: string; label: string }[] }
 </code></pre>
 <h4 id="architecture--109-installable-app">10.9 Installable app</h4>
-<p><code>@angular/service-worker</code> prefetches the shell (<code>index.html</code>, JS, CSS, icon font) and caches lazy chunks lazily, with <strong>no data groups</strong>, so <code>/api/**</code> is never cached. <code>public/manifest.webmanifest</code> with locally generated icons (<code>apps/onengo/web/scripts/make-app-icons.mjs</code>). An organisation install uses <code>organisationManifest</code>: the name is the organisation display name, <code>start_url</code> is <code>/o/&lt;code&gt;/sign-in</code>, and the icons are square PNGs of its logo (<code>squareInstallIcon</code>, served from <code>/api/auth/organisations/&lt;code&gt;/icon/&lt;size&gt;</code>) or the shared heart when it has none. The icon response is cacheable (<code>public, max-age=86400</code>); the version query changes when the logo changes. The server serves <code>index.html</code>, <code>ngsw-worker.js</code>, <code>ngsw.json</code> and the manifest with <code>cache-control: no-cache</code> and hashed assets with a long cache. An update prompt (&quot;A new version is ready — Reload&quot;) and an offline banner (the last list stays visible; saves are disabled).</p>
+<p><code>@angular/service-worker</code> prefetches the shell (<code>index.html</code>, JS, CSS, icon font) and caches lazy chunks lazily, with <strong>no data groups</strong>, so <code>/api/**</code> is never cached. <code>public/manifest.webmanifest</code> with locally generated icons (<code>apps/onengo/web/scripts/make-app-icons.mjs</code>). An organisation install uses <code>organisationManifest</code>: the name is the organisation display name, <code>start_url</code> is <code>/o/&lt;code&gt;/sign-in</code>, and the icons are square PNGs of its logo (<code>squareInstallIcon</code>, served from <code>/api/auth/organisations/&lt;code&gt;/icon/&lt;size&gt;</code>) or the OneNGO mark when it has none. The manifest lists 192, 256, 384 and 512 <code>any</code> icons, a 180 icon for iOS, and a separate full-bleed <code>maskable</code> 512 icon (<code>?p=maskable</code>: the logo kept inside the central 56%, so no mask cuts it); a different image never shares an address with an <code>any</code> icon. It also carries <code>description</code>, <code>lang</code> and <code>display_override</code>. The manifest and icon routes have their own per-address budget (<code>installAssetLimit</code>, 120 a minute) and no response floor, because a browser fetches the manifest and every icon together; the identity lookup keeps the tight 20 a minute. The shell points <code>&lt;link rel=&quot;manifest&quot;&gt;</code> at the signed-in organisation (<code>pointManifest</code>), and removes it when there is none, so Install app in Settings always installs the organisation the person is signed in to. The browser tab icon is always the neutral OneNGO mark (<code>icons/icon-192.png</code>) on every page, for every organisation. WebP logos are decoded with sharp; PNG and JPEG with the built-in decoders. The icon response is cacheable (<code>public, max-age=86400</code>); the version query changes when the logo changes. The server serves <code>index.html</code>, <code>ngsw-worker.js</code>, <code>ngsw.json</code> and the manifest with <code>cache-control: no-cache</code> and hashed assets with a long cache. An update prompt (&quot;A new version is ready — Reload&quot;) and an offline banner (the last list stays visible; saves are disabled).</p>
 <p><strong>Known bug (2026-11-03).</strong> Windows Chrome installs a generated letter instead of that square logo. The icon endpoint returns a valid square PNG, including after <code>Cache-Control: no-store</code> was removed and the icon URL was revised, and removing the installed app and installing it again still shows the letter. See the installable-app section of <code>docs/documents.html#ui-design</code>.</p>
+<p><strong>Fix applied, not yet confirmed in Windows Chrome (2026-12-08).</strong> The manifest and icons shared the 20-a-minute code-lookup limit, and Chrome fetches all of them at install, so a refused icon was a plausible cause of the letter. They now have their own budget, a 256 and a 384 icon, and a separate maskable icon (icon revision 4). Tests cover a burst of manifest and icon fetches that the code-lookup limit would have refused. The install dialog itself cannot be driven by the test suite: confirm on Windows Chrome with a real install (DevTools, Application, Manifest, and Network for any non-200 icon). If the letter remains, treat it as a Chrome limitation.</p>
 <h4 id="architecture--1010-address-contracts">10.10 Address contracts</h4>
 <div class="tw"><table>
 <thead>
@@ -4344,7 +4345,7 @@ consent_event, erasure_request
 <li><strong>The <code>upi</code> account needs its UPI ID.</strong> Installing Donations now creates the money account <code>upi</code> on <code>BANK</code>; an organisation that installed Donations earlier does not get it. Someone with <code>money:accounts:manage</code> sets the UPI ID with Edit on the Money page before a UPI link can be built.</li>
 <li><strong>The Pay now account key stays <code>upi</code>.</strong> It is only a key, kept so that existing links and settings keep working. The account can be a bank of any name; the Pay now action lets the donor-facing team choose which UPI account to use.</li>
 <li><strong>No year-end closing entries.</strong> Income and expenses restart on the first day of each financial year in reports. The trial balance shows earlier years&#39; result as one line, <code>Surplus from earlier years</code>.</li>
-<li><strong>Modules ship by configuration.</strong> Only <code>donations</code> is on by default. Expenses, earnings and members go live when named in <code>SHIPPED_MODULES</code>.</li>
+<li><strong>Modules ship by configuration.</strong> Nothing is published by default; the deploy step publishes only the modules <code>SHIPPED_MODULES</code> names, such as <code>members</code> and <code>donations</code>. Expenses and earnings go live when named in <code>SHIPPED_MODULES</code>.</li>
 </ul>
 <p>Built from the definition packages in <code>packages/product/modules/</code> (donations, expenses, earnings, members, physical-assets), <code>packages/platform/src/domain/accounts/money-account-service.ts</code>, <code>packages/platform/src/domain/payments/payment-service.ts</code> and <code>docs/documents.html#architecture</code> sections 7.1 to 7.4. The worked example uses made-up figures.</p>
 <h3 id="architecture--appendix-d-connector-runtime-low-level-design">Appendix D. Connector runtime (low-level design)</h3>
@@ -5175,6 +5176,10 @@ interface PeopleMapping {
 <td>Body is either <code>{ targets: [...] }</code> (unchanged, now with optional <code>persons</code>, <code>files</code>) or <code>{ kind: &#39;people&#39;, people: {...} }</code>. Response is the profile view. 422 carries <code>FieldIssue[]</code> with paths such as <code>/people/roles/map/Admin</code>.</td>
 </tr>
 <tr>
+<td><code>POST /api/migrations/:id/sources/:sourceId/file</code></td>
+<td>Raw body and <code>x-file-name</code>, like <code>…/sources</code>. Puts a corrected CSV in the file’s place: same id, position and mapping. 422 when the new file lacks a column the mapping uses (named in the issues), 409 when another file has its name or the migration is running or done. Answers the profile view.</td>
+</tr>
+<tr>
 <td><code>POST /api/migrations/:id/attachments</code></td>
 <td>Raw body (like <code>…/sources</code>), <code>x-file-name</code> is the URI-encoded relative path. 201 <code>{ count, bytes }</code>. Refuses a running profile, a duplicate path, a path with <code>..</code>, files over their limit, and a 5,001st attachment.</td>
 </tr>
@@ -5188,7 +5193,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td><code>POST /api/migrations/:id/purge</code></td>
-<td>Deletes source CSVs and attachments, empties column samples, clears failed-row cells, sets <code>purged_at</code>. Refuses a running profile. Returns the profile view.</td>
+<td>Permanently deletes source CSVs and attachments, empties column samples, clears failed-row cells and reasons, the check&#39;s problems and warning samples and the failed-row lines of the run log, sets <code>purged_at</code>. Only for a Done profile (409 otherwise). Returns the profile view.</td>
 </tr>
 <tr>
 <td><code>GET /api/migrations/:id</code></td>
@@ -5215,7 +5220,7 @@ interface PeopleMapping {
 </li>
 <li><strong>Order:</strong> people files show first; the existing reason text explains the dependency.</li>
 <li><strong>Check:</strong> a summary per kind and a &quot;Warnings&quot; list grouped by kind (&quot;12 legacy users in donations.csv are not in people.csv: U-17, U-22 …&quot;, &quot;3 files not uploaded&quot;). Blocking problems stay in the problems list and block Run as today.</li>
-<li><strong>Run and result:</strong> people counts read &quot;added / already here&quot;; a &quot;Delete source files and failed-row data&quot; button (confirm) calls purge; once purged, the failed-rows links say the data was deleted.</li>
+<li><strong>Run and result:</strong> people counts read &quot;added / already here&quot;; once the migration is Done, a &quot;Delete migration data permanently&quot; button (confirm) calls purge; once purged, the failed-rows links say the data was deleted.</li>
 <li><strong>Strings:</strong> new keys under <code>ui.admin.migration.*</code> in <code>packages/product/locale/en.admin.json</code>, and the same keys in <code>packages/product/locale/untranslated.json</code> as the repo does today (about 100 existing migration keys sit there). No new dependency.</li>
 </ul>
 <p><strong>Wireframe</strong> <code>docs/deleted/wireframes/data-migrator.html</code>: add steps to the <code>STEPS</code> list for <code>files</code> with the attachments panel, <code>map-people</code>, <code>map-donors</code> with a person field and a file field, <code>check</code> with warnings, and <code>result</code> with the purge action. Redraw the stepper note to say the six steps are unchanged.</p>
@@ -5245,7 +5250,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td>PII in uploaded sources</td>
-<td>People files hold names and emails; record files may hold PAN and similar. Today the CSV is kept forever (C2). M2 adds purge, an automatic purge 30 days after a finished or failed run (via the existing file clean-up tick in <code>composition/scheduler.ts</code>; confirm cadence), and <code>purged_at</code>.</td>
+<td>People files hold names and emails; record files may hold PAN and similar. Today the CSV is kept forever (C2). M2 adds a purge that the administrator starts with a button once the migration is Done, and <code>purged_at</code>. Nothing purges by itself: an automatic purge 30 days after a run was first built, then removed.</td>
 </tr>
 <tr>
 <td>Samples and failed cells</td>
@@ -5324,7 +5329,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td>M2</td>
-<td>Retention and redaction: migration <code>009</code>, <code>FileService.remove</code> for unlinked files, <code>POST /purge</code>, auto-purge after 30 days, sample and failed-cell redaction for sensitive columns, audit on <code>failed.csv</code> download</td>
+<td>Retention and redaction: migration <code>009</code>, <code>FileService.remove</code> for unlinked files, <code>POST /purge</code>, a manual purge after Done (no automatic purge), sample and failed-cell redaction for sensitive columns, audit on <code>failed.csv</code> download</td>
 <td>3 d</td>
 <td>—</td>
 <td>After purge the CSVs are gone from the store and <code>file_object</code>, samples and cells are empty, a sensitive value is in none of the stored places, and the result screen offers Delete</td>
@@ -5442,7 +5447,7 @@ interface PeopleMapping {
 <li><strong>R3 Disabled-account wording.</strong> A run reveals &quot;cannot be added&quot; for globally disabled accounts, one per row. Accept (it matches <code>PeopleService.add</code>), or make the wording identical to other generic failures.</li>
 <li><strong>R4 Two-step enrolment.</strong> A role with <code>require_two_step</code> cannot be given to anyone without a prior session, for manual add as well as migration (C7). A real enrolment path (an admin-initiated enrolment link, or letting an unenrolled person reach Settings) is a separate decision.</li>
 <li><strong>R5 History.</strong> Is a read-only &quot;Imported history&quot; display wanted? The recommended pattern is a field the type declares. A first-class feature is a product change.</li>
-<li><strong>R6 Retention period.</strong> 30 days to auto-purge sources is my proposal. Legal or donor-data rules may need a different value or a per-organisation setting.</li>
+<li><strong>R6 Retention period.</strong> Decided: no automatic purge. The administrator deletes the migration data with a button once the migration is Done. Legal or donor-data rules may still need a retention limit later.</li>
 <li><strong>R7 Legacy ids as personal data.</strong> If a legacy id is an email or a national id, should erasure remove its mapping rows? Needs a decision and a look at the erasure flow.</li>
 <li><strong>R8 Attachment ownership.</strong> Only the uploader can link an unlinked file. Is it acceptable that only the person who uploaded can run the profile, or should linking be extended for migration? Extending <code>linkRecordFiles</code> touches the core save.</li>
 <li><strong>R9 Account-import path.</strong> I did not check whether chart-of-accounts, funds or fiscal years can be created by an existing API. If they can, a &quot;setup&quot; kind could be planned; otherwise they stay out.</li>
@@ -5454,8 +5459,8 @@ interface PeopleMapping {
 <ul>
 <li><strong>Warning kinds.</strong> Check warnings are <code>MigrationWarning { kind, sourceId, fileName, count, column?, target?, samples }</code> with these kinds: <code>unresolved-legacy-users</code>, <code>missing-attachments</code>, <code>optional-target-left-out</code>, <code>storage-over-quota</code>, <code>script-effects-suppressed</code>, <code>already-members</code>, <code>duplicate-email</code>, <code>roles-skipped-suspended</code>. Unresolved users and missing files carry the <code>column</code> and at most five samples; an optional target the run would leave out carries the <code>target</code> key and at most five rows with the reason, and the run counts those rows as warned.</li>
 <li><strong>Guards</strong> (<code>application/migration/guards.ts</code>). A posting or receipt rule on the starting state blocks, also for a parallel workflow without <code>startsWhen</code>. Scripts: after M0 a <code>notify</code> or <code>connector.call</code> script only warns (<code>script-effects-suppressed</code>), but a save-hook script allowed <code>ledger.propose</code> blocks, because a quiet save does not stop proposed journals and Check cannot know which rows would propose one.</li>
-<li><strong>Purge rules.</strong> <code>POST /api/migrations/:id/purge</code> soft-deletes the source <code>file_object</code> rows and deletes unlinked attachments with their bytes (files a record holds stay with the record), blanks samples, clears failed-row cells, stamps <code>purged_at</code> on sources and profile, and audits <code>migration.purged</code>. A profile with a purged file cannot be checked or run until that file is removed and uploaded again; <code>failed.csv</code> of a purged file answers 409. Repeating a purge only purges what was uploaded since. Downloading <code>failed.csv</code> is audited as <code>migration.failed_rows_downloaded</code>.</li>
-<li><strong>Automatic purge.</strong> <code>MIGRATION_RETENTION_DAYS = 30</code>; the scheduler queues the <code>migration.purge</code> job for organisations with finished or failed profiles older than that (<code>tenantsWithExpiredData</code>), 20 profiles per batch.</li>
+<li><strong>Purge rules.</strong> <code>POST /api/migrations/:id/purge</code> answers 409 unless the profile is Done. It deletes the stored bytes of the source files (the <code>file_object</code> rows are soft-deleted and keep only name and size) and of unlinked attachments (files a record holds stay with the record), blanks samples, clears the cells and reasons of the run&#39;s <code>job_item</code> rows, empties the check&#39;s problems and warning samples (counts stay), removes the error lines of the run log (a line says they were deleted), stamps <code>purged_at</code> on sources and profile, and audits <code>migration.purged</code>. A done migration is read-only, so purged files are not uploaded again; <code>failed.csv</code> and <code>problems.csv</code> of a purged migration answer 409. Repeating a purge only deletes what was added since. Downloading <code>failed.csv</code> is audited as <code>migration.failed_rows_downloaded</code>.</li>
+<li><strong>No automatic purge.</strong> Nothing deletes migration data by itself. Messages in the check, the failed rows and the log quote the value from the file (not for sensitive or personal fields or legacy ids; an invalid email in a people file is shown), so they are client data until the administrator uses the button. The general job clean-up skips jobs a migration shows, so the purge is the only way they go.</li>
 <li><strong>Upload response.</strong> <code>POST /api/migrations/:id/attachments</code> answers <code>{ count, bytes }</code>, the profile&#39;s totals (as the plan said); the listing answers <code>{ items: [{ id, path, size, mime, usedBy }], total }</code>.</li>
 <li><strong>People mapping limits.</strong> Role separators are <code>;</code> (default), <code>,</code> and <code>|</code>. A fixed role list holds 1 to 50 keys; status lists hold 1 to 100 values each and may not overlap (compared ignoring case). Role map values are an existing role key or <code>null</code>.</li>
 <li><strong>Erasure.</strong> Migration <code>010</code> also creates the <code>SECURITY DEFINER</code> function <code>app_erase_migration_person_key(member)</code>, which deletes a suspended member&#39;s legacy ids in the current organisation (the runtime role has no delete grant). This settles the plan&#39;s open question R7: erasure removes the mapping rows.</li>
@@ -5518,7 +5523,7 @@ interface PeopleMapping {
 <tr>
 <td>9</td>
 <td>Sources and attachments can be deleted; sensitive values are not kept in samples or failed rows</td>
-<td><code>migration-retention.test.ts</code>: &quot;blanks samples of sensitive and personal columns once the mapping is saved, …&quot;; &quot;stores failed rows without the cells of sensitive columns and keeps the rest&quot;; &quot;leaves a sensitive value in no migration_source, job_item or audit row&quot;; &quot;deletes the files, samples and failed cells, and stamps purged_at&quot;; &quot;purges a finished or failed migration 30 days after it finished, and not before&quot;. <code>migration-files.test.ts</code>: &quot;deletes unlinked attachments with their bytes and the rows, and leaves files a record holds&quot;.</td>
+<td><code>migration-retention.test.ts</code>: &quot;blanks samples of sensitive and personal columns once the mapping is saved, …&quot;; &quot;stores failed rows without the cells of sensitive columns and keeps the rest&quot;; &quot;leaves a sensitive value in no migration_source, job_item or audit row&quot;; &quot;deletes the files, samples, failed cells, reasons, problems and log lines, and stamps purged_at&quot;; &quot;is refused until the migration is Done, and deletes nothing before that&quot;; &quot;keeps the data of a done migration however old it is, until the button is used&quot;. <code>migration-files.test.ts</code>: &quot;deletes unlinked attachments with their bytes and the rows, and leaves files a record holds&quot;.</td>
 </tr>
 <tr>
 <td>10</td>
@@ -6012,7 +6017,7 @@ interface PeopleMapping {
 <li>safe-area padding.</li>
 </ul>
 </li>
-<li><strong>Known bug — installed icon (2026-11-03).</strong> The installed shortcut should use the organisation logo when one is set, and the shared heart when it is not. On Windows, Chrome still draws a letter (the first letter of the organisation name) on the shortcut and the taskbar. The icon file itself is a square PNG of the logo, served as <code>image/png</code> with a cacheable response, and a changed icon address still does not replace the letter after the app is removed and installed again. The app name and the sign-in page it opens are unaffected. A WebP logo is not drawn into that square and falls back to the heart.</li>
+<li><strong>Known bug — installed icon (2026-11-03).</strong> The installed shortcut should use the organisation logo when one is set, and the OneNGO mark when it is not. On Windows, Chrome still draws a letter (the first letter of the organisation name) on the shortcut and the taskbar. The icon file itself is a square PNG of the logo, served as <code>image/png</code> with a cacheable response, and a changed icon address still does not replace the letter after the app is removed and installed again. The app name and the sign-in page it opens are unaffected. A fix for the likely cause (the icons shared the code-lookup limit) shipped on 2026-12-08 and is waiting for a real install on Windows Chrome.</li>
 <li><strong>Store apps (later, Capacitor)</strong>:<ul>
 <li>the same build;</li>
 <li>a configurable API address and mobile sign-in with the token in secure storage;</li>
@@ -6266,7 +6271,7 @@ interface PeopleMapping {
 <tr>
 <td><code>SHIPPED_MODULES</code></td>
 <td>no</td>
-<td>Default <code>donations</code></td>
+<td>Folders to publish, comma separated, for example <code>members,donations</code>. No default: unset or empty publishes none</td>
 </tr>
 <tr>
 <td><code>ONENGO_PRODUCT_NAME</code></td>
@@ -7418,7 +7423,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 </tr>
 <tr>
 <td>Shipped content</td>
-<td><code>packages/product</code> (Donations module 0.2.1, schemas, six locales)</td>
+<td><code>packages/product</code> (Donations module 0.12.0, schemas, six locales)</td>
 <td>Installed into organisations at onboarding or from Builder → Modules</td>
 </tr>
 <tr>
@@ -12229,14 +12234,14 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <td>P2</td>
 <td>Pos</td>
 <td>Install app (Chrome, Android, iOS Safari)</td>
-<td>Shown only with an organisation code and not installed; browser prompt, iOS &quot;In Safari, tap Share…&quot;, or general steps; installed app opens <code>/o/&lt;code&gt;/sign-in</code>. Known bug: Windows Chrome letter icon</td>
+<td>Shown only with an organisation code and not installed; browser prompt, iOS &quot;In Safari, tap Share…&quot;, or general steps; installed app opens <code>/o/&lt;code&gt;/sign-in</code>; the page links the signed-in organisation&#39;s manifest (automated: MT-NAV-15). Known bug: Windows Chrome letter icon, fix awaiting a real install</td>
 </tr>
 <tr>
 <td>FT-SET-006</td>
 <td>P2</td>
 <td>Pos</td>
 <td>Manifest</td>
-<td><code>id</code> <code>/o/&lt;code&gt;/</code>, <code>start_url</code> <code>/o/&lt;code&gt;/sign-in</code>, standalone, <code>short_name</code> display name ≤ 12 else code; icons 192/512/180 from logo, else heart; WebP logo falls back to heart</td>
+<td><code>id</code> <code>/o/&lt;code&gt;/</code>, <code>start_url</code> <code>/o/&lt;code&gt;/sign-in</code>, standalone, <code>short_name</code> the display name (never the code); icons 192/512/180 from logo (PNG, JPEG or WebP), else the OneNGO mark</td>
 </tr>
 <tr>
 <td>FT-SET-007</td>
@@ -13663,7 +13668,7 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <td>P1</td>
 <td>Pos</td>
 <td>Deploy with <code>SHIPPED_MODULES</code> unset, <code>donations</code>, empty</td>
-<td>Defaults to Donations; Donations; no modules</td>
+<td>Defaults to no modules; Donations; no modules</td>
 </tr>
 <tr>
 <td>FT-OPS-005</td>
@@ -14953,8 +14958,15 @@ gcloud monitoring dashboards create --project=$project --config-from-file=monito
 <td>MT-NAV-14</td>
 <td>P2</td>
 <td>On a phone, use the browser’s install prompt if it is offered. Open the installed app.</td>
-<td>The installed app reaches the same sign-in and the same organisation. The shortcut icon is a known bug: Windows Chrome shows a letter instead of the organisation logo.</td>
+<td>The installed app reaches the same sign-in and the same organisation. The shortcut icon is a known bug: Windows Chrome shows a letter instead of the organisation logo. A fix is in place and needs this case run on Windows Chrome.</td>
 <td>Not run</td>
+</tr>
+<tr>
+<td>MT-NAV-15</td>
+<td>P2</td>
+<td>Open Settings. Check Install app is listed, then read the manifest the page links.</td>
+<td>Install app is shown. The page links the signed-in organisation&#39;s manifest, which names it, opens <code>/o/&lt;code&gt;/sign-in</code>, and lists icons that all load as PNG, including a maskable one.</td>
+<td>Automated (<code>shell.spec.ts</code>)</td>
 </tr>
 </tbody></table></div>
 <h5 id="testing--11-administration-and-account">11. Administration and account</h5>

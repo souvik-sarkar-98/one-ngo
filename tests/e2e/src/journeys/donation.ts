@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, type APIRequestContext, type APIResponse, type Locator, type Page } from '@playwright/test';
 import { label } from '../catalogue.js';
 import { dayLabel } from '../records.js';
+import { phoneFor } from './data.js';
 
 /** Functional plan section 34.1, the ids in these journeys that are also release smoke. */
 const SMOKE = new Set(['FT-REC-109', 'FT-DON-020', 'FT-DON-026', 'FT-DON-035', 'FT-DON-037', 'FT-DON-040', 'FT-FIN-028']);
@@ -163,6 +164,35 @@ export async function findRecords(api: APIRequestContext, type: string, search: 
   const res = await api.post(`/api/records/${type}/query`, { data: { search, limit: 50 } });
   expect(res.status(), `query ${type} "${search}"`).toBe(200);
   return ((await res.json()) as { items: RecordView[] }).items.filter(match);
+}
+
+/**
+ * The donor copy of an existing login, made the way the product makes one: a member record links the
+ * login, and the donor record follows from the outbox, so this waits for it. Returns the donor, whose
+ * donorType is `member` and whose email and name come from the member.
+ */
+export async function memberDonorFor(admin: APIRequestContext, userId: string, email: string): Promise<RecordView> {
+  const member = await createRecordApi(admin, 'member', { login: userId, phone: phoneFor(7, Date.now()), addressLine1: '5 Park Road', city: 'Mysuru' });
+  let donor: RecordView | undefined;
+  await expect
+    .poll(
+      async () => {
+        donor = (await findRecords(admin, 'donor', email, (r) => r.data.member === member.id))[0];
+        return donor !== undefined;
+      },
+      { message: `the donor copy of ${email}`, timeout: 30_000 },
+    )
+    .toBe(true);
+  return donor!;
+}
+
+/** A new person who is a member and a donor, invited with no mail. Returns the donor copy. */
+export async function addMemberDonor(admin: APIRequestContext, tag: string): Promise<RecordView> {
+  const email = `${tag.toLowerCase()}@riverbank.example`;
+  const added = await admin.post('/api/admin/people', { data: { email, displayName: `E2E ${tag}`, roles: [], invite: false } });
+  expect(added.ok(), `add ${email}`).toBeTruthy();
+  const { userId } = (await added.json()) as { userId: string };
+  return memberDonorFor(admin, userId, email);
 }
 
 export function refused(res: APIResponse): boolean {

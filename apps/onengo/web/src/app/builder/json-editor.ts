@@ -12,7 +12,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   imports: [TranslatePipe],
   template: `
     <label for="builder-json">{{ 'ui.builder.definition' | t }}</label>
-    <textarea id="builder-json" class="code" spellcheck="false" [readOnly]="readOnly()" [value]="text()" (input)="onInput($any($event.target).value)"></textarea>
+    <textarea [placeholder]="'ui.placeholder.enterJSON' | t" id="builder-json" class="code" spellcheck="false" [readOnly]="readOnly()" [value]="text()" (input)="onInput($any($event.target).value)"></textarea>
     @if (problem()) { <div class="error" role="alert">{{ problem() }}</div> }
   `,
 })

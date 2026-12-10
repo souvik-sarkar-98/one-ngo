@@ -7,11 +7,12 @@
   "titleField": "name",
   "numbering": { "sequence": "asset", "format": "AST/{seq:5}", "reset": "never" },
   "fields": [
-    { "key": "name", "label": "Asset name", "type": "text", "required": true, "maxLength": 200, "searchable": true },
+    { "key": "name", "label": "Asset name", "type": "text", "required": true, "maxLength": 200, "searchable": true, "placeholder": "Enter asset name" },
     {
       "key": "assetClass",
       "label": "Type",
       "type": "choice",
+      "placeholder": "Select asset type",
       "required": true,
       "choices": [
         { "value": "furniture", "label": "Furniture" },
@@ -21,25 +22,26 @@
         { "value": "other", "label": "Other" }
       ]
     },
-    { "key": "description", "label": "Description", "type": "longText", "maxLength": 2000 },
-    { "key": "serialNumber", "label": "Serial or registration number", "type": "text", "maxLength": 100, "searchable": true },
-    { "key": "purchasedOn", "label": "Purchased on", "type": "date", "required": true },
-    { "key": "cost", "label": "Purchase cost", "type": "money", "required": true, "min": 0 },
-    { "key": "supplier", "label": "Supplier", "type": "text", "maxLength": 200 },
+    { "key": "description", "label": "Description", "type": "longText", "maxLength": 2000, "placeholder": "Enter description" },
+    { "key": "serialNumber", "label": "Serial or registration number", "type": "text", "maxLength": 100, "searchable": true, "placeholder": "Enter serial or registration number" },
+    { "key": "purchasedOn", "label": "Purchased on", "type": "date", "required": true, "placeholder": "Select purchase date" },
+    { "key": "cost", "label": "Purchase cost", "type": "money", "required": true, "min": 0, "placeholder": "Enter purchase cost" },
+    { "key": "supplier", "label": "Supplier", "type": "text", "maxLength": 200, "placeholder": "Enter supplier name" },
     { "key": "invoice", "label": "Invoice", "type": "file", "accept": ["image", "pdf"], "maxSizeMb": 5 },
-    { "key": "location", "label": "Location", "type": "text", "maxLength": 200, "searchable": true },
-    { "key": "custodian", "label": "Custodian", "type": "person", "help": "The person responsible for the asset" },
+    { "key": "location", "label": "Location", "type": "text", "maxLength": 200, "searchable": true, "placeholder": "Enter where the asset is kept" },
+    { "key": "custodian", "label": "Custodian", "type": "person", "help": "The person responsible for the asset", "placeholder": "Select custodian" },
     {
       "key": "condition",
       "label": "Condition",
       "type": "choice",
+      "placeholder": "Select condition",
       "choices": [
         { "value": "good", "label": "Good" },
         { "value": "fair", "label": "Fair" },
         { "value": "poor", "label": "Poor" }
       ]
     },
-    { "key": "disposedOn", "label": "Disposed on", "type": "date", "visibleWhen": "status == 'disposed'" },
-    { "key": "disposalNote", "label": "Disposal note", "type": "longText", "visibleWhen": "status == 'disposed'" }
+    { "key": "disposedOn", "label": "Disposed on", "type": "date", "visibleWhen": "status == 'disposed'", "placeholder": "Select disposal date" },
+    { "key": "disposalNote", "label": "Disposal note", "type": "longText", "visibleWhen": "status == 'disposed'", "placeholder": "Enter disposal note" }
   ]
 }

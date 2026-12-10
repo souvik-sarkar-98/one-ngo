@@ -1,15 +1,16 @@
 import { Component, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Btn, PageFrame } from '@onengo/web-kit';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
 import { accountSubtitle } from '../../core/money/statement';
 import { TranslatePipe } from '../../services/i18n';
+import { DateInput } from '../../ui/date-input';
 import { ScreenHeading } from '../../ui/screen-heading';
 import { StatementStore } from './statement-store';
 
 /** An account's statement (`/accounts/:key/statement`): money in and out between two days, with the balance after each line. */
 @Component({
   selector: 'app-account-statement',
-  imports: [PageFrame, ScreenHeading, TranslatePipe, Btn, RouterLink],
+  imports: [LoadingState, PageFrame, ScreenHeading, TranslatePipe, Btn, RouterLink, DateInput],
   providers: [StatementStore],
   styleUrls: ['../../admin/admin.css', './statement.css'],
   template: `
@@ -27,11 +28,11 @@ import { StatementStore } from './statement-store';
       <form class="statement__range" (submit)="$event.preventDefault(); store.show()">
         <label>
           <span>{{ 'ui.money.fromDate' | t }}</span>
-          <input type="date" name="from" data-testid="statement-from" [value]="store.from()" (input)="store.from.set($any($event.target).value)" />
+          <app-date-input name="from" testId="statement-from" [placeholder]="'ui.placeholder.selectStartDate' | t" [value]="store.from()" (valueChange)="store.from.set($event)" />
         </label>
         <label>
           <span>{{ 'ui.money.toDate' | t }}</span>
-          <input type="date" name="to" data-testid="statement-to" [value]="store.to()" (input)="store.to.set($any($event.target).value)" />
+          <app-date-input name="to" testId="statement-to" [placeholder]="'ui.placeholder.selectEndDate' | t" [value]="store.to()" (valueChange)="store.to.set($event)" />
         </label>
         <button appBtn="primary" type="submit" data-testid="statement-show" [disabled]="store.loading()">{{ 'ui.money.show' | t }}</button>
       </form>
@@ -75,6 +76,9 @@ import { StatementStore } from './statement-store';
                     @if (r.link; as l) {
                       <a class="statement__source" [routerLink]="['/records', l.type]" [queryParams]="{ id: l.id }">{{ r.reference ?? ('ui.money.openRecord' | t) }}</a>
                     }
+                    @if (r.evidenceFileId; as fileId) {
+                      <button appBtn="" type="button" class="statement__source" data-testid="statement-evidence" (click)="store.downloadEvidence(fileId)">{{ 'ui.money.viewEvidence' | t }}</button>
+                    }
                   </td>
                   <td class="statement__num">{{ r.moneyIn }}</td>
                   <td class="statement__num">{{ r.moneyOut }}</td>
@@ -92,7 +96,7 @@ import { StatementStore } from './statement-store';
           <button appBtn="" type="button" data-testid="statement-more" [disabled]="store.loading()" (click)="store.more()">{{ 'ui.money.loadMore' | t }}</button>
         }
       } @else if (store.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       }
     </app-page-frame>
   `,

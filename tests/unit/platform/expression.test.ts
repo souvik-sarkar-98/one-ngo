@@ -68,6 +68,40 @@ describe('expression language', () => {
     expect(() => run('1 / 0')).toThrow(/Division by zero/);
     expect(() => run("1 < 'a'")).toThrow(/Cannot compare/);
   });
+
+  it('finds the first and last day of the month of a date', () => {
+    expect(run("startOfMonth('2026-02-14')")).toBe('2026-02-01');
+    expect(run("endOfMonth('2026-02-14')")).toBe('2026-02-28');
+    expect(run("endOfMonth('2028-02-01')")).toBe('2028-02-29');
+    expect(run("endOfMonth('2026-12-31')")).toBe('2026-12-31');
+    expect(run("endOfMonth('2026-04-01')")).toBe('2026-04-30');
+    expect(run('startOfMonth(record.on)', { record: { on: null } })).toBeNull();
+    expect(run('endOfMonth(coalesce(record.end, record.start))', { record: { start: '2026-03-09' } })).toBe('2026-03-31');
+    expect(() => run("startOfMonth('soon')")).toThrow(/needs a date/);
+    expect(() => run("endOfMonth('2026-2-1')")).toThrow(/needs a date/);
+  });
+
+  it('counts the calendar months two dates cover, first and last included', () => {
+    expect(run("monthCount('2026-04-05', '2026-06-20')")).toBe(3);
+    expect(run("monthCount('2026-11-30', '2027-02-01')")).toBe(4);
+    expect(run("monthCount('2026-03-09', '2026-03-20')")).toBe(1);
+    expect(run("monthCount('2026-03-09', record.end)", { record: { end: null } })).toBe(1);
+    expect(run("monthCount('2026-07-01', '2026-05-01')")).toBe(0);
+    expect(run('monthCount(record.start, record.end)', { record: { start: null, end: null } })).toBeNull();
+    expect(() => run("monthCount('soon', '2026-05-01')")).toThrow(/needs a date/);
+  });
+
+  it('lists the month names with their years from the first date to the second, comma separated', () => {
+    expect(run("monthNames('2026-05-01', '2026-07-31')")).toBe('May 2026, June 2026, July 2026');
+    expect(run("monthNames('2026-11-15', '2027-02-03')")).toBe('November 2026, December 2026, January 2027, February 2027');
+    expect(run("monthNames('2027-01-05', '2027-01-20')")).toBe('January 2027');
+    expect(run("monthNames('2026-03-09', '2026-03-20')")).toBe('March 2026');
+    expect(run("monthNames('2026-03-09', record.end)", { record: { end: null } })).toBe('March 2026');
+    expect(run("monthNames('2026-07-01', '2026-05-01')")).toBe('');
+    expect(run('monthNames(record.start, record.end)', { record: { start: null, end: null } })).toBeNull();
+    expect(() => run("monthNames('soon', '2026-05-01')")).toThrow(/needs a date/);
+    expect(() => run("endOfMonth('2026-02-30')")).toThrow(/needs a date/);
+  });
 });
 
 describe("the organisation's day", () => {

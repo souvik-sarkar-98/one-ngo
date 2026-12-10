@@ -7,19 +7,25 @@ import { applyRetention, type RetentionResult } from '../infrastructure/postgres
 import { exportTenant, type ExportSummary } from '../infrastructure/postgres/tenant-export.js';
 import { isStoredEncrypted } from '../runtime/definitions/field-permissions.js';
 import type { TickResult } from '../runtime/automation/automation-engine.js';
+import type { ReportSchedules, ReportScheduleResult } from '../application/reports/report-schedule.js';
 import { loadModulePackage, publishModulePackage, type ModulePackage } from '../runtime/definitions/package-loader.js';
 import type { Definitions } from './definitions.js';
 import type { Files } from './files.js';
 import type { Base } from './infrastructure.js';
 import type { Jobs } from './jobs.js';
-import type { Migration } from './migration.js';
 import type { Operations } from './operations.js';
 import type { Records } from './records.js';
 
 /** What the scheduler wiring offers the entry points: the tick, tenant export, shipped-module publishing and the key-change re-encryption. */
 export interface Scheduler {
-  /** Scheduler entry point (App Engine cron): scheduled automations, queued work, background jobs, then cleanup. */
-  tick(now?: Date): Promise<{ automations: TickResult; dispatch: DispatchResult; jobs: { jobs: number; batches: number }; retention: RetentionResult }>;
+  /** Scheduler entry point (App Engine cron): scheduled automations, scheduled reports, queued work, background jobs, then cleanup. */
+  tick(now?: Date): Promise<{
+    automations: TickResult;
+    reports: ReportScheduleResult;
+    dispatch: DispatchResult;
+    jobs: { jobs: number; batches: number };
+    retention: RetentionResult;
+  }>;
   /** Streams one NGO's data as JSON lines (portability and backups). */
   exportTenant(tenantId: string, writeLine: (line: string) => void | Promise<void>): Promise<ExportSummary>;
   /** Loads a shipped module from `modules/<key>` and publishes it to the base layer. */
@@ -41,13 +47,20 @@ export function wireScheduler(
   { files }: Files,
   { dispatcher, jobs, indexes }: Jobs,
   { automations }: Operations,
-  { migration }: Migration,
+  reportSchedules: ReportSchedules,
 ): Scheduler {
   const { db, owner, logger, options, schemas, paths } = base;
   let indexesMaintainedAt = 0;
   return {
     async tick(now = new Date()) {
       const automationResult = await automations.tick(now, { timeBudgetMs: options.tickBudgetMs });
+      let reportResult: ReportScheduleResult = { published: 0, failed: 0 };
+      try {
+        reportResult = await reportSchedules.tick(now);
+        if (reportResult.failed) logger.log('NOTICE', 'Scheduled reports failed; the reasons are in the audit trail', { failed: reportResult.failed });
+      } catch (error) {
+        logger.log('ERROR', 'Scheduled reports failed', {}, error);
+      }
       const dispatch = await dispatcher.runOnce();
       try {
         for (const tenantId of await files.tenantsWithStaleUploads()) {
@@ -55,13 +68,6 @@ export function wireScheduler(
         }
       } catch (error) {
         logger.log('ERROR', 'Scheduling file clean-up failed', {}, error);
-      }
-      try {
-        for (const tenantId of await migration.tenantsWithExpiredData()) {
-          await jobs.createUnlessQueued({ tenantId, actor: systemActor('migration') }, 'migration.purge', {});
-        }
-      } catch (error) {
-        logger.log('ERROR', 'Scheduling migration data purge failed', {}, error);
       }
       const jobRun = await jobs.runOnce();
       if (Date.now() - indexesMaintainedAt > 6 * 3_600_000) {
@@ -76,7 +82,7 @@ export function wireScheduler(
         });
       }
       checkMemory(logger, options.memoryAlertMb);
-      return { automations: automationResult, dispatch, jobs: jobRun, retention };
+      return { automations: automationResult, reports: reportResult, dispatch, jobs: jobRun, retention };
     },
     exportTenant: (tenantId, writeLine) => exportTenant(db, tenantId, writeLine),
     async publishShippedModule(key: string) {

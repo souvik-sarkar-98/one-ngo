@@ -4,10 +4,10 @@
 }
 .widget {
   background: var(--card);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 14px;
-  padding: 12px;
-  margin-bottom: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius, 14px);
+  padding: var(--space-3, 12px);
+  margin-bottom: var(--space-3, 12px);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
   min-width: 0;
 }
@@ -45,15 +45,28 @@
   font-weight: 700;
   color: var(--brand, #1f5f8b);
 }
+/* "See all" is only its arrow, in a small round button; the words stay for screen readers. */
 .widget__more {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  font-size: 0.72rem;
-  font-weight: 600;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-tint-strong, rgba(31, 95, 139, 0.12));
   color: var(--brand, #1f5f8b);
   text-decoration: none;
   --icon-size: 16px;
+}
+.widget__more > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .widget__value {
   margin: 4px 0 0;
@@ -173,9 +186,10 @@
 .widget__create {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
   flex: 0 0 auto;
-  padding: 4px 8px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   color: var(--brand, #1f5f8b);
   font-size: 0.72rem;
@@ -183,8 +197,108 @@
   text-decoration: none;
   --icon-size: 16px;
 }
+.widget__create {
+  --icon-size: 20px;
+}
 .widget__create:hover {
   background: color-mix(in srgb, var(--brand, #1f5f8b) 8%, #fff);
+}
+.widget__create:focus-visible,
+.widget__more:focus-visible,
+.widget__link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (max-width: 759.98px) {
+  .widget__create {
+    width: 44px;
+    height: 44px;
+  }
+}
+.widget__loading {
+  margin-top: var(--space-2, 8px);
+}
+
+/* Pinned lists inside a Home panel: the grid spaces the rows. */
+:host-context(.home__grid--panel) .widget {
+  margin-bottom: 0;
+}
+
+/* The numbers on Home: compact cards with the icon and label on one line, the figure under them and the hint last. */
+:host-context(.home__summary) .widget {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: var(--space-2, 8px);
+  row-gap: var(--space-1, 4px);
+  height: 100%;
+  margin-bottom: 0;
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  box-sizing: border-box;
+  background: linear-gradient(160deg, var(--card) 55%, var(--brand-tint));
+}
+:host-context(.home__summary) .widget__icon {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--brand-tint-strong);
+  color: var(--brand);
+  --icon-size: 16px;
+}
+:host-context(.home__summary) .widget__head {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+}
+:host-context(.home__summary) .widget__title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--grey-600);
+}
+:host-context(.home__summary) .widget__value,
+:host-context(.home__summary) .widget__loading,
+:host-context(.home__summary) .widget__state {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+}
+:host-context(.home__summary) .widget__value {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+:host-context(.home__summary) .widget__hint {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 0;
+}
+@media (max-width: 759.98px) {
+  :host-context(.home__summary) .widget {
+    column-gap: var(--space-1, 4px);
+    padding: var(--space-2, 8px) var(--space-3, 12px);
+  }
+  :host-context(.home__summary) .widget__icon {
+    width: 26px;
+    height: 26px;
+    --icon-size: 14px;
+  }
+}
+
+/* The record groups inside "Browse all records": the fold is the only box, so the groups sit flat in it. */
+:host-context(.home__browse) .widget-groups {
+  margin-bottom: 0;
+  gap: var(--space-4, 16px);
+}
+:host-context(.home__browse) .widget {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .widget__hidden {
   position: absolute;

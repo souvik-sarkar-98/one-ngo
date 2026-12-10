@@ -4,6 +4,7 @@ import { buildServer } from '@onengo/server/http/server.js';
 import type { ProfileView } from '../../../packages/platform/src/application/migration/migration-service.js';
 import type { Actor } from '../../../packages/platform/src/infrastructure/postgres/db.js';
 import type { DefinitionKind } from '../../../packages/platform/src/runtime/definitions/types.js';
+import type { JobView } from '../../../packages/platform/src/runtime/records/ports/job-runner.js';
 import { createWorld, type TestWorld } from '../../support/platform/helpers.js';
 
 let w: TestWorld;
@@ -19,10 +20,12 @@ const publish = async (kind: DefinitionKind, body: Record<string, unknown>) => {
 const headers = (actor: Actor) => ({ 'x-dev-tenant': w.ngoA, 'x-dev-actor': JSON.stringify(actor) });
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown) =>
   app.inject({ method, url, headers: headers(migrator), ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
-async function ok(res: Awaited<ReturnType<typeof call>>, status = 200): Promise<ProfileView> {
+async function ok<T = ProfileView>(res: Awaited<ReturnType<typeof call>>, status = 200): Promise<T> {
   expect(res.statusCode, res.body).toBe(status);
-  return res.json() as ProfileView;
+  return res.json() as T;
 }
+/** A job as the jobs API answers it; a check job's result names its profile and carries the live log. */
+type CheckJob = Omit<JobView, 'result'> & { result: { profileId: string; live: { log: unknown[] } } };
 const CSV = ['Code,Name,Amount', 'A-1,Asha,10', 'A-2,Ravi,20'].join('\r\n');
 /** Starts the check (a background job, answered 202), runs that job, and returns the checked profile. */
 async function checkNow(id: string): Promise<ProfileView> {
@@ -174,6 +177,11 @@ describe('migration check guards and warnings', () => {
     expect(done.checkJobId).toBeNull();
     expect(done.status).toBe('checked');
     expect(done.check).toMatchObject({ rows: 2, ready: 2, invalid: 0 });
+    // The check's progress counts the rows it went through, not one step.
+    const finished = await ok<CheckJob>(await call('GET', `/api/jobs/${started.checkJobId}`));
+    expect(finished).toMatchObject({ status: 'done', progress: 2, total: 2, result: { profileId: profile.id } });
+    expect(finished.result.live.log.length).toBeGreaterThan(0);
+    expect(done.check!.jobId).toBe(started.checkJobId);
   });
 
   it('drops a check that an edit overtakes while it runs', async () => {

@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Btn, PageFrame, opensInPlace } from '@onengo/web-kit';
+import { Btn, PageFrame, opensInPlace, LoadingState } from '@onengo/web-kit';
 import { TranslatePipe } from '../../services/i18n';
 import { CfForm } from '../../ui/cf-form';
 import { ScreenHeading } from '../../ui/screen-heading';
@@ -8,7 +8,7 @@ import { OrganisationStore } from './organisation-store';
 /** Profile: how to reach the organisation, its address and time zone, saved to the organisation profile. The logo and names are on Identity. */
 @Component({
   selector: 'app-admin-profile',
-  imports: [Btn, CfForm, PageFrame, ScreenHeading, TranslatePipe],
+  imports: [LoadingState, Btn, CfForm, PageFrame, ScreenHeading, TranslatePipe],
   providers: [OrganisationStore],
   styleUrl: '../admin.css',
   template: `
@@ -22,7 +22,7 @@ import { OrganisationStore } from './organisation-store';
         <div class="notice error" role="alert">{{ store.error() }}</div>
       }
       @if (store.loading()) {
-        <p class="muted" role="status">{{ 'ui.common.loading' | t }}</p>
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
       } @else if (store.view()) {
         @if (store.legalNameMissing()) {
           <div class="notice" role="status">

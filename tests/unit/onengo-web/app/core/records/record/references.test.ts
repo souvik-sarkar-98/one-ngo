@@ -54,6 +54,45 @@ describe('client copy from a chosen reference', () => {
   });
 });
 
+describe('a suggestion that reads a value copied from the chosen reference', () => {
+  const pledge: RuntimeRecordType = {
+    key: 'pledge',
+    label: 'Pledge',
+    version: 1,
+    canCreate: true,
+    canUpdate: true,
+    fields: [
+      { key: 'donor', label: 'Donor', type: 'reference', referenceType: 'donor' },
+      { key: 'monthly', label: 'Monthly', type: 'money', copyFrom: { reference: 'donor', field: 'monthlyDonation' }, editableWhen: 'false' },
+      { key: 'startDate', label: 'Start', type: 'date' },
+      { key: 'endDate', label: 'End', type: 'date' },
+      {
+        key: 'amount',
+        label: 'Amount',
+        type: 'money',
+        defaultFrom:
+          'not isEmpty(record.monthly) ? (not isEmpty(record.startDate) and not isEmpty(record.endDate) ? round(record.monthly * monthCount(record.startDate, record.endDate), 2) : record.monthly) : null',
+      },
+    ],
+  };
+  const pledgeSpec = resolveListSpec(pledge);
+
+  it('fills the amount as soon as the donor is chosen, follows the dates, and keeps a typed amount', async () => {
+    const s = new RecordSession(fakeGateway().gateway, pledgeSpec, () => ({ id: 'u1', roles: [] }), { saved: () => undefined, failed: () => undefined });
+    await s.follow(parseListUrl(paramsOf({ create: 'new' }), pledgeSpec));
+
+    s.pickReference('donor', donor('d1', { name: 'Asha', monthlyDonation: 500 }));
+    expect(s.snapshot.values).toMatchObject({ donor: 'd1', monthly: '500', amount: '500' });
+
+    s.setValues({ ...s.snapshot.values, startDate: '2026-05-10', endDate: '2026-07-20' });
+    expect(s.snapshot.values['amount']).toBe('1500');
+
+    s.setValues({ ...s.snapshot.values, amount: '900' });
+    s.setValues({ ...s.snapshot.values, endDate: '2026-09-30' });
+    expect(s.snapshot.values['amount']).toBe('900');
+  });
+});
+
 describe('a chosen reference on a record', () => {
   const gifted = record({ type: 'gift', data: { donor: 'd1', donorName: 'Asha', amount: 1500 }, references: { donor: { id: 'd1', label: 'Asha Sharma' } } });
 

@@ -37,6 +37,7 @@ export class PgImportStore implements ImportStore {
         file_name: i.fileName,
         columns: JSON.stringify(i.columns),
         row_count: i.rowCount,
+        options: JSON.stringify(i.options ?? {}),
         created_by: i.createdBy,
       })
       .returning(COLUMNS)

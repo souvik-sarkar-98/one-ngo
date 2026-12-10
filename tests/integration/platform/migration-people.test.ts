@@ -190,13 +190,13 @@ describe('people files: check', () => {
     expect(check.check).toMatchObject({ rows: 14, ready: 6, invalid: 8, creates: 4, updates: 2 });
     const problems = check.check!.problems.map((p) => [p.row, p.column, p.message]);
     expect(problems).toEqual([
-      [3, 'Email', 'Email is not a valid address'],
+      [3, 'Email', "Email is not a valid address: it has no @ sign. The value in the file is 'not-an-email'."],
       [4, 'Name', 'Name is required'],
-      [5, 'Roles', "Role 'Mystery' does not exist"],
-      [6, 'Roles', "Role 'secure' requires two-step sign-in, so it cannot be given here. Give it after the person has signed in and set up two-step"],
-      [7, 'Roles', "You cannot give the role 'powerful'"],
-      [8, 'Active', "Status 'maybe' is in neither the active nor the suspended list"],
-      [9, 'Lang', "Language 'xx' is not offered by this organisation"],
+      [5, 'Roles', expect.stringMatching(/^Role 'Mystery' does not exist\. Roles in this organisation: .+\. In the roles mapping/)],
+      [6, 'Roles', "Role 'secure' requires two-step sign-in, so it cannot be given here. Give it after the person has signed in and set up two-step verification."],
+      [7, 'Roles', "You cannot give the role 'powerful' because it grants more permissions than you hold."],
+      [8, 'Active', "Status 'maybe' is not listed as active or suspended in the mapping (active: 1, yes; suspended: 0, no). Correct it in the file, or add the value to the mapping."],
+      [9, 'Lang', expect.stringMatching(/^Language 'xx' is not offered by this organisation\. Offered: .+\. Correct the value/)],
       [11, 'Email', "Legacy id 'c9' appears with two different emails in this file"],
     ]);
     expect(check.check!.problems.every((p) => p.severity === 'error')).toBe(true);
@@ -209,6 +209,37 @@ describe('people files: check', () => {
     expect(await keysOf(w.ngoA)).toEqual({});
     expect(await userOf('ok-1@example.org')).toBeUndefined();
     expect(id).toBeTruthy();
+  });
+
+  it('lists every problem of the check as a CSV, beyond the first 200 the profile view carries', async () => {
+    const rows = Array.from({ length: 250 }, (_, i) => [`bad-${i}`, 'not-an-email', `Person ${i}`, '', '1', '']);
+    const l = await load(CSV(rows), MAPPING, { run: false });
+    expect(l.check.check).toMatchObject({ rows: 250, ready: 0, invalid: 250 });
+    expect(l.check.check!.problems).toHaveLength(200);
+    expect(l.check.check).not.toHaveProperty('allProblems');
+
+    const audited = () => count(`select count(*)::int as n from audit_event where tenant_id = $1 and action = 'migration.problems_downloaded' and entity_id = $2`, [w.ngoA, l.id]);
+    const before = await audited();
+    const res = await call(migrator, 'GET', `/api/migrations/${l.id}/problems.csv`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['content-type']).toContain('text/csv');
+    const lines = res.body.split('\r\n').filter(Boolean);
+    expect(lines[0]!.replace(/^\uFEFF/, '')).toBe('File,Row,Column,Problem');
+    expect(lines).toHaveLength(251);
+    expect(lines[1]).toContain('people.csv,2,Email,');
+    // The addresses are personal: the CSV says what is wrong, not what the cell held.
+    expect(res.body).not.toContain('not-an-email');
+
+    const one = await call(migrator, 'GET', `/api/migrations/${l.id}/problems.csv?sourceId=${l.check.sources[0]!.id}`);
+    expect(one.statusCode).toBe(200);
+    expect(one.body.split('\r\n').filter(Boolean)).toHaveLength(251);
+    expect((await call(migrator, 'GET', `/api/migrations/${l.id}/problems.csv?sourceId=${randomUUID()}`)).statusCode).toBe(404);
+    expect((await audited()) - before).toBe(2);
+  });
+
+  it('refuses the problems CSV before the migration has been checked', async () => {
+    const created = await ok(await call(migrator, 'POST', '/api/migrations', { name: 'Unchecked' }), 201);
+    expect((await call(migrator, 'GET', `/api/migrations/${created.id}/problems.csv`)).statusCode).toBe(409);
   });
 
   it('flags a legacy id already linked to another email, from this organisation own mapping', async () => {
@@ -241,7 +272,7 @@ describe('people files: run', () => {
     );
     // Without a status column everyone is active, whatever the file's Active column says.
     expect(l.check.check).toMatchObject({ ready: 3, invalid: 1 });
-    expect(l.check.check!.problems.map((p) => p.message)).toEqual(["Role 'Janitor' does not exist"]);
+    expect(l.check.check!.problems.map((p) => p.message)).toEqual([expect.stringMatching(/^Role 'Janitor' does not exist\. Roles in this organisation: /)]);
     expect(countsOf(l.done)).toEqual({ created: 3, updated: 0, failed: 1 });
     expect(l.done.status).toBe('done');
     expect(await failedCsv(l)).toContain("Role 'Janitor' does not exist");
@@ -276,7 +307,7 @@ describe('people files: run', () => {
 
   it('refuses a role the migrator may not give and a role needing two-step at check and at run time', async () => {
     const l = await load(CSV([['rf-1', 'rf-1@example.org', 'Refused', 'powerful', '', '']]), { kind: 'people', people: { ...PLAIN.people, roles: { column: 'Roles' } } }, { run: false });
-    expect(l.check.check!.problems.map((p) => p.message)).toEqual(["You cannot give the role 'powerful'"]);
+    expect(l.check.check!.problems.map((p) => p.message)).toEqual(["You cannot give the role 'powerful' because it grants more permissions than you hold."]);
     // The check is what stops it; a run refuses the same rows.
     await ok(await call(migrator, 'POST', `/api/migrations/${l.id}/run`), 202);
     await w.platform.jobs.runOnce();

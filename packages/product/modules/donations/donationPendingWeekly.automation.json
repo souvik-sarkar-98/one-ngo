@@ -1,0 +1,10 @@
+{
+  "key": "donationPendingWeekly",
+  "label": "Email each member donor a summary of their pending donations every Saturday",
+  "recordType": "donor",
+  "trigger": { "event": "schedule", "cron": "0 4 * * 6" },
+  "condition": "record.donorType == 'member' and not isEmpty(record.email) and coalesce(record.pendingCount, 0) > 0 and record.profileStatus != 'inactive'",
+  "actions": [
+    { "type": "notify", "template": "donationPendingSummary", "to": { "email": "record.email" }, "channels": ["email"] }
+  ]
+}

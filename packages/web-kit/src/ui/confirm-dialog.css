@@ -23,6 +23,11 @@
 .confirm__card p {
   margin: 0 0 16px;
 }
+.confirm__card .confirm__error {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--bad, #b3261e);
+}
 .confirm__acts {
   display: flex;
   justify-content: flex-end;

@@ -39,7 +39,7 @@ const PUBLIC: Record<string, string> = {
   'GET /api/auth/oidc/callback': 'Where the identity provider sends the browser back, carrying its own signed state.',
   'GET /api/auth/organisations/:code': 'The organisation sign-in page: an active organisation’s display name, logo address, published theme colours and sign-in buttons; the same 404 otherwise.',
   'GET /api/auth/organisations/:code/logo': 'The logo on that sign-in page, for active organisations only.',
-  'GET /api/auth/organisations/:code/icon/:size': 'The square home-screen icon: the organisation logo fitted into a square, or the shared heart when it has none. Chrome can store it. The same 404 otherwise.',
+  'GET /api/auth/organisations/:code/icon/:size': 'The square home-screen icon: the organisation logo fitted into a square, or the OneNGO mark when it has none. Chrome can store it. The same 404 otherwise.',
   'GET /api/auth/organisations/:code/manifest.webmanifest': 'The install manifest for that organisation. Its start page is the organisation sign-in page; the same 404 otherwise.',
   'GET /api/public/receipts/:token': 'A receipt opened from its public link; unknown, revoked and other-organisation links get the same 404.',
   'GET /api/public/receipts/:token/logo': 'The logo on a public receipt, for a live link only.',

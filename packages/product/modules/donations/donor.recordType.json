@@ -3,13 +3,194 @@
   "hidden": false,
   "label": "Donor",
   "pluralLabel": "Donors",
-  "description": "People and organisations who give, with their totals.",
+  "description": "Individuals, organisations and members who give, with their totals. A member donor takes name, email, phone and address from the member profile and keeps them in step with it.",
   "titleField": "name",
   "numbering": { "sequence": "donor", "format": "DNR/{seq:5}", "reset": "never" },
   "fields": [
-    { "key": "name", "label": "Name", "type": "text", "required": true, "maxLength": 200, "searchable": true },
-    { "key": "email", "label": "Email", "type": "email", "searchable": true },
-    { "key": "phone", "label": "Phone", "type": "phone", "searchable": true },
+    {
+      "key": "donorType",
+      "label": "Donor type",
+      "type": "choice",
+      "required": true,
+      "placeholder": "Select donor type",
+      "help": "Choose who is giving. A member donor is linked to a member profile and takes their details from it.",
+      "choices": [
+        { "value": "individual", "label": "Individual" },
+        { "value": "organisation", "label": "Organisation" },
+        { "value": "member", "label": "Member" }
+      ]
+    },
+    {
+      "key": "member",
+      "label": "Person",
+      "type": "reference",
+      "referenceType": "member",
+      "required": true,
+      "placeholder": "Search member by name",
+      "visibleWhen": "record.donorType == 'member'",
+      "help": "The member this donor is. Name, email, phone and address follow their member profile, so change them there."
+    },
+    {
+      "key": "title",
+      "label": "Title",
+      "type": "choice",
+      "personal": true,
+      "placeholder": "Select a title",
+      "visibleWhen": "record.donorType == 'individual'",
+      "choices": [
+        { "value": "mr", "label": "Mr" },
+        { "value": "mrs", "label": "Mrs" },
+        { "value": "ms", "label": "Ms" },
+        { "value": "miss", "label": "Miss" },
+        { "value": "dr", "label": "Dr" },
+        { "value": "prof", "label": "Prof" },
+        { "value": "shri", "label": "Shri" },
+        { "value": "smt", "label": "Smt" }
+      ]
+    },
+    {
+      "key": "name",
+      "label": "Name",
+      "type": "text",
+      "required": true,
+      "maxLength": 300,
+      "searchable": true,
+      "placeholder": "Full name, or the organisation's name",
+      "visibleWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "name", "autoSync": true }
+    },
+    {
+      "key": "contactPerson",
+      "label": "Contact person",
+      "type": "text",
+      "maxLength": 200,
+      "placeholder": "Name of the person to contact",
+      "visibleWhen": "record.donorType == 'organisation'"
+    },
+    {
+      "key": "gender",
+      "label": "Gender",
+      "type": "choice",
+      "personal": true,
+      "placeholder": "Select a gender",
+      "visibleWhen": "record.donorType == 'individual'",
+      "choices": [
+        { "value": "male", "label": "Male" },
+        { "value": "female", "label": "Female" },
+        { "value": "other", "label": "Other" },
+        { "value": "undisclosed", "label": "Prefer not to say" }
+      ]
+    },
+    {
+      "key": "dateOfBirth",
+      "label": "Date of birth",
+      "type": "date",
+      "personal": true,
+      "placeholder": "Select date of birth",
+      "visibleWhen": "record.donorType == 'individual'"
+    },
+    {
+      "key": "email",
+      "label": "Email",
+      "type": "email",
+      "searchable": true,
+      "placeholder": "name@example.org",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "email", "autoSync": true }
+    },
+    {
+      "key": "phone",
+      "label": "Phone number",
+      "type": "phone",
+      "searchable": true,
+      "placeholder": "+91 98765 43210",
+      "help": "Include the country code, for example +91 for India",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "phone", "autoSync": true }
+    },
+    {
+      "key": "addressLine1",
+      "label": "Address line 1",
+      "type": "text",
+      "maxLength": 200,
+      "placeholder": "House or flat number, street",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "addressLine1", "autoSync": true }
+    },
+    {
+      "key": "addressLine2",
+      "label": "Address line 2",
+      "type": "text",
+      "maxLength": 200,
+      "placeholder": "Area, locality",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "addressLine2", "autoSync": true }
+    },
+    {
+      "key": "addressLine3",
+      "label": "Address line 3",
+      "type": "text",
+      "maxLength": 200,
+      "placeholder": "Landmark",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "addressLine3", "autoSync": true }
+    },
+    {
+      "key": "city",
+      "label": "City",
+      "type": "text",
+      "maxLength": 100,
+      "placeholder": "For example Bengaluru",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "city", "autoSync": true }
+    },
+    {
+      "key": "pincode",
+      "label": "Pincode",
+      "type": "text",
+      "maxLength": 6,
+      "pattern": "[1-9][0-9]{5}",
+      "patternMessage": "Enter a 6-digit pincode.",
+      "placeholder": "560001",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "pincode", "autoSync": true }
+    },
+    {
+      "key": "district",
+      "label": "District",
+      "type": "text",
+      "maxLength": 100,
+      "placeholder": "For example Bengaluru Urban",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "district", "autoSync": true }
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "type": "text",
+      "maxLength": 100,
+      "placeholder": "For example Karnataka",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "state", "autoSync": true }
+    },
+    {
+      "key": "country",
+      "label": "Country",
+      "type": "text",
+      "maxLength": 100,
+      "placeholder": "For example India",
+      "editableWhen": "record.donorType != 'member'",
+      "copyFrom": { "reference": "member", "field": "country", "autoSync": true }
+    },
+    {
+      "key": "address",
+      "label": "Address (earlier entry)",
+      "type": "longText",
+      "maxLength": 1000,
+      "placeholder": "Address as it was first entered",
+      "visibleWhen": "not isEmpty(record.address)",
+      "help": "Entered before the address was split into lines. Kept for reference; use the address lines above."
+    },
     {
       "key": "pan",
       "label": "PAN",
@@ -18,27 +199,17 @@
       "sensitive": true,
       "unique": true,
       "pattern": "[A-Z]{5}[0-9]{4}[A-Z]",
-      "patternMessage": "Enter the PAN as five letters, four digits and a letter, for example ABCDE1234F."
+      "patternMessage": "Enter the PAN as five letters, four digits and a letter, for example ABCDE1234F.",
+      "placeholder": "ABCDE1234F"
     },
-    { "key": "address", "label": "Address", "type": "longText", "maxLength": 1000 },
-    { "key": "city", "label": "City", "type": "text", "maxLength": 100 },
     {
       "key": "login",
-      "label": "Person",
+      "label": "Person (login)",
       "type": "person",
       "unique": true,
       "placeholder": "Search by name or email",
-      "help": "The person this donor is. Leave blank for donors who have no account. Member donors are linked to the same person as their member profile."
-    },
-    {
-      "key": "donorType",
-      "label": "Donor type",
-      "type": "choice",
-      "choices": [
-        { "value": "individual", "label": "Individual" },
-        { "value": "organisation", "label": "Organisation" },
-        { "value": "member", "label": "Member" }
-      ]
+      "visibleWhen": "not isEmpty(record.login)",
+      "help": "The sign-in account of this donor, set when a member donor is created from a member profile."
     },
     {
       "key": "monthlyDonation",
@@ -46,20 +217,56 @@
       "type": "money",
       "min": 1,
       "placeholder": "Leave blank for none",
-      "help": "Raised as a donation on the 1st of every month, and the donor is emailed. Clear it to stop."
+      "visibleWhen": "record.donorType == 'member'",
+      "help": "Members only. Added as a pending donation on the 1st of every month, and the donor is emailed. Clear it to stop."
+    },
+    {
+      "key": "profileStatus",
+      "label": "Profile status",
+      "type": "choice",
+      "placeholder": "Filled from the member profile",
+      "visibleWhen": "record.donorType == 'member'",
+      "help": "Inactive when the member is inactive and chose to stop donating. No monthly donation is raised while inactive.",
+      "choices": [
+        { "value": "active", "label": "Active" },
+        { "value": "inactive", "label": "Inactive" }
+      ],
+      "copyFrom": { "reference": "member", "field": "donationStatus", "autoSync": true },
+      "editableWhen": "false"
     },
     {
       "key": "totalGiven",
       "label": "Total given",
       "type": "money",
+      "placeholder": "Calculated from paid donations",
       "rollup": { "recordType": "donation", "reference": "donor", "measure": "sum", "field": "amount", "where": "status == 'paid'" }
     },
     {
       "key": "donationCount",
       "label": "Donations paid",
       "type": "number",
+      "placeholder": "Calculated from paid donations",
       "rollup": { "recordType": "donation", "reference": "donor", "measure": "count", "where": "status == 'paid'" }
     },
-    { "key": "notes", "label": "Notes", "type": "longText" }
+    {
+      "key": "pendingCount",
+      "label": "Donations pending",
+      "type": "number",
+      "placeholder": "Calculated from pending donations",
+      "rollup": { "recordType": "donation", "reference": "donor", "measure": "count", "where": "status == 'pending'" }
+    },
+    {
+      "key": "pendingAmount",
+      "label": "Amount pending",
+      "type": "money",
+      "placeholder": "Calculated from pending donations",
+      "rollup": { "recordType": "donation", "reference": "donor", "measure": "sum", "field": "amount", "where": "status == 'pending'" }
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "type": "longText",
+      "placeholder": "Anything worth remembering about this donor"
+    }
   ]
 }

@@ -18,6 +18,7 @@
       "required": true,
       "unique": true,
       "placeholder": "Search by name or email",
+      "editableWhen": "isEmpty(record.login)",
       "help": "The person this member record belongs to. One member record per person. Name, email and joined on are taken from them"
     },
     {
@@ -29,7 +30,7 @@
       "searchable": true,
       "placeholder": "Generated when the member is saved",
       "generated": {
-        "pattern": "NM{yymm:joinedOn}{initial:firstName}{initial:lastName}{seq:3}"
+        "pattern": "NM{yymm:joinedOn}{initial:firstName}{initial:lastName}{rand:3}"
       }
     },
     {
@@ -259,9 +260,58 @@
       "help": "A membership fee for this amount is raised automatically when the member is created. Leave blank to raise none"
     },
     {
+      "key": "createDonor",
+      "label": "Create a donor profile",
+      "type": "boolean",
+      "defaultValue": true,
+      "help": "Ticked by default, so the member also becomes a donor. Untick if this person is already a donor, then link them from that donor's page"
+    },
+    {
+      "key": "pan",
+      "label": "PAN",
+      "type": "text",
+      "maxLength": 10,
+      "sensitive": true,
+      "pattern": "[A-Z]{5}[0-9]{4}[A-Z]",
+      "patternMessage": "Enter the PAN as five letters, four digits and a letter, for example ABCDE1234F.",
+      "placeholder": "ABCDE1234F",
+      "help": "Optional. Given to the donor profile when it is created. Change it there afterwards"
+    },
+    {
+      "key": "monthlyDonation",
+      "label": "Monthly donation",
+      "type": "money",
+      "min": 1,
+      "placeholder": "Leave blank for none",
+      "help": "Optional. Starts this monthly donation on the donor profile when it is created. Change it there afterwards"
+    },
+    {
+      "key": "continueDonations",
+      "label": "Continue monthly donations",
+      "type": "choice",
+      "placeholder": "Select an answer",
+      "visibleWhen": "status != 'active'",
+      "help": "Asked when the member is marked inactive. Yes keeps the donor profile active, so monthly donations continue.",
+      "choices": [
+        { "value": "yes", "label": "Yes, keep donating" },
+        { "value": "no", "label": "No, stop donations" }
+      ]
+    },
+    {
+      "key": "donationStatus",
+      "label": "Donor profile",
+      "type": "choice",
+      "help": "Set automatically from the status and the answer above. Active means the donor profile keeps donating.",
+      "choices": [
+        { "value": "active", "label": "Active" },
+        { "value": "inactive", "label": "Inactive" }
+      ]
+    },
+    {
       "key": "feesPaid",
       "label": "Membership fees paid",
       "type": "number",
+      "placeholder": "Calculated from membership fees",
       "rollup": {
         "recordType": "membershipFee",
         "reference": "member",
@@ -273,6 +323,7 @@
       "key": "feesTotal",
       "label": "Total fees paid",
       "type": "money",
+      "placeholder": "Calculated from membership fees",
       "rollup": {
         "recordType": "membershipFee",
         "reference": "member",

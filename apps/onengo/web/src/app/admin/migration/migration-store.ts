@@ -62,6 +62,7 @@ import {
   type FileDraft,
   type ImportKind,
   type MigrationColumn,
+  type MigrationLogLine,
   type MigrationSnapshot,
   type MigrationSource,
   type MigrationStep,
@@ -377,6 +378,24 @@ export class MigrationStore extends AdminBase {
     const job = this.snap().job;
     return job?.total ? Math.min(100, Math.round((job.progress / job.total) * 100)) : 0;
   });
+  /** What the server is doing now, for the running check or run; empty until it reports. */
+  readonly activity = computed(() => this.snap().job?.result?.live?.activity ?? '');
+  /** The check's log, newest first, kept after the check ends (the log box draws from the bottom up, so the newest stays in view). */
+  readonly checkLogLines = computed<MigrationLogLine[]>(() => [...(this.snap().checkLog?.log ?? [])].reverse());
+  /** The run's log, newest first, kept after the run ends. */
+  readonly runLogLines = computed<MigrationLogLine[]>(() => [...(this.snap().runLog?.log ?? [])].reverse());
+
+  /**
+   * Problems about a whole file or the books (no row): few, and the first thing to know, so the check page lists them.
+   * The problems of rows are in the problems CSV (`downloadProblems`), not listed on the page.
+   */
+  readonly fileProblems = computed(() => (this.snap().profile?.check?.problems ?? []).filter((p) => p.row === 0 && (p.severity ?? 'error') === 'error'));
+
+  /** The time of day of a log line. */
+  time(at: string): string {
+    const d = new Date(at);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString();
+  }
 
   readonly books = signal<BooksInput>({});
   readonly balance = computed(() => booksBalance(this.books().lines ?? []));
@@ -501,6 +520,12 @@ export class MigrationStore extends AdminBase {
 
   removeSource(id: string): void {
     void this.migration.removeSource(id);
+  }
+
+  /** The picked corrected CSV takes the place of the file; its mapping stays while the new file has the columns it uses. */
+  replaceFile(sourceId: string, list: FileList | null): void {
+    const file = list?.[0];
+    if (file) void this.migration.replaceSource(sourceId, file, file.name);
   }
 
   // ------------------------------------------------------------ attachments
@@ -1129,6 +1154,15 @@ export class MigrationStore extends AdminBase {
   async downloadFailed(sourceId: string): Promise<void> {
     try {
       saveFile(await this.migration.failedRows(sourceId));
+    } catch {
+      this.show({ level: 'error', message: t('ui.common.somethingWentWrong') });
+    }
+  }
+
+  /** Downloads the problems of the check as a CSV: every file's, or one file's when a file id is given. */
+  async downloadProblems(sourceId?: string): Promise<void> {
+    try {
+      saveFile(await this.migration.problemsCsv(sourceId));
     } catch {
       this.show({ level: 'error', message: t('ui.common.somethingWentWrong') });
     }

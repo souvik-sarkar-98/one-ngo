@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate } from '../../../../../apps/onengo/web/src/app/core/i18n/i18n';
-import { formatFieldDate, parseFieldDate } from '../../../../../apps/onengo/web/src/app/ui/date-text';
+import { formatFieldDate, isoDate, parseFieldDate, toIsoDate } from '../../../../../apps/onengo/web/src/app/ui/date-text';
 
 describe('dates in the form fields', () => {
   it('writes a picked date day first, as the rest of the app does', () => {
@@ -16,6 +16,7 @@ describe('dates in the form fields', () => {
 
   it('writes the calendar labels and times', () => {
     expect(formatFieldDate(new Date(2026, 10, 10), 'monthYear')).toBe('Nov 2026');
+    expect(formatFieldDate(new Date(2026, 10, 10), 'month')).toBe('Nov');
     expect(formatFieldDate(new Date(2026, 10, 10), 'longDate')).toBe('10 November 2026');
     expect(formatFieldDate(new Date(2026, 10, 10), 'longMonthYear')).toBe('November 2026');
     expect(formatFieldDate(new Date(2026, 10, 10, 9, 5), 'time')).toBe('09:05');
@@ -40,5 +41,20 @@ describe('dates in the form fields', () => {
     expect(parseFieldDate('31/11/2026')).toBeNull();
     expect(parseFieldDate('10 Nov 2026')).toBeNull();
     expect(parseFieldDate('')).toBeNull();
+  });
+});
+
+describe('stored days and the picker', () => {
+  it('reads a stored day as the same local day and writes it back', () => {
+    const date = isoDate('2026-11-10');
+    expect(date).toEqual(new Date(2026, 10, 10));
+    expect(toIsoDate(date)).toBe('2026-11-10');
+  });
+
+  it('treats no day, or anything but YYYY-MM-DD, as empty', () => {
+    expect(isoDate('')).toBeNull();
+    expect(isoDate('10/11/2026')).toBeNull();
+    expect(isoDate(undefined)).toBeNull();
+    expect(toIsoDate(null)).toBe('');
   });
 });

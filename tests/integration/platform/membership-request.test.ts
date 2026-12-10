@@ -25,7 +25,7 @@ beforeAll(async () => {
   w = await createWorld({ donations: false });
   const deployed = await prepareDeployment(w.platform.db, { shippedModules: folders });
   const ctx = w.as(w.ngoA);
-  for (const key of ['donations', 'members']) await w.platform.definitions.enableModule(ctx, deployed.modules.find((m) => m.manifest.key === key)!.manifest);
+  for (const key of ['members', 'donations']) await w.platform.definitions.enableModule(ctx, deployed.modules.find((m) => m.manifest.key === key)!.manifest);
 }, 120_000);
 afterAll(() => w.close());
 
@@ -177,16 +177,20 @@ describe('membership requests', () => {
 
     const donors = (await w.platform.records.list(ctx, 'donor')).filter((d) => d.data.login === userId);
     expect(donors).toHaveLength(1);
+    // The donor is linked to the member and takes name, contact and address from the member profile.
     expect(donors[0]!.data).toMatchObject({
       donorType: 'member',
+      member: members[0]!.id,
       monthlyDonation: 1000,
       name: 'Kavya Rao',
       email: 'kavya.request@example.org',
+      phone: '+91 98000 11123',
       pan: 'ABCDE1234F',
+      addressLine1: '12 Lake View',
       city: 'Bengaluru',
+      pincode: '560001',
+      state: 'Karnataka',
     });
-    expect(String(donors[0]!.data.address)).toContain('12 Lake View');
-    expect(donors[0]!.data).not.toHaveProperty('member');
   });
 
   it('needs every field except address lines 2 and 3', async () => {
@@ -224,7 +228,7 @@ describe('membership requests', () => {
     expect(donors.some((d) => d.data.email === 'declined.request@example.org')).toBe(false);
   });
 
-  it('a blank designation becomes Member, a waived fee raises nothing, and an existing donor stops a new one being made', async () => {
+  it('a blank designation becomes Member, a waived fee raises nothing, and "no monthly donation" leaves the donor without an amount', async () => {
     const ctx = w.as(w.ngoA);
     const userId = await personFor('waived.request@example.org', 'Waived Fee');
     const req = await w.platform.records.create(
@@ -246,44 +250,77 @@ describe('membership requests', () => {
     const member = (await w.platform.records.list(ctx, 'member')).find((m) => m.data.login === userId)!;
     expect(member.data.designation).toBe('Treasurer');
     expect((await w.platform.records.list(ctx, 'membershipFee')).some((f) => f.data.member === member.id)).toBe(false);
-    // "No monthly donation" leaves the donor without a monthly amount.
     const donor = (await w.platform.records.list(ctx, 'donor')).find((d) => d.data.login === userId)!;
     expect(donor.data.donorType).toBe('member');
+    expect(donor.data.member).toBe(member.id);
     expect(donor.data.monthlyDonation ?? null).toBeNull();
-
-    const oldDonor = await w.platform.records.create(ctx, 'donor', { name: 'Old Friend', email: 'old.friend@example.org' });
-    const otherUser = await personFor('old.friend@example.org', 'Old Friend');
-    const req2 = await w.platform.records.create(
-      ctx,
-      'membershipRequest',
-      applicant({ firstName: 'Old', lastName: 'Friend', email: 'old.friend@example.org', phone: '+91 98000 77788', existingDonor: oldDonor.record.id }),
-    );
-    await approveRequest(req2.record.id);
-    await linkAndComplete(req2.record.id, otherUser);
-    await w.platform.dispatcher.runOnce();
-    const donors = (await w.platform.records.list(ctx, 'donor')).filter((d) => d.data.email === 'old.friend@example.org');
-    expect(donors).toHaveLength(1);
-    expect(donors[0]!.id).toBe(oldDonor.record.id);
   });
 
-  it('raises the monthly donation on the 1st, once, for donors with an amount, and emails them', async () => {
+  it('unticking "Create a donor profile" makes no donor, and an existing donor can then be linked to the member', async () => {
     const ctx = w.as(w.ngoA);
-    const giver = await w.platform.records.create(ctx, 'donor', { name: 'Monthly Giver', email: 'monthly.giver@example.org', monthlyDonation: 250 });
-    const nonGiver = await w.platform.records.create(ctx, 'donor', { name: 'One Off Giver', email: 'one.off@example.org' });
+    const oldDonor = await w.platform.records.create(ctx, 'donor', { donorType: 'individual', name: 'Old Friend', email: 'old.friend@example.org' });
+    const otherUser = await personFor('old.friend@example.org', 'Old Friend');
+    const req = await w.platform.records.create(
+      ctx,
+      'membershipRequest',
+      applicant({ firstName: 'Old', lastName: 'Friend', email: 'old.friend@example.org', phone: '+91 98000 77788', createDonor: false }),
+    );
+    await approveRequest(req.record.id);
+    await linkAndComplete(req.record.id, otherUser);
+    await w.platform.dispatcher.runOnce();
+    const member = (await w.platform.records.list(ctx, 'member')).find((m) => m.data.login === otherUser)!;
+    const donors = (await w.platform.records.list(ctx, 'donor')).filter((d) => d.data.email === 'old.friend@example.org');
+    expect(donors.map((d) => d.id)).toEqual([oldDonor.record.id]);
 
-    // First sighting starts the clock; the next 1st at 03:00 UTC is when donations are raised.
+    // Linking the donor to the member makes it a member donor that takes the member's details.
+    const linked = await w.platform.records.update(ctx, oldDonor.record.id, {
+      expectedVersion: oldDonor.record.version,
+      data: { donorType: 'member', member: member.id },
+    });
+    expect(linked.record.data).toMatchObject({
+      donorType: 'member',
+      member: member.id,
+      name: 'Old Friend',
+      phone: '+91 98000 77788',
+      addressLine1: '1 Main Road',
+      city: 'Bengaluru',
+    });
+  });
+
+  /** A person, their member profile, and the donor profile the member automation makes for them. */
+  async function memberDonor(email: string, displayName: string) {
+    const ctx = w.as(w.ngoA);
+    const login = await personFor(email, displayName);
+    const member = await w.platform.records.create(ctx, 'member', { login, phone: '+91 98000 90000' });
+    await w.platform.dispatcher.runOnce();
+    const donor = (await w.platform.records.list(ctx, 'donor')).find((d) => d.data.member === member.record.id)!;
+    return { member, donor: await w.platform.records.get(ctx, donor.id) };
+  }
+
+  it('raises the monthly donation on the 1st, once, for member donors with an amount, and emails them', async () => {
+    const ctx = w.as(w.ngoA);
+    const { donor: giver } = await memberDonor('monthly.giver@example.org', 'Monthly Giver');
+    await w.platform.records.update(ctx, giver.id, { expectedVersion: giver.version, data: { monthlyDonation: 250 } });
+    const { donor: nonGiver } = await memberDonor('one.off@example.org', 'One Off Giver');
+    // Monthly donation is for members only, so an amount on an individual is ignored.
+    const individual = await w.platform.records.create(ctx, 'donor', { donorType: 'individual', name: 'Walk In', email: 'walk.in@example.org', monthlyDonation: 400 });
+    expect(individual.record.data).not.toHaveProperty('monthlyDonation');
+
+    // First sighting starts the clock; the next 1st at 03:00 UTC is when pending donations are added.
     await w.platform.automations.tick(new Date('2026-10-20T00:00:00Z'));
     const due = await w.platform.automations.tick(new Date('2026-11-01T04:00:00Z'));
     expect(due.automationsRun).toBeGreaterThan(0);
 
-    const donations = (await w.platform.records.list(ctx, 'donation')).filter((d) => d.data.donor === giver.record.id);
+    const donations = (await w.platform.records.list(ctx, 'donation')).filter((d) => d.data.donor === giver.id);
     expect(donations).toHaveLength(1);
-    expect(donations[0]!.status).toBe('raised');
+    expect(donations[0]!.status).toBe('pending');
     expect(donations[0]!.data).toMatchObject({ amount: 250, donorName: 'Monthly Giver', donorEmail: 'monthly.giver@example.org' });
-    expect((await w.platform.records.list(ctx, 'donation')).some((d) => d.data.donor === nonGiver.record.id)).toBe(false);
+    const all = await w.platform.records.list(ctx, 'donation');
+    expect(all.some((d) => d.data.donor === nonGiver.id)).toBe(false);
+    expect(all.some((d) => d.data.donor === individual.record.id)).toBe(false);
 
     // A second run in the same month does nothing.
     await w.platform.automations.tick(new Date('2026-11-01T05:00:00Z'));
-    expect((await w.platform.records.list(ctx, 'donation')).filter((d) => d.data.donor === giver.record.id)).toHaveLength(1);
+    expect((await w.platform.records.list(ctx, 'donation')).filter((d) => d.data.donor === giver.id)).toHaveLength(1);
   });
 });

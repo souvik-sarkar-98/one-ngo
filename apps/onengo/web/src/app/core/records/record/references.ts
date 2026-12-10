@@ -84,14 +84,18 @@ export function pickHint(spec: ListSpec, r: RecordView): string | undefined {
   return v === '—' ? undefined : v;
 }
 
-/** Records of the referenced type matching the typed text, then "New <type> “text”" when allowed. */
-export function recordSource(gateway: RecordsGateway, spec: ListSpec): SuggestionSource {
+/**
+ * Records of the referenced type matching the typed text, then "New <type> “text”" when allowed.
+ * A filter only picks existing records, so it passes `offerCreate: false`.
+ */
+export function recordSource(gateway: RecordsGateway, spec: ListSpec, behaviour: { offerCreate?: boolean } = {}): SuggestionSource {
+  const offerCreate = behaviour.offerCreate ?? true;
   return {
     search: async (text) => {
       const typed = text.trim();
       const res = await gateway.query(spec.type.key, { search: typed, limit: PICK_LIMIT });
       const options: PickOption[] = res.items.map((r) => ({ id: r.id, label: recordTitle(spec, r), hint: pickHint(spec, r), record: r }));
-      if (typed && createsFromText(spec)) options.push({ id: '', label: t('ui.records.pickNew', { type: spec.type.label.toLowerCase(), text: typed }), create: typed });
+      if (offerCreate && typed && createsFromText(spec)) options.push({ id: '', label: t('ui.records.pickNew', { type: spec.type.label.toLowerCase(), text: typed }), create: typed });
       return options;
     },
   };

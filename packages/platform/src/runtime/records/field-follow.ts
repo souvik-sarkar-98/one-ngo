@@ -4,14 +4,27 @@ import { systemActor } from '../../domain/system-actor.js';
 import type { OutboxEvent } from '../automation/ports/automation-collaborators.js';
 import { MAX_AUTOMATION_DEPTH } from '../automation/limits.js';
 import type { DefinitionReader } from '../definitions/ports/definition-reader.js';
+import { isPrimary } from '../definitions/workflows.js';
 import { auditSnapshots } from './audit-snapshot.js';
-import type { RecordTypeDef } from '../definitions/types.js';
+import type { FieldDef, RecordTypeDef, WorkflowDef } from '../definitions/types.js';
 import { same } from './person-fields.js';
-import type { RecordStore } from './ports/record-store.js';
+import type { RecordRow, RecordStore } from './ports/record-store.js';
 import { searchText } from './query.js';
 import type { SensitiveFields } from './sensitive.js';
 
 const ACTOR = systemActor('follow').id;
+
+/**
+ * A field kept equal to a field of the record it points at: a `follow` field,
+ * or a copy with auto sync. A copy with auto sync stops once its record is in
+ * a final state; a follow field keeps following.
+ */
+interface Link {
+  field: FieldDef;
+  via: string;
+  source: string;
+  stopsAtFinal: boolean;
+}
 
 /**
  * Writes a changed source value onto fields that follow it. The write is the
@@ -36,18 +49,17 @@ export class FieldFollow {
     const types = await this.types(event.tenantId);
     const sourceType = types.find((t) => t.key === typeKey);
     if (!sourceType) return;
+    const workflows = await this.workflows(event.tenantId);
     await this.tm.withTenant(event.tenantId, async (tx) => {
       const row = await this.store.get(tx, id);
       if (!row || row.type_key !== typeKey) return;
       const plain = this.sensitive.open(sourceType, row.data);
       for (const type of types) {
-        for (const field of type.fields) {
-          const follow = field.follow;
-          if (!follow) continue;
-          const via = type.fields.find((f) => f.key === follow.via);
+        for (const link of linksOf(type)) {
+          const via = type.fields.find((f) => f.key === link.via);
           if (!via || via.type !== 'reference' || via.referenceType !== sourceType.key) continue;
-          if (!sourceType.fields.some((f) => f.key === follow.field)) continue;
-          await this.write(tx, type, field.key, via.key, id, plain[follow.field], depth);
+          if (!sourceType.fields.some((f) => f.key === link.source)) continue;
+          await this.write(tx, type, link, id, plain[link.source], depth, workflows);
         }
       }
     });
@@ -61,16 +73,16 @@ export class FieldFollow {
     const name = event.payload.name == null ? undefined : String(event.payload.name);
     const email = event.payload.email == null ? undefined : String(event.payload.email);
     const types = await this.types(event.tenantId);
+    const workflows = await this.workflows(event.tenantId);
     await this.tm.withTenant(event.tenantId, async (tx) => {
       for (const type of types) {
-        for (const field of type.fields) {
-          const follow = field.follow;
-          if (!follow || (follow.field !== 'name' && follow.field !== 'email')) continue;
-          const via = type.fields.find((f) => f.key === follow.via);
+        for (const link of linksOf(type)) {
+          if (link.source !== 'name' && link.source !== 'email') continue;
+          const via = type.fields.find((f) => f.key === link.via);
           if (!via || via.type !== 'person') continue;
-          const value = follow.field === 'name' ? name : email;
+          const value = link.source === 'name' ? name : email;
           if (value === undefined) continue;
-          await this.write(tx, type, field.key, via.key, userId, value, depth);
+          await this.write(tx, type, link, userId, value, depth, workflows);
         }
       }
     });
@@ -80,8 +92,14 @@ export class FieldFollow {
     return (await this.defs.list(tenantId, 'recordType')).map((t) => t.body);
   }
 
-  private async write(tx: Tx, type: RecordTypeDef, fieldKey: string, viaKey: string, sourceId: string, value: unknown, depth: number): Promise<void> {
-    for (const row of await this.store.linked(tx, type.key, viaKey, sourceId)) {
+  private async workflows(tenantId: string): Promise<WorkflowDef[]> {
+    return (await this.defs.list(tenantId, 'workflow')).map((w) => w.body);
+  }
+
+  private async write(tx: Tx, type: RecordTypeDef, link: Link, sourceId: string, value: unknown, depth: number, workflows: WorkflowDef[]): Promise<void> {
+    const fieldKey = link.field.key;
+    for (const row of await this.store.linked(tx, type.key, link.via, sourceId)) {
+      if (link.stopsAtFinal && isFinal(workflows, type.key, row)) continue;
       const plain = this.sensitive.open(type, row.data);
       if (same(plain[fieldKey], value)) continue;
       const next = { ...plain };
@@ -120,6 +138,22 @@ export class FieldFollow {
       });
     }
   }
+}
+
+/** The follow and auto-synced copy fields of a record type, each with the field it reads. */
+function linksOf(type: RecordTypeDef): Link[] {
+  return type.fields.flatMap((field): Link[] => {
+    if (field.follow) return [{ field, via: field.follow.via, source: field.follow.field, stopsAtFinal: false }];
+    if (field.copyFrom?.autoSync) return [{ field, via: field.copyFrom.reference, source: field.copyFrom.field, stopsAtFinal: true }];
+    return [];
+  });
+}
+
+/** Whether the record is in a final state of its primary workflow. */
+function isFinal(workflows: WorkflowDef[], typeKey: string, row: Pick<RecordRow, 'workflow_key' | 'status'>): boolean {
+  const primaries = workflows.filter((w) => w.recordType === typeKey && isPrimary(w));
+  const flow = primaries.find((w) => w.key === row.workflow_key) ?? primaries[0];
+  return !!flow?.states.some((s) => s.key === row.status && s.final);
 }
 
 function text(value: unknown): string {

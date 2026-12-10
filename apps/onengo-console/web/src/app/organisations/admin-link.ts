@@ -17,7 +17,7 @@ const messageOf = (error: unknown): string => error instanceof Error ? error.mes
     <app-form-problems [message]="error()" />
     @if (link(); as made) {
       <p class="notice warn" role="status"><b>Shown once.</b> Anyone with this link can set the password for {{ made.administrator.name }} ({{ made.administrator.email }}). Send it only to them, by a way you trust. It works once and stops working on {{ expires(made.expiresAt) }}.</p>
-      <label>Set-password link<input readonly [value]="made.url" (focus)="select($event)" aria-label="Set-password link"></label>
+      <label>Set-password link<input placeholder="Link appears here" readonly [value]="made.url" (focus)="select($event)" aria-label="Set-password link"></label>
       <div class="row">
         <button appBtn="primary" type="button" (click)="copy(made.url)">{{ copied() ? 'Copied' : 'Copy link' }}</button>
         <button appBtn type="button" (click)="done()">Done</button>

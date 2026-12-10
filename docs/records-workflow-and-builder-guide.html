@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Records, workflows and the Builder: a practical guide</title>
+  <meta name="description" content="A task-based guide to working with records, moving them through workflows and approvals, designing workflows, and using the Builder." />
+  <!-- The same look as the OneNGO web apps: tokens and base rules from the web kit, then the one stylesheet every doc shares. -->
+  <link rel="stylesheet" href="../packages/web-kit/src/styles/base.css" />
+  <link rel="stylesheet" href="assets/docs.css" />
+</head>
+<body>
+  <!-- Shared arrow heads for every diagram below. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="mk" /></marker>
+      <marker id="arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="mk-ok" /></marker>
+      <marker id="arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="mk-bad" /></marker>
+    </defs>
+  </svg>
+  <header class="appbar">
+    <a class="appbar__name" href="index.html">OneNGO</a>
+    <span class="appbar__title">Records and Builder guide</span>
+    <span class="appbar__spacer"></span>
+    <a class="appbar__link" href="index.html">Home</a>
+    <a class="appbar__link" href="user-guide.html">User guide</a>
+    <a class="appbar__link" href="developer.html">Developer</a>
+    <a class="appbar__link" href="service-sandbox.html">Sandbox</a>
+    <a class="appbar__link" href="documents.html">Reference</a>
+  </header>
+
+  <div class="shell">
+    <nav class="rail" aria-label="Guide contents">
+      <a href="#start">Start here</a>
+      <a href="#big-picture">The idea in one minute</a>
+      <div class="rail__group" data-for="users">Part A · Working with records</div>
+      <a data-for="users" href="#a-find">Find a record</a>
+      <a data-for="users" href="#a-open">Open a record</a>
+      <a data-for="users" href="#a-edit">Create and edit</a>
+      <a data-for="users" href="#a-workflow">Move through its workflow</a>
+      <a data-for="users" href="#a-approvals">Approvals</a>
+      <a data-for="users" href="#a-locked">Final and locked statuses</a>
+      <a data-for="users" href="#a-money">Receipts and the books</a>
+      <a data-for="users" href="#a-bulk">Share, import, bulk change</a>
+      <a data-for="users" href="#a-messages">Messages you may see</a>
+      <div class="rail__group" data-for="admins">Part B · Designing a workflow</div>
+      <a data-for="admins" href="#b-blocks">The building blocks</a>
+      <a data-for="admins" href="#b-plan">Plan before you build</a>
+      <a data-for="admins" href="#b-choose">Which control belongs where</a>
+      <a data-for="admins" href="#b-donation">Example 1: Donations</a>
+      <a data-for="admins" href="#b-claim">Example 2: Approval above a limit</a>
+      <a data-for="admins" href="#b-parallel">Example 3: Parallel workflow</a>
+      <a data-for="admins" href="#b-wire">Wire outcomes to a status</a>
+      <a data-for="admins" href="#b-mistakes">Common mistakes</a>
+      <div class="rail__group" data-for="admins">Part C · Using the Builder</div>
+      <a data-for="admins" href="#c-start">Get in</a>
+      <a data-for="admins" href="#c-draft">Drafts, Check and Publish</a>
+      <a data-for="admins" href="#c-order">The order to build things</a>
+      <a data-for="admins" href="#c-recipes">Recipes</a>
+      <a data-for="admins" href="#c-test">Test before you tell anyone</a>
+      <a data-for="admins" href="#c-trouble">Troubleshooting</a>
+      <div class="rail__group" data-for="users admins">Part D · Quick reference</div>
+      <a data-for="users admins" href="#d-workflow">Workflow settings</a>
+      <a data-for="users admins" href="#d-limits">Limits</a>
+      <a data-for="users admins" href="#d-formulas">Formulas</a>
+      <a data-for="users admins" href="#d-fixed">What no setting can change</a>
+      <a data-for="users admins" href="#d-words">Words used here</a>
+    </nav>
+
+    <main class="content" id="content">
+      <div class="page">
+        <div class="card hero">
+          <h1>Records, workflows and the Builder</h1>
+          <p class="lede">What happens to a record from the moment someone creates it, how it moves through statuses and approvals, and how to change all of that yourself in the Builder. Written as tasks: pick what you want to do and follow the steps.</p>
+          <div class="hero__meta">
+            <span class="pill">Plain-language steps</span>
+            <span class="pill">Diagrams for every flow</span>
+            <span class="pill">Worked examples</span>
+            <span class="pill">Checklists that remember your ticks</span>
+            <span class="pill">Printable</span>
+          </div>
+          <div class="actions">
+            <a class="cta" href="#part-a">Working with records</a>
+            <a class="cta ghost" href="#part-b">Designing a workflow</a>
+            <a class="cta ghost" href="#part-c">Builder tasks</a>
+          </div>
+        </div>
+
+        <p class="section-title" id="tasks">What do you want to do?</p>
+        <div class="tasks">
+          <a href="#a-workflow" data-for="users"><span class="tag">User</span><b>Move a record to its next status</b><small>Press a step, see what it asks for.</small></a>
+          <a href="#a-approvals" data-for="users"><span class="tag">User</span><b>Approve or reject a request</b><small>Inbox, Approvals, and the rules that apply.</small></a>
+          <a href="#a-locked" data-for="users"><span class="tag">User</span><b>Find out why I cannot edit</b><small>Final and locked statuses.</small></a>
+          <a href="#a-money" data-for="users"><span class="tag">User</span><b>Print a receipt</b><small>Receipt number, public link, voiding.</small></a>
+          <a href="#a-bulk" data-for="users"><span class="tag">User</span><b>Import from a spreadsheet</b><small>CSV import, export, bulk edit, sharing.</small></a>
+          <a href="#a-messages" data-for="users"><span class="tag">User</span><b>Understand a message</b><small>What each refusal means and what to do.</small></a>
+          <a href="#b-plan" data-for="admins"><span class="tag admin">Admin</span><b>Plan a workflow on paper</b><small>Nine questions to answer first.</small></a>
+          <a href="#r-type" data-for="admins"><span class="tag admin">Admin</span><b>Create a record type</b><small>Name, title field, numbering, visibility.</small></a>
+          <a href="#r-workflow" data-for="admins"><span class="tag admin">Admin</span><b>Build a workflow</b><small>Statuses, steps, and the diagram check.</small></a>
+          <a href="#r-approval" data-for="admins"><span class="tag admin">Admin</span><b>Make a step need approval</b><small>Roles, people, how many, and when.</small></a>
+          <a href="#r-email" data-for="admins"><span class="tag admin">Admin</span><b>Send an email on a status change</b><small>Template first, then the automation.</small></a>
+          <a href="#r-access" data-for="admins"><span class="tag admin">Admin</span><b>Give people access</b><small>Roles, the access map, and a role preview.</small></a>
+          <a href="#r-undo" data-for="admins"><span class="tag admin">Admin</span><b>Undo a mistake</b><small>Discard, restore, revert.</small></a>
+          <a href="#c-trouble" data-for="admins"><span class="tag admin">Admin</span><b>Fix a Builder message</b><small>Common errors and what to do.</small></a>
+        </div>
+
+        <div class="switcher" role="group" aria-label="Show a part of the guide">
+          <button type="button" class="app-btn app-btn--sm" data-audience="all" aria-pressed="true">Entire guide</button>
+          <button type="button" class="app-btn app-btn--sm" data-audience="users" aria-pressed="false">Working with records</button>
+          <button type="button" class="app-btn app-btn--sm" data-audience="admins" aria-pressed="false">Designing and building</button>
+        </div>
+        <div class="toolbar-lite">
+          <button type="button" class="app-btn app-btn--sm" id="fold-all">Collapse all sections</button>
+          <button type="button" class="app-btn app-btn--sm" id="unfold-all">Expand all sections</button>
+          <span class="spacer"></span>
+          <button type="button" class="app-btn app-btn--sm" onclick="window.print()">Print or save as PDF</button>
+        </div>
+
+        <!-- ============================== START ============================== -->
+        <section class="card" id="start" data-for="users admins">
+          <h2>Start here</h2>
+          <p>This guide is organised by task. It explains what happens to a record, and how to change that behaviour in the Builder. For a screen-by-screen description of every Builder button and field, use the <a href="user-guide.html#builder-reference">Builder reference</a> in the user guide. This guide does not repeat it.</p>
+          <p>The examples use the Donations module that ships with the product. Your organisation may have different record types, names and roles. Where something depends on your set-up, the guide says so.</p>
+          <div class="cards">
+            <a href="#part-a"><strong>Part A · Working with records</strong><span>Find, create, move through statuses, approve, print receipts.</span></a>
+            <a href="#part-b"><strong>Part B · Designing a workflow</strong><span>Think it through on paper, with three worked examples.</span></a>
+            <a href="#part-c"><strong>Part C · Using the Builder</strong><span>Seventeen recipes, a test checklist, and fixes for common messages.</span></a>
+          </div>
+        </section>
+
+        <section class="card" id="big-picture" data-for="users admins">
+          <h2>The idea in one minute</h2>
+          <ul class="check">
+            <li>A <b>record type</b> is a kind of thing the organisation keeps a register of, such as donors or donations. A <b>record</b> is one entry in that register.</li>
+            <li>Most record types have a <b>workflow</b>. It gives each record a <b>status</b> (for example Raised, Paid, Cancelled) and decides which <b>steps</b> (buttons such as Mark as paid) move it from one status to the next.</li>
+            <li>A step can require fields, can be blocked by a condition, can require someone else's <b>approval</b>, and can set things off: a numbered receipt, an entry in the accounts, an email.</li>
+            <li>All of this is <b>configuration</b>, not fixed screens. The Builder is where it is changed. A change stays a <b>draft</b> until someone publishes it, and nobody else sees it before then.</li>
+          </ul>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 360" role="img" aria-labelledby="d1-t d1-d">
+              <title id="d1-t">How the pieces fit together</title>
+              <desc id="d1-d">A record type has a workflow of statuses and steps. When a record enters a status, a posting rule, a receipt rule or an automation can run. Lists and actions belong to the record type. Roles decide who sees each record type and presses each step, action and list.</desc>
+              <rect class="n" x="20" y="14" width="190" height="60" rx="12" />
+              <text class="t t-b" x="115" y="40" text-anchor="middle">Action</text>
+              <text class="t-s" x="115" y="58" text-anchor="middle">An extra button on a record</text>
+              <path class="edge edge-d" d="M115 76 V113" />
+              <rect class="n" x="20" y="115" width="190" height="90" rx="12" />
+              <text class="t t-b" x="115" y="145" text-anchor="middle">Record type</text>
+              <text class="t-s" x="115" y="165" text-anchor="middle">Fields, numbering</text>
+              <text class="t-s" x="115" y="181" text-anchor="middle">and rules</text>
+              <path class="edge edge-d" d="M115 207 V238" />
+              <rect class="n" x="20" y="240" width="190" height="60" rx="12" />
+              <text class="t t-b" x="115" y="266" text-anchor="middle">List</text>
+              <text class="t-s" x="115" y="284" text-anchor="middle">Chips, columns and forms</text>
+              <path class="edge" d="M212 160 H268" />
+              <rect class="n" x="270" y="115" width="190" height="90" rx="12" />
+              <text class="t t-b" x="365" y="145" text-anchor="middle">Workflow</text>
+              <text class="t-s" x="365" y="165" text-anchor="middle">Statuses and steps,</text>
+              <text class="t-s" x="365" y="181" text-anchor="middle">approval on a step</text>
+              <path class="edge" d="M462 150 C490 150 490 60 518 60" />
+              <path class="edge" d="M462 160 H518" />
+              <path class="edge" d="M462 170 C490 170 490 258 518 258" />
+              <text class="t-s" x="690" y="112" text-anchor="middle">When a record enters a status</text>
+              <rect class="n-ok" x="520" y="32" width="340" height="56" rx="12" />
+              <text class="t t-b" x="690" y="56" text-anchor="middle">Posting rule</text>
+              <text class="t-s" x="690" y="74" text-anchor="middle">Writes an entry in the accounts</text>
+              <rect class="n-ok" x="520" y="132" width="340" height="56" rx="12" />
+              <text class="t t-b" x="690" y="156" text-anchor="middle">Receipt rule</text>
+              <text class="t-s" x="690" y="174" text-anchor="middle">Issues a numbered receipt</text>
+              <rect class="n-ok" x="520" y="230" width="340" height="56" rx="12" />
+              <text class="t t-b" x="690" y="254" text-anchor="middle">Automation</text>
+              <text class="t-s" x="690" y="272" text-anchor="middle">Sends an email, creates a record, calls a webhook</text>
+              <rect class="zone" x="20" y="314" width="840" height="34" rx="10" />
+              <text class="t-brand" x="440" y="336" text-anchor="middle" style="font-size:13px">Roles and permissions decide who sees each record type and who can press each step, action and list</text>
+            </svg>
+            <figcaption><b>How the pieces fit.</b> The record type holds the information, the workflow gives it a path, and rules and automations react when a record reaches a status.</figcaption>
+          </figure>
+        </section>
+
+        <!-- ============================== PART A ============================== -->
+        <p class="section-title" id="part-a" data-for="users">Part A · Working with records</p>
+
+        <section class="card" id="a-find" data-for="users">
+          <h2>Find a record</h2>
+          <ol class="steps">
+            <li>Open <b>Records</b> and choose the record type. Types are grouped, and the app remembers which groups you collapsed.</li>
+            <li>Type in the search box. The search starts a moment after you stop typing.</li>
+            <li>Use the <b>chips</b> above the list for quick views, such as <i>Mine</i>, <i>Outstanding</i> or <i>Closed</i>. The organisation decides which chips exist.</li>
+            <li>Open <b>Filters</b> to narrow by status, dates, amounts or other fields. <b>Apply</b> shows the result and <b>Reset</b> clears it. Each active filter shows as a pill you can remove on its own.</li>
+            <li>On a larger screen, switch between <b>Cards</b> and <b>Table</b>. Phones always show cards.</li>
+            <li>Choose a row to open the record. The <b>⋮</b> menu on a row offers <b>Edit</b>, the steps that row can take, and any actions your role allows.</li>
+          </ol>
+          <div class="notice info"><strong>Good to know</strong>
+            <ul>
+              <li>Sort cycles a column from ascending to descending to no sort.</li>
+              <li>The next page loads as you scroll. Keyboard users and people who reduce motion get a <b>Load more</b> button instead.</li>
+              <li><i>Assigned to me</i> and <i>Shared with me</i> narrow the list to work that involves you.</li>
+              <li>Some record types show you only records you created or that were shared with you. Your role may include <b>See all</b> to widen that.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="card" id="a-open" data-for="users">
+          <h2>Open a record</h2>
+          <p>A record opens in a panel over the list, on every screen size, so closing it brings you back to the same place.</p>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 400" role="img" aria-labelledby="d2-t d2-d">
+              <title id="d2-t">The parts of a record panel</title>
+              <desc id="d2-d">A record panel shows the record number, title and status badge at the top. An approval banner appears only while a step waits. Below are sections of fields, then related records, and at the bottom the steps you can take followed by Edit.</desc>
+              <rect class="n" x="20" y="10" width="400" height="380" rx="14" />
+              <text class="t t-b" x="40" y="44">DON/2026-27/00042</text>
+              <text class="t-s" x="40" y="64">Record title</text>
+              <rect class="n-warn" x="316" y="28" width="84" height="26" rx="13" />
+              <text class="t t-b" x="358" y="46" text-anchor="middle">Raised</text>
+              <rect class="n-warn" x="36" y="80" width="368" height="38" rx="8" />
+              <text class="t-s" x="48" y="104">Waiting for approval</text>
+              <rect class="n-ok" x="266" y="88" width="64" height="22" rx="11" />
+              <text class="t-ok" x="298" y="103" text-anchor="middle">Approve</text>
+              <rect class="n-bad" x="336" y="88" width="56" height="22" rx="11" />
+              <text class="t-bad" x="364" y="103" text-anchor="middle">Reject</text>
+              <rect class="n" x="36" y="130" width="368" height="84" rx="10" />
+              <text class="t t-b" x="50" y="154">Donation ▾</text>
+              <text class="t-s" x="50" y="176">Amount, fee, net amount,</text>
+              <text class="t-s" x="50" y="194">method, paid on, reference</text>
+              <rect class="n" x="36" y="224" width="368" height="64" rx="10" />
+              <text class="t t-b" x="50" y="248">Donor ▾</text>
+              <text class="t-s" x="50" y="268">Donor, name, email, phone, PAN</text>
+              <rect class="zone" x="36" y="298" width="368" height="40" rx="10" />
+              <text class="t-s" x="50" y="323">Related records of another type</text>
+              <rect class="n-brand" x="36" y="348" width="118" height="32" rx="16" />
+              <text class="t t-b t-w" x="95" y="369" text-anchor="middle">Mark as paid</text>
+              <rect class="n" x="162" y="348" width="84" height="32" rx="16" />
+              <text class="t t-b" x="204" y="369" text-anchor="middle">Cancel</text>
+              <rect class="n" x="254" y="348" width="64" height="32" rx="16" />
+              <text class="t t-b" x="286" y="369" text-anchor="middle">Edit</text>
+              <path class="line" d="M420 44 H440" />
+              <text class="t-s" x="448" y="48">Number and title, with the status badge</text>
+              <path class="line" d="M420 99 H440" />
+              <text class="t-s" x="448" y="103">Approval banner, only while a step is waiting</text>
+              <path class="line" d="M420 172 H440" />
+              <text class="t-s" x="448" y="176">Sections of fields. Each one can collapse</text>
+              <path class="line" d="M420 256 H440" />
+              <text class="t-s" x="448" y="260">More sections, in the order the organisation chose</text>
+              <path class="line" d="M420 318 H440" />
+              <text class="t-s" x="448" y="322">Related records: latest ten, the count, sometimes a total</text>
+              <path class="line" d="M420 364 H440" />
+              <text class="t-s" x="448" y="368">The steps you can take, then Edit</text>
+            </svg>
+            <figcaption><b>One panel, the same on every device.</b> What you see depends on the record's status and on your role.</figcaption>
+          </figure>
+          <ul class="check">
+            <li>The panel is made of <b>sections</b>, which you can collapse.</li>
+            <li>Records of another type that point at this one appear as <b>related sections</b>. A donor's panel shows their latest ten donations, how many there are, and a total.</li>
+            <li>If a step is waiting for approval, the panel shows it at the top with <b>Approve</b> and <b>Reject</b> for people allowed to decide.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="a-edit" data-for="users">
+          <h2>Create and edit a record</h2>
+          <ol class="steps">
+            <li>Choose <b>New</b>. The form names any required field you have not filled in. Some forms have more than one page, shown as <i>Step 1 of 2</i>.</li>
+            <li>Choose <b>Save</b>. The record is created, gets its number if the type uses numbers, and appears at the top of the list.</li>
+            <li>To change a record, open it, choose <b>Edit</b>, then <b>Save changes</b>. <b>Cancel edit</b> leaves it as it was.</li>
+          </ol>
+
+          <h3>Why a field may behave differently</h3>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>What you see</th><th>Why</th></tr></thead>
+              <tbody>
+                <tr><td>The form will not save and names a field</td><td>The field is <b>required</b>, or it fails a <b>rule</b>, for example "The processing fee cannot be more than the donation."</td></tr>
+                <tr><td>A field is grey and cannot be typed in</td><td>It is <b>calculated</b> (such as Net amount), <b>copied</b> from a linked record, or <b>read-only</b> in the record's current status, or your role may not change it.</td></tr>
+                <tr><td>A field is missing from the form</td><td>It has a <b>Visible when</b> condition that is not true yet. For example, <i>Payment method</i> appears only once the donation is paid.</td></tr>
+                <tr><td>A value shows as <code>***</code></td><td>The field is <b>sensitive</b>, or hidden from your role. You cannot filter, sort or total by it.</td></tr>
+                <tr><td>"Records that are Paid cannot be edited."</td><td>The record is in a <b>final</b> or <b>locked</b> status. See <a href="#a-locked">Final and locked statuses</a>.</td></tr>
+                <tr><td>A value is refused</td><td>It may be <b>unique</b> (no two records can share it, such as a PAN), or may not match a <b>pattern</b> (such as the ten-character PAN format).</td></tr>
+                <tr><td>Save is disabled with an offline banner</td><td>You are offline. Save and Create work again when you reconnect.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Choose a related record</h3>
+          <p>A link field, such as a donation's donor, opens a record picker.</p>
+          <ol class="steps">
+            <li>Type a few letters. Up to eight matches appear, with an email or phone line to tell similar names apart.</li>
+            <li>Choose one. <b>✕</b> clears the choice.</li>
+            <li>If the person does not exist yet, choose <b>New</b> with the text you typed. The record is created and selected without leaving the form.</li>
+          </ol>
+
+          <h3>Donor details on a donation</h3>
+          <p>When the Donations module is on, choosing a donor fills in the donor's name, email, phone and PAN on the donation and locks those fields.</p>
+          <ul class="check">
+            <li>The details are copied when you save, and again only if you choose a <b>different donor</b>.</li>
+            <li>If the donor's details change later, existing donations keep the details they had.</li>
+            <li>With no donor chosen, you can type the details yourself.</li>
+          </ul>
+          <div class="notice warn"><strong>Emails use the address on the donation</strong><p>The thank-you email and the payment reminder go to the email stored on the donation, not to the donor's current address. If a donor corrects their email, an open donation still holds the old one. Ask an administrator how your organisation handles this before relying on reminders for a changed address.</p></div>
+        </section>
+
+        <section class="card" id="a-workflow" data-for="users">
+          <h2>Move a record through its workflow</h2>
+          <p>A record's <b>status</b> shows in the list, often as a coloured badge, and in the panel. Steps move it from one status to the next.</p>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 330" role="img" aria-labelledby="d4-t d4-d">
+              <title id="d4-t">A donation's journey</title>
+              <desc id="d4-d">A donation starts as Raised. Mark as paid, which needs a payment method and a date, moves it to Paid. Cancel moves it to Cancelled. Paid and Cancelled are final, so the record can no longer be edited. Entering Paid sets off a numbered receipt, an entry in the accounts and a thank-you email. While Raised, the actions Send reminder and Pay now are available.</desc>
+              <circle class="n-brand" cx="10" cy="130" r="6" />
+              <path class="edge" d="M17 130 H44" />
+              <rect class="n" x="46" y="90" width="156" height="80" rx="12" />
+              <text class="t t-b" x="124" y="118" text-anchor="middle">Raised</text>
+              <text class="t-s" x="124" y="138" text-anchor="middle">Starting status</text>
+              <text class="t-s" x="124" y="156" text-anchor="middle">Can be edited</text>
+              <path class="edge edge-ok" d="M204 120 H310 V80 H418" />
+              <text class="t-ok" x="364" y="72" text-anchor="middle">Mark as paid</text>
+              <text class="t-s" x="364" y="96" text-anchor="middle">needs method</text>
+              <text class="t-s" x="364" y="110" text-anchor="middle">and date</text>
+              <path class="edge edge-bad" d="M204 140 H310 V220 H418" />
+              <text class="t-bad" x="364" y="212" text-anchor="middle">Cancel</text>
+              <rect class="n-ok" x="420" y="40" width="160" height="80" rx="12" />
+              <text class="t t-b" x="500" y="68" text-anchor="middle">Paid</text>
+              <text class="t-s" x="500" y="88" text-anchor="middle">Final status</text>
+              <text class="t-s" x="500" y="106" text-anchor="middle">Cannot be edited</text>
+              <rect class="n" x="420" y="180" width="160" height="80" rx="12" />
+              <text class="t t-b" x="500" y="208" text-anchor="middle">Cancelled</text>
+              <text class="t-s" x="500" y="228" text-anchor="middle">Final status</text>
+              <text class="t-s" x="500" y="246" text-anchor="middle">Cannot be edited</text>
+              <path class="edge edge-d" d="M582 80 C630 80 640 36 678 36" />
+              <path class="edge edge-d" d="M582 80 H678" />
+              <path class="edge edge-d" d="M582 80 C630 80 640 124 678 124" />
+              <rect class="n" x="680" y="16" width="180" height="40" rx="10" />
+              <text class="t" x="770" y="41" text-anchor="middle">Numbered receipt</text>
+              <rect class="n" x="680" y="60" width="180" height="40" rx="10" />
+              <text class="t" x="770" y="85" text-anchor="middle">Entry in the accounts</text>
+              <rect class="n" x="680" y="104" width="180" height="40" rx="10" />
+              <text class="t" x="770" y="129" text-anchor="middle">Thank-you email</text>
+              <text class="t-s" x="770" y="168" text-anchor="middle">Set off automatically</text>
+              <text class="t-s" x="770" y="184" text-anchor="middle">when Paid is entered</text>
+              <path class="edge edge-d" d="M124 172 V220" />
+              <rect class="zone" x="20" y="222" width="230" height="60" rx="12" />
+              <text class="t t-b" x="135" y="248" text-anchor="middle">Actions while Raised</text>
+              <text class="t-s" x="135" y="268" text-anchor="middle">Send reminder, Pay now</text>
+            </svg>
+            <figcaption><b>A donation's journey.</b> This is the shipped Donations workflow. Your organisation's statuses and steps may differ.</figcaption>
+          </figure>
+
+          <h3>Take a step</h3>
+          <ol class="steps">
+            <li>Open the record.</li>
+            <li>Fill in whatever the step asks for. It asks for the fields the step requires, and for any field the next status needs.</li>
+            <li>Choose the step name, for example <b>Mark as paid</b>.</li>
+          </ol>
+          <p>If the step needs no approval, the status changes straight away. If it does, the request goes to <b>Inbox</b> and the record stays where it is until enough people approve. See <a href="#a-approvals">Approvals</a>.</p>
+
+          <h3>What happens when you press a step</h3>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 450" role="img" aria-labelledby="d3-t d3-d">
+              <title id="d3-t">The gates a step passes through</title>
+              <desc id="d3-d">The system checks that the step is available from this status, that your role allows it, and that the record has not changed since you opened it. Then required fields and the step's condition are checked. If any check fails the step is refused. If the step needs approval, a request goes to Inbox and the record waits; an approver then decides. Otherwise, or once approved, the status changes and receipts, entries and emails follow.</desc>
+              <rect class="n" x="20" y="36" width="110" height="56" rx="10" />
+              <text class="t t-b" x="75" y="60" text-anchor="middle">You choose</text>
+              <text class="t t-b" x="75" y="78" text-anchor="middle">a step</text>
+              <path class="edge" d="M130 64 H154" />
+              <path class="n" d="M221 24 L286 64 L221 104 L156 64 Z" />
+              <text class="t t-b" x="221" y="60" text-anchor="middle">Available from</text>
+              <text class="t-s" x="221" y="78" text-anchor="middle">this status?</text>
+              <path class="edge" d="M288 64 H310" />
+              <path class="n" d="M377 24 L442 64 L377 104 L312 64 Z" />
+              <text class="t t-b" x="377" y="60" text-anchor="middle">Your role</text>
+              <text class="t-s" x="377" y="78" text-anchor="middle">allows it?</text>
+              <path class="edge" d="M444 64 H466" />
+              <path class="n" d="M533 24 L598 64 L533 104 L468 64 Z" />
+              <text class="t t-b" x="533" y="60" text-anchor="middle">Not changed</text>
+              <text class="t-s" x="533" y="78" text-anchor="middle">meanwhile?</text>
+              <path class="edge" d="M600 64 H622" />
+              <rect class="n" x="624" y="36" width="140" height="56" rx="10" />
+              <text class="t t-b" x="694" y="60" text-anchor="middle">Required fields</text>
+              <text class="t-s" x="694" y="78" text-anchor="middle">and condition checked</text>
+
+              <path class="edge edge-bad" d="M221 106 V150" />
+              <text class="t-bad" x="231" y="132">no</text>
+              <rect class="n-bad" x="151" y="152" width="140" height="48" rx="10" />
+              <text class="t t-b" x="221" y="173" text-anchor="middle">Refused</text>
+              <text class="t-s" x="221" y="190" text-anchor="middle">not available now</text>
+              <path class="edge edge-bad" d="M377 106 V150" />
+              <text class="t-bad" x="387" y="132">no</text>
+              <rect class="n-bad" x="307" y="152" width="140" height="48" rx="10" />
+              <text class="t t-b" x="377" y="173" text-anchor="middle">Refused</text>
+              <text class="t-s" x="377" y="190" text-anchor="middle">no permission</text>
+              <path class="edge edge-bad" d="M533 106 V150" />
+              <text class="t-bad" x="543" y="132">no</text>
+              <rect class="n-bad" x="463" y="152" width="140" height="48" rx="10" />
+              <text class="t t-b" x="533" y="173" text-anchor="middle">Refused</text>
+              <text class="t-s" x="533" y="190" text-anchor="middle">reload and retry</text>
+              <path class="edge edge-bad" d="M694 94 V150" />
+              <text class="t-bad" x="704" y="132">fails</text>
+              <rect class="n-bad" x="624" y="152" width="140" height="48" rx="10" />
+              <text class="t t-b" x="694" y="173" text-anchor="middle">Refused</text>
+              <text class="t-s" x="694" y="190" text-anchor="middle">see the message</text>
+
+              <path class="edge edge-ok" d="M766 64 H820 V290 H761" />
+              <text class="t-ok" x="826" y="180">passes</text>
+              <path class="n" d="M694 250 L759 290 L694 330 L629 290 Z" />
+              <text class="t t-b" x="694" y="286" text-anchor="middle">Needs</text>
+              <text class="t-s" x="694" y="304" text-anchor="middle">approval?</text>
+              <path class="edge edge-ok" d="M627 290 H584" />
+              <text class="t-ok" x="605" y="280" text-anchor="middle">no</text>
+              <rect class="n-ok" x="440" y="262" width="142" height="56" rx="10" />
+              <text class="t t-b" x="511" y="286" text-anchor="middle">Status changes</text>
+              <text class="t-s" x="511" y="304" text-anchor="middle">then receipts, emails</text>
+              <path class="edge" d="M694 332 V372" />
+              <text class="t-s" x="704" y="356">yes</text>
+              <rect class="n-warn" x="619" y="374" width="150" height="48" rx="10" />
+              <text class="t t-b" x="694" y="394" text-anchor="middle">Request waits</text>
+              <text class="t-s" x="694" y="410" text-anchor="middle">in Inbox</text>
+              <path class="edge" d="M617 398 H547" />
+              <path class="n" d="M480 358 L545 398 L480 438 L415 398 Z" />
+              <text class="t t-b" x="480" y="394" text-anchor="middle">Approver</text>
+              <text class="t-s" x="480" y="412" text-anchor="middle">decides</text>
+              <path class="edge edge-ok" d="M480 356 V320" />
+              <text class="t-ok" x="490" y="340">approves</text>
+              <text class="t-s" x="490" y="354">enough different people</text>
+              <path class="edge edge-bad" d="M413 398 H342" />
+              <text class="t-bad" x="377" y="388" text-anchor="middle">rejects</text>
+              <rect class="n-bad" x="192" y="374" width="150" height="48" rx="10" />
+              <text class="t t-b" x="267" y="394" text-anchor="middle">Request ends</text>
+              <text class="t-s" x="267" y="410" text-anchor="middle">record stays as it was</text>
+            </svg>
+            <figcaption><b>Every step goes through the same gates, in this order.</b> A refusal always comes with a message that says what to fix.</figcaption>
+          </figure>
+
+          <h3>When the button you expect is missing</h3>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Cause</th><th>What to check</th></tr></thead>
+              <tbody>
+                <tr><td>The record is in the wrong status</td><td>Steps appear only in the statuses the workflow lists. A record in a <b>final</b> status has no steps.</td></tr>
+                <tr><td>Your role cannot run the step</td><td>Each step has its own permission, <code>record:&lt;type&gt;:transition:&lt;step key&gt;</code> unless the setup names another. Ask an administrator.</td></tr>
+                <tr><td>Another step is already waiting for approval</td><td>Only one approval can be pending on a record at a time.</td></tr>
+                <tr><td>An action's own condition is not met</td><td>Action buttons such as <i>Send reminder</i> can have a <b>Shown when</b> condition, for example "only while the donation is Raised".</td></tr>
+                <tr><td>You are offline</td><td>Steps need a connection.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>What the system does behind the button</h3>
+          <ul class="check">
+            <li><b>Checks happen first.</b> When a step needs approval, the required fields, the step's condition and the accounting checks run when you press the button, not only after someone approves. A payment the books would refuse is refused straight away, not after an approver has spent time on it.</li>
+            <li><b>Checks run again when the step is finally applied.</b> If something changed while it waited, the step can still be refused at that point.</li>
+            <li><b>Money effects happen with the status change.</b> In the Donations module, entering <i>Paid</i> issues a numbered receipt and writes the entry in the accounts. If the books would refuse the entry, the step is refused with a message and the record does not move.</li>
+            <li><b>Messages go out after the save.</b> Emails, SMS, webhooks and connector calls are sent once the record is saved. If one fails, the record still stands and the change is not undone.</li>
+          </ul>
+          <div class="notice info"><strong>Steps and actions</strong><p>Most steps are buttons defined by the record's workflow. Other buttons are <b>actions</b>, which an administrator adds, such as <i>Send reminder</i>, <i>Pay now</i> or <i>Print receipt</i>. An action can ask a few questions first, can ask you to confirm, and can appear in the panel, in the row menu, or in the bulk bar when several rows are selected.</p></div>
+        </section>
+
+        <section class="card" id="a-approvals" data-for="users">
+          <h2>Approvals</h2>
+          <p>Some steps are set up so the person who presses the button cannot complete them alone.</p>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 320" role="img" aria-labelledby="d5-t d5-d">
+              <title id="d5-t">How an approval works</title>
+              <desc id="d5-d">The requester presses a step. If no approval is needed, the status changes at once. Otherwise a request waits in Inbox. An approver decides. A rejection ends the request and the record stays as it was. An approval counts only when enough different people have approved; until then the request keeps waiting. If the record is edited while the request waits, the request becomes stale and the step must be pressed again.</desc>
+              <rect class="n" x="20" y="118" width="130" height="52" rx="10" />
+              <text class="t t-b" x="85" y="140" text-anchor="middle">Requester</text>
+              <text class="t-s" x="85" y="158" text-anchor="middle">presses the step</text>
+              <path class="edge" d="M152 144 H198" />
+              <path class="n" d="M260 104 L320 144 L260 184 L200 144 Z" />
+              <text class="t t-b" x="260" y="140" text-anchor="middle">Needs</text>
+              <text class="t-s" x="260" y="158" text-anchor="middle">approval?</text>
+              <path class="edge edge-ok" d="M260 102 V60" />
+              <text class="t-ok" x="270" y="86">no</text>
+              <rect class="n-ok" x="190" y="8" width="140" height="50" rx="10" />
+              <text class="t t-b" x="260" y="28" text-anchor="middle">Applied at once</text>
+              <text class="t-s" x="260" y="46" text-anchor="middle">status changes now</text>
+              <path class="edge" d="M322 144 H380" />
+              <text class="t-s" x="351" y="134" text-anchor="middle">yes</text>
+              <rect class="n-warn" x="382" y="118" width="142" height="52" rx="10" />
+              <text class="t t-b" x="453" y="140" text-anchor="middle">Request waits</text>
+              <text class="t-s" x="453" y="158" text-anchor="middle">in Inbox</text>
+              <path class="edge" d="M526 144 H558" />
+              <path class="n" d="M630 104 L700 144 L630 184 L560 144 Z" />
+              <text class="t t-b" x="630" y="140" text-anchor="middle">Approver</text>
+              <text class="t-s" x="630" y="158" text-anchor="middle">decides</text>
+              <path class="edge edge-ok" d="M702 144 H740" />
+              <text class="t-ok" x="721" y="130" text-anchor="middle">approves</text>
+              <path class="n" d="M802 104 L862 144 L802 184 L742 144 Z" />
+              <text class="t t-b" x="802" y="140" text-anchor="middle">Enough</text>
+              <text class="t-s" x="802" y="158" text-anchor="middle">approvals?</text>
+              <path class="edge edge-ok" d="M802 186 V230" />
+              <text class="t-ok" x="812" y="212">yes</text>
+              <rect class="n-ok" x="732" y="232" width="140" height="56" rx="10" />
+              <text class="t t-b" x="802" y="254" text-anchor="middle">Step applied</text>
+              <text class="t-s" x="802" y="272" text-anchor="middle">checks run again</text>
+              <path class="edge edge-d" d="M802 102 V62 H453 V116" />
+              <text class="t-s" x="627" y="54" text-anchor="middle">not yet: wait for more approvals</text>
+              <path class="edge edge-bad" d="M630 186 V230" />
+              <text class="t-bad" x="640" y="212">rejects</text>
+              <rect class="n-bad" x="560" y="232" width="140" height="56" rx="10" />
+              <text class="t t-b" x="630" y="254" text-anchor="middle">Request ends</text>
+              <text class="t-s" x="630" y="272" text-anchor="middle">record unchanged</text>
+              <rect class="zone" x="20" y="232" width="500" height="70" rx="12" />
+              <text class="t-warn" x="270" y="258" text-anchor="middle">Record edited while the request waits?</text>
+              <text class="t-s" x="270" y="278" text-anchor="middle">The request is stale. Press the step again to start a new one.</text>
+            </svg>
+            <figcaption><b>Approvals need different people.</b> The requester cannot approve their own request, and the step is applied only when enough distinct people have approved.</figcaption>
+          </figure>
+
+          <h3>If you request an approval</h3>
+          <ul class="check">
+            <li>Press the step as usual. The panel tells you it has been sent for approval.</li>
+            <li>The record stays in its current status. You cannot start a second approval step on it while this one is open.</li>
+            <li>If the record is edited while the request is open, the request becomes <b>stale</b>. The approver sees: "The record changed after the request was made. Ask the requester to submit it again." Press the step again.</li>
+            <li>Approval can depend on the record. A step set to ask for approval "only when the amount is 50,000 or more" applies straight away for smaller amounts.</li>
+          </ul>
+
+          <h3>If you are asked to approve</h3>
+          <ol class="steps">
+            <li>Open <b>Inbox</b>, then <b>Approvals</b>. The number on Inbox is how many are waiting for you. It refreshes as you move around the app and about once a minute.</li>
+            <li>Search, sort, or filter by type, step or requester if the list is long.</li>
+            <li>Read the record, the change from one status to another, who asked, how long it has waited, and how many approvals are still needed.</li>
+            <li>Open the record if you need more detail. The request is shown at the top of the record.</li>
+            <li>Choose <b>Approve</b>, or <b>Reject</b>. <b>Reject</b> opens a panel where you can add a reason. The reason is optional.</li>
+          </ol>
+          <div class="cards two">
+            <div class="mode"><strong>You can</strong><span>Approve any request for a step where your role or name is on the approver list, except your own. Add a reason when you reject.</span></div>
+            <div class="mode"><strong>You cannot</strong><span>Approve your own request, approve twice as the same person, or decide a step you are not named for. The system says: "You are not an approver for this step."</span></div>
+          </div>
+          <ul class="check">
+            <li>A step can need <b>more than one approval</b> (the setup allows 1 to 5). Each must come from a <b>different</b> person. The step is applied when enough have approved.</li>
+            <li><b>One rejection ends the request.</b> The record stays as it was.</li>
+            <li>If another approver decided while you were looking at the list, you see: "This request has changed since you opened it. Refresh and try again."</li>
+            <li>When the last approval arrives, you see "Approved and applied."</li>
+          </ul>
+        </section>
+
+        <section class="card" id="a-locked" data-for="users">
+          <h2>Final and locked statuses</h2>
+          <p>A workflow can mark a status <b>Final</b> or <b>Locked</b>. In both cases the record can no longer be edited. Trying to do so gives: "Records that are <i>Paid</i> cannot be edited." (the status name changes).</p>
+          <div class="cards two">
+            <div class="mode"><strong>Final</strong><span>The work is finished. No steps lead out. Examples: Paid, Cancelled.</span></div>
+            <div class="mode"><strong>Locked for editing</strong><span>The record cannot be edited but can still be moved on by a step. Good for a status that is waiting on something outside the system.</span></div>
+          </div>
+          <ul class="check">
+            <li>A Paid or Cancelled donation cannot be edited by any user, whatever their role.</li>
+            <li>Records that carry money keep their receipts and their entries in the accounts. These are not deleted or rewritten. A mistake is corrected by <b>voiding a receipt</b> or <b>reversing an entry</b>, which is an administrator task, not by editing the record.</li>
+            <li><b>Deleting</b> a record is an administrator action and the record goes to a recycle bin; nothing is erased. It is refused while the record has ledger entries, receipts, payments or a pending approval, or while other records still refer to it.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="a-money" data-for="users">
+          <h2>Receipts and the books</h2>
+          <p>For record types set up with money rules (Donations is the shipped example):</p>
+          <ul class="check">
+            <li>A step that issues a receipt tells you the <b>receipt number</b>. Open <b>Receipts</b> on the record, then <b>Print</b>.</li>
+            <li>Receipt numbers come from a numbered series and are never reused. A voided receipt keeps its number and shows its reason.</li>
+            <li>Anyone who can print can <b>copy a public link</b>. The donor opens it without an account and sees the same receipt as the printed one, including the donor name and the signatory kept with that receipt. <b>Revoke public link</b> stops that address. A new link uses a different address.</li>
+            <li>The entry in the accounts is written automatically when the record reaches the status the rule watches. The system always refuses an entry that does not balance or that falls in a closed period.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="a-bulk" data-for="users">
+          <h2>Share, import, export and change many records</h2>
+
+          <h3>Share a record</h3>
+          <ol class="steps">
+            <li>Open the record and choose <b>Share</b>.</li>
+            <li>Type a person's name, an email, or a role.</li>
+            <li>Choose <b>Can view</b> or <b>Can edit</b>.</li>
+            <li>Leave <b>Ends on</b> empty, or pick a date. The share ends after that day.</li>
+            <li>Choose <b>Share</b>. Remove a person or role from the same panel to stop sharing.</li>
+          </ol>
+
+          <h3>Import records from a CSV file</h3>
+          <ol class="track">
+            <li><b>Upload</b>CSV, up to 10 MB and 20,000 rows</li>
+            <li><b>Match</b>Each column to a field</li>
+            <li><b>Choose</b>Update existing or create new</li>
+            <li><b>Check</b>Counts for create, update, problems</li>
+            <li><b>Start</b>Decide on automations</li>
+            <li><b>Review</b>Notification, then failed rows</li>
+          </ol>
+          <ol class="steps">
+            <li>On the list, choose <b>Import</b>.</li>
+            <li>Upload a CSV, or download the sample file for the list's columns.</li>
+            <li>Match each column to a field, or leave it as <i>Not imported</i>. Match at least one column.</li>
+            <li>Choose whether a matching field updates an existing record, or whether every row creates a new one.</li>
+            <li>Check the counts for create, update and problems. Rows with problems are skipped.</li>
+            <li>Decide whether automations should run, then start the import.</li>
+          </ol>
+          <p>You can close the panel and keep working. A notification opens the result. <b>Download the failed rows</b>, fix them, and import that file again. <b>Export</b> downloads the current list; a large list runs in the background and the file arrives in a notification.</p>
+
+          <h3>Change many records</h3>
+          <ol class="steps">
+            <li>Select the rows, or select every record that matches the current filters.</li>
+            <li>Choose <b>Edit fields</b> or <b>Share</b>.</li>
+            <li>Fill in only the fields that should change, or name who to share with.</li>
+            <li>Apply. Each record goes through the same checks as a single edit. Some may finish, some may wait for approval, some may fail. A notification lists the outcome.</li>
+          </ol>
+        </section>
+
+        <section class="card" id="a-messages" data-for="users">
+          <h2>Messages you may see</h2>
+          <div class="finder" role="search">
+            <label for="msg-find">Find a message</label>
+            <input id="msg-find" type="search" placeholder="Type a few words, for example approver" autocomplete="off" data-filter-table="msg-table" data-filter-count="msg-count" />
+            <output id="msg-count" for="msg-find" aria-live="polite"></output>
+          </div>
+          <div class="panel panel-table">
+            <table id="msg-table">
+              <thead><tr><th>Message</th><th>What it means and what to do</th></tr></thead>
+              <tbody>
+                <tr><td>"<i>Step name</i> is not available from the current status."</td><td>The record is not in a status where that step applies. Reload; someone may have moved it.</td></tr>
+                <tr><td>"This record was changed by someone else. Reload it and try again."</td><td>Another person saved first. Reload, check the current values, and repeat your change.</td></tr>
+                <tr><td>"Records that are <i>Status</i> cannot be edited."</td><td>The record is final or locked. See <a href="#a-locked">Final and locked statuses</a>.</td></tr>
+                <tr><td>"This record already has a step waiting for approval."</td><td>Wait for the open request to be decided.</td></tr>
+                <tr><td>"You are not an approver for this step."</td><td>Your role or name is not on the step's approver list.</td></tr>
+                <tr><td>"Approved and applied."</td><td>Your approval was the last needed and the step ran.</td></tr>
+                <tr><td>"The record changed after the request was made. Ask the requester to submit it again."</td><td>The record was edited while the request waited. The requester presses the step again.</td></tr>
+                <tr><td>"This request has changed since you opened it. Refresh and try again."</td><td>Someone else decided first. Refresh Inbox.</td></tr>
+                <tr><td>A message written by the organisation, for example "The payment date cannot be in the future."</td><td>A step's condition or a record rule failed. Whoever built it wrote the text, and it says what to fix.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============================== PART B ============================== -->
+        <p class="section-title" id="part-b" data-for="admins">Part B · Designing a workflow</p>
+
+        <section class="card" id="b-blocks" data-for="admins">
+          <h2>The building blocks</h2>
+          <p>This part is for the person deciding how a process should work. Do it on paper first. It is much cheaper than changing a published workflow later.</p>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Block</th><th>What it is</th><th>Where it is set</th></tr></thead>
+              <tbody>
+                <tr><td><b>Status</b> (state)</td><td>A stop on the path, such as <i>Raised</i> or <i>Paid</i>. Stored on every record.</td><td>Workflow › States</td></tr>
+                <tr><td><b>Step</b></td><td>A button that moves a record from one or more statuses to one status.</td><td>Workflow › Steps</td></tr>
+                <tr><td><b>Starting state</b></td><td>The status new records begin in. Exactly one.</td><td>Workflow › States</td></tr>
+                <tr><td><b>Final</b></td><td>The work is finished. No steps lead out. Records cannot be edited.</td><td>State setting</td></tr>
+                <tr><td><b>Locked for editing</b></td><td>Records cannot be edited, only moved on by a step.</td><td>State setting</td></tr>
+                <tr><td><b>Fields that must be filled</b></td><td>Fields that need a value before the step is allowed.</td><td>Step setting</td></tr>
+                <tr><td><b>Only allowed when</b></td><td>A condition that must be true, with a message shown when it is not.</td><td>Step setting</td></tr>
+                <tr><td><b>Who can run it</b></td><td>The permission needed to see and press the button.</td><td>Step setting</td></tr>
+                <tr><td><b>Needs approval</b></td><td>The step sends a request. The record moves once enough different people approve.</td><td>Step setting</td></tr>
+                <tr><td><b>Primary workflow</b></td><td>Holds the record's main status. A record type needs one.</td><td>Workflow role</td></tr>
+                <tr><td><b>Parallel workflow</b></td><td>A second track that runs beside the primary one, with its own statuses and steps.</td><td>Workflow role</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="notice info"><strong>Rules the system enforces</strong>
+            <ul>
+              <li>A record type has <b>one primary workflow</b> that holds its status. If you have several primary workflows, a <b>Chosen when</b> condition on each except one decides which a new record follows. Exactly one primary workflow must have no condition.</li>
+              <li>Step keys are unique within a record type.</li>
+              <li><b>Keys are fixed once published.</b> Labels can change at any time. Choose the label first, then check the key it made.</li>
+              <li>Both <b>Final</b> and <b>Locked</b> stop editing. A Final status has no steps leading out, while a Locked status can still be moved on by a step.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="card" id="b-plan" data-for="admins">
+          <h2>Plan before you build</h2>
+          <p>Write down the answers to these nine questions. Your ticks are remembered in this browser only.</p>
+          <div class="ck-head">
+            <h3>Questions to answer first</h3>
+            <span class="ck-count" data-count-for="plan-list"></span>
+            <button type="button" class="app-btn app-btn--sm ck-reset" data-reset-checks>Clear all ticks on this page</button>
+          </div>
+          <ul class="checklist" id="plan-list">
+            <li><input type="checkbox" id="plan-1" /><label for="plan-1"><b>What is the thing?</b><span>One record type. If two things have different fields, they are two types.</span></label></li>
+            <li><input type="checkbox" id="plan-2" /><label for="plan-2"><b>What are its stages?</b><span>Name each stage as a state a record can sit in for a while, not as an action. <i>Submitted</i>, <i>Approved</i>, <i>Paid</i> are statuses; <i>Approve</i> and <i>Pay</i> are steps.</span></label></li>
+            <li><input type="checkbox" id="plan-3" /><label for="plan-3"><b>Which stage do new records start in?</b><span>Exactly one starting status.</span></label></li>
+            <li><input type="checkbox" id="plan-4" /><label for="plan-4"><b>Which stages end the story?</b><span>Mark them Final. Which must stop being editable but can still move on? Mark those Locked.</span></label></li>
+            <li><input type="checkbox" id="plan-5" /><label for="plan-5"><b>For every step</b><span>Which statuses can it start from? Where does it go? Who may press it? What must be filled in first? What must be true?</span></label></li>
+            <li><input type="checkbox" id="plan-6" /><label for="plan-6"><b>Does anything need a second person?</b><span>Always, or only above a threshold? How many people? Which roles?</span></label></li>
+            <li><input type="checkbox" id="plan-7" /><label for="plan-7"><b>What should happen automatically</b><span>A receipt, an entry in the accounts, an email, a new record elsewhere, when a record enters a status.</span></label></li>
+            <li><input type="checkbox" id="plan-8" /><label for="plan-8"><b>Can a record take a wrong turn?</b><span>Add a <i>Cancel</i> or <i>Reject</i> step. Without one, a mistake has nowhere to go.</span></label></li>
+            <li><input type="checkbox" id="plan-9" /><label for="plan-9"><b>Is there a second, independent track?</b><span>For example "documents verified" beside the main intake. That is a parallel workflow.</span></label></li>
+          </ul>
+        </section>
+
+        <section class="card" id="b-choose" data-for="admins">
+          <h2>Which control belongs where</h2>
+          <p>People often reach for approval or a script when a simpler control would do. Use the simplest one that does the job.</p>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>You want to…</th><th>Use</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Make sure a value is always filled in</td><td><b>Required</b> on the field</td><td>Applies to every save, in every status.</td></tr>
+                <tr><td>Make sure a value is filled in only to take one step</td><td><b>Fields that must be filled</b> on the step</td><td>For example payment date before <i>Mark as paid</i>.</td></tr>
+                <tr><td>Block one step unless something is true</td><td><b>Only allowed when</b> on the step, with a message</td><td>For example <code>record.paidOn &lt;= today()</code>.</td></tr>
+                <tr><td>Block every save unless something is true</td><td>A <b>rule</b> on the record type</td><td>For example <code>record.fee &lt;= record.amount</code>. Checked on every save.</td></tr>
+                <tr><td>Hide a field until it is relevant</td><td><b>Visible when</b> on the field</td><td>Judged on the record being saved. Hidden values are ignored.</td></tr>
+                <tr><td>Make a field read-only in some situations</td><td><b>Editable when</b> on the field</td><td>Judged on the record as stored. For example <code>status == 'raised'</code>.</td></tr>
+                <tr><td>Stop all editing once a record reaches a stage</td><td><b>Final</b> or <b>Locked for editing</b> on the status</td><td>Applies to the whole record.</td></tr>
+                <tr><td>Require a second person</td><td><b>Needs approval</b> on the step</td><td>Never the same person. Can depend on the record.</td></tr>
+                <tr><td>Restrict who can press a step</td><td><b>Who can run it</b> (permission)</td><td>Give the permission to roles.</td></tr>
+                <tr><td>Work something out automatically</td><td><b>Calculated as</b> on the field</td><td>Nobody types it.</td></tr>
+                <tr><td>Keep a total or count of other records</td><td><b>Roll-up</b> on the field</td><td>For example a donor's total given.</td></tr>
+                <tr><td>Do something when a status is entered</td><td><b>Automation</b>, <b>Posting rule</b> or <b>Receipt rule</b></td><td>Each watches a status key.</td></tr>
+                <tr><td>Offer an extra button</td><td><b>Action</b></td><td>Can ask questions, then run steps.</td></tr>
+                <tr><td>Anything none of the above can express</td><td><b>Script</b></td><td>Last resort. Ask a technically minded person.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="b-donation" data-for="admins">
+          <h2>Example 1: the Donations workflow (as shipped)</h2>
+          <div class="cards two">
+            <div class="mode">
+              <strong>Statuses</strong>
+              <span><b>Raised</b> (<code>raised</code>), the starting status.<br /><b>Paid</b> (<code>paid</code>), final.<br /><b>Cancelled</b> (<code>cancelled</code>), final.</span>
+            </div>
+            <div class="mode">
+              <strong>Steps</strong>
+              <span><b>Mark as paid</b>: Raised → Paid. Asks for payment method and paid on. The paid on date must not be in the future ("The payment date cannot be in the future.").<br /><b>Cancel</b>: Raised → Cancelled. Asks for nothing.</span>
+            </div>
+          </div>
+          <p>The state diagram for this workflow is in <a href="#a-workflow">Move a record through its workflow</a>.</p>
+
+          <h3>What entering Paid sets off</h3>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 226" role="img" aria-labelledby="d6-t d6-d">
+              <title id="d6-t">What entering Paid sets off</title>
+              <desc id="d6-d">When a donation enters the paid status, a posting rule writes an entry in the accounts, a receipt rule issues a numbered receipt, and an automation emails the donor a thank-you.</desc>
+              <rect class="n-ok" x="20" y="70" width="180" height="80" rx="12" />
+              <text class="t t-b" x="110" y="104" text-anchor="middle">Enters status</text>
+              <text class="t-s" x="110" y="124" text-anchor="middle">paid</text>
+              <path class="edge" d="M202 104 C280 104 290 42 356 42" />
+              <path class="edge" d="M202 112 H356" />
+              <path class="edge" d="M202 120 C280 120 290 182 356 182" />
+              <rect class="n" x="358" y="14" width="500" height="56" rx="12" />
+              <text class="t t-b" x="608" y="38" text-anchor="middle">Posting rule</text>
+              <text class="t-s" x="608" y="56" text-anchor="middle">Debit the receiving account, credit donation income, dated Paid on</text>
+              <rect class="n" x="358" y="84" width="500" height="56" rx="12" />
+              <text class="t t-b" x="608" y="108" text-anchor="middle">Receipt rule</text>
+              <text class="t-s" x="608" y="126" text-anchor="middle">Numbered receipt (donation-receipt series), 80G clause if registered</text>
+              <rect class="n" x="358" y="154" width="500" height="56" rx="12" />
+              <text class="t t-b" x="608" y="178" text-anchor="middle">Automation</text>
+              <text class="t-s" x="608" y="196" text-anchor="middle">Thank-you email to the donor, if the donation has an email address</text>
+            </svg>
+            <figcaption><b>One status, three outcomes.</b> If the books would refuse the entry, the step is refused and the record does not move.</figcaption>
+          </figure>
+          <ul class="check">
+            <li>The <b>posting rule</b> debits cash for a cash donation, otherwise the chosen account or the main bank account, and credits donation income. The amount is the donation amount.</li>
+            <li>The <b>receipt rule</b> issues a receipt from the <code>donation-receipt</code> series, dated <i>Paid on</i>. The layout names the donor and amount and prints the 80G clause when the organisation holds that registration.</li>
+            <li>The <b>automation</b> sends the thank-you when the status changes to Paid.</li>
+          </ul>
+
+          <h3>Extra buttons and how people browse it</h3>
+          <ul class="check">
+            <li><b>Send reminder</b> is shown only while the donation is Raised and has an email address. It asks for confirmation, then emails a reminder. It can run from the panel, the row menu or in bulk.</li>
+            <li><b>Pay now</b> is shown only while Raised. It asks which UPI account the donor pays into, creates the payment, and when the money arrives runs <i>Mark as paid</i> automatically.</li>
+            <li>Chips: <i>Mine</i>, <i>Outstanding</i> (Raised, opened by default), <i>Paid</i> and <i>Cancelled</i>.</li>
+            <li>The create form has two pages: <b>Donor</b>, then <b>Details</b>. A "New donation for this donor" button on a donor's panel opens it with the donor already chosen.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="b-claim" data-for="admins">
+          <h2>Example 2: approval only above a limit</h2>
+          <p>An illustrative design, not a shipped module. It shows approval that depends on the record.</p>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 300" role="img" aria-labelledby="d7-t d7-d">
+              <title id="d7-t">A claim with approval only above a limit</title>
+              <desc id="d7-d">A claim starts as Draft. Submit, which needs an amount and a bill, moves it to Submitted. From Submitted, Pay either applies at once when the amount is under 50,000, or waits for a Treasurer's approval when it is 50,000 or more, then moves the claim to Paid. Reject moves it from Submitted to Rejected. Paid and Rejected are final.</desc>
+              <rect class="n" x="20" y="90" width="120" height="60" rx="12" />
+              <text class="t t-b" x="80" y="114" text-anchor="middle">Draft</text>
+              <text class="t-s" x="80" y="134" text-anchor="middle">Starting status</text>
+              <path class="edge" d="M142 120 H268" />
+              <text class="t-ok" x="205" y="110" text-anchor="middle">Submit</text>
+              <text class="t-s" x="205" y="140" text-anchor="middle">needs amount, bill</text>
+              <rect class="n" x="270" y="90" width="140" height="60" rx="12" />
+              <text class="t t-b" x="340" y="114" text-anchor="middle">Submitted</text>
+              <text class="t-s" x="340" y="134" text-anchor="middle">Awaiting payment</text>
+              <path class="edge" d="M412 120 H458" />
+              <text class="t-ok" x="435" y="110" text-anchor="middle">Pay</text>
+              <path class="n" d="M530 80 L600 120 L530 160 L460 120 Z" />
+              <text class="t t-b" x="530" y="116" text-anchor="middle">Amount</text>
+              <text class="t-s" x="530" y="134" text-anchor="middle">50,000+?</text>
+              <path class="edge edge-ok" d="M602 120 H636" />
+              <text class="t-ok" x="619" y="110" text-anchor="middle">no</text>
+              <rect class="n-ok" x="638" y="60" width="150" height="80" rx="12" />
+              <text class="t t-b" x="713" y="88" text-anchor="middle">Paid</text>
+              <text class="t-s" x="713" y="108" text-anchor="middle">Final status</text>
+              <text class="t-s" x="713" y="126" text-anchor="middle">then receipt, entry</text>
+              <path class="edge" d="M530 162 V200" />
+              <text class="t-s" x="540" y="186">yes</text>
+              <rect class="n-warn" x="455" y="202" width="150" height="56" rx="10" />
+              <text class="t t-b" x="530" y="224" text-anchor="middle">Treasurer</text>
+              <text class="t-s" x="530" y="242" text-anchor="middle">must approve</text>
+              <path class="edge edge-ok" d="M607 230 H713 V142" />
+              <text class="t-ok" x="660" y="222" text-anchor="middle">approved</text>
+              <path class="edge edge-bad" d="M340 152 V218" />
+              <text class="t-bad" x="352" y="190">Reject</text>
+              <rect class="n-bad" x="270" y="220" width="140" height="56" rx="10" />
+              <text class="t t-b" x="340" y="244" text-anchor="middle">Rejected</text>
+              <text class="t-s" x="340" y="262" text-anchor="middle">Final status</text>
+            </svg>
+            <figcaption><b>Approval only when it matters.</b> Small claims are paid at once. Large ones wait for a Treasurer who is not the person who pressed Pay.</figcaption>
+          </figure>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Button</th><th>From</th><th>To</th><th>Asks for</th><th>Approval</th></tr></thead>
+              <tbody>
+                <tr><td>Submit</td><td>Draft</td><td>Submitted</td><td>Amount, Bill (file)</td><td>None</td></tr>
+                <tr><td>Pay</td><td>Submitted</td><td>Paid</td><td>Paid on, Payment method</td><td>Only when <code>record.amount &gt;= 50000</code>. Role: Treasurer. Approvals needed: 1</td></tr>
+                <tr><td>Reject</td><td>Submitted</td><td>Rejected</td><td>None</td><td>None</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="check">
+            <li>A claim under 50,000 is paid the moment someone presses <b>Pay</b>.</li>
+            <li>A claim of 50,000 or more sends a request to Treasurers. The person who pressed <b>Pay</b> cannot approve it.</li>
+            <li>The checks (Paid on and payment method filled in) run when <b>Pay</b> is pressed and again when the approval completes.</li>
+            <li>To require two Treasurers, set <b>Approvals needed</b> to 2. The approvals must come from different people.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="b-parallel" data-for="admins">
+          <h2>Example 3: a parallel workflow</h2>
+          <p>Use a parallel workflow when a second track moves independently of the main status. Example: a membership application has a primary workflow (<i>Applied</i>, then <i>Approved</i> or <i>Rejected</i>) and a parallel <b>Documents</b> workflow (<i>Pending</i>, <i>Verified</i>).</p>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 300" role="img" aria-labelledby="d8-t d8-d">
+              <title id="d8-t">Two workflows on one record</title>
+              <desc id="d8-d">A membership application has a primary workflow that holds its status: Applied, then Approved or Rejected. Beside it runs a parallel Documents workflow: Pending, then Verified. The two move independently.</desc>
+              <rect class="zone" x="20" y="14" width="840" height="156" rx="16" />
+              <text class="t-brand" x="40" y="40" style="font-size:12px">PRIMARY WORKFLOW · holds the record's status</text>
+              <rect class="n" x="60" y="70" width="140" height="60" rx="12" />
+              <text class="t t-b" x="130" y="94" text-anchor="middle">Applied</text>
+              <text class="t-s" x="130" y="114" text-anchor="middle">Starting status</text>
+              <path class="edge edge-ok" d="M202 90 C270 90 300 80 358 80" />
+              <text class="t-ok" x="280" y="70" text-anchor="middle">Approve</text>
+              <path class="edge edge-bad" d="M202 112 C270 112 300 138 358 138" />
+              <text class="t-bad" x="280" y="156" text-anchor="middle">Reject</text>
+              <rect class="n-ok" x="360" y="56" width="140" height="48" rx="12" />
+              <text class="t t-b" x="430" y="85" text-anchor="middle">Approved</text>
+              <rect class="n-bad" x="360" y="114" width="140" height="48" rx="12" />
+              <text class="t t-b" x="430" y="143" text-anchor="middle">Rejected</text>
+              <text class="t-s" x="540" y="86">Chips and reports use this status.</text>
+              <text class="t-s" x="540" y="106">Automations watch it by default.</text>
+              <rect class="zone" x="20" y="186" width="840" height="100" rx="16" />
+              <text class="t-brand" x="40" y="212" style="font-size:12px">PARALLEL WORKFLOW · Documents, runs beside it</text>
+              <rect class="n" x="60" y="226" width="140" height="48" rx="12" />
+              <text class="t t-b" x="130" y="255" text-anchor="middle">Pending</text>
+              <path class="edge edge-ok" d="M202 250 H358" />
+              <text class="t-ok" x="280" y="240" text-anchor="middle">Verify documents</text>
+              <rect class="n-ok" x="360" y="226" width="140" height="48" rx="12" />
+              <text class="t t-b" x="430" y="255" text-anchor="middle">Verified</text>
+              <text class="t-s" x="540" y="246">Starts when its own condition is true,</text>
+              <text class="t-s" x="540" y="264">or when the record is created.</text>
+            </svg>
+            <figcaption><b>Two tracks, one record.</b> Each has its own statuses, steps and permissions, and neither blocks the other.</figcaption>
+          </figure>
+          <ul class="check">
+            <li>Give the parallel workflow its own <b>Starts when</b> condition, or leave it empty to start when the record is created.</li>
+            <li>Its steps have their own buttons and permissions. Step keys must not clash with the primary workflow's keys.</li>
+            <li>A list chip can filter on <b>Workflow state</b>, for example "Documents is Pending".</li>
+            <li>An automation, posting rule or receipt rule can watch the parallel workflow by choosing it in its <b>Workflow</b> box. The default is the primary workflow.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="b-wire" data-for="admins">
+          <h2>Wire outcomes to a status</h2>
+          <p>Automations, posting rules and receipt rules trigger on a <b>status key</b>, not on a button. That keeps them correct however the status is reached.</p>
+          <ul class="check">
+            <li>A rule that says "when the status becomes <code>paid</code>" fires for <i>Mark as paid</i>, for <i>Pay now</i>, and for any other step that ends in <code>paid</code>.</li>
+            <li>Use the <b>key</b> exactly as it appears in the workflow (<code>paid</code>, not <code>Paid</code>).</li>
+            <li>A status key cannot be changed after publishing. If a status were ever removed or replaced, every rule that watches its key would stop firing. Choose keys carefully before the first publish.</li>
+            <li>Scheduled automations can run for <b>every record currently in a status</b>, for example a Monday reminder for everything still Raised. Times are in UTC. India is 5 hours 30 minutes ahead, so 03:30 UTC is 09:00 in India.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="b-mistakes" data-for="admins">
+          <h2>Common design mistakes</h2>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Mistake</th><th>What goes wrong</th><th>Instead</th></tr></thead>
+              <tbody>
+                <tr><td>Naming a status after an action (<i>Approve</i>)</td><td>Confusing lists and chips</td><td>Name the stage (<i>Approved</i>). Name the button for the action (<i>Approve</i>).</td></tr>
+                <tr><td>No way out of a wrong status</td><td>Mistakes stay stuck</td><td>Add a <i>Cancel</i> or <i>Reject</i> step to every status a record can wrongly reach.</td></tr>
+                <tr><td>Marking a status Final too early</td><td>Nobody can edit the record</td><td>Use Locked if it still needs to move. Use Final only for true endings.</td></tr>
+                <tr><td>A required check on every save when it matters for one step</td><td>Users are blocked at creation</td><td>Use <b>Fields that must be filled</b> on the step.</td></tr>
+                <tr><td>Approval where a permission would do</td><td>Extra work, no extra safety</td><td>Restrict the step to a role. Add approval only when a second person truly must agree.</td></tr>
+                <tr><td>Approval by a role with one member</td><td>The requester may be the only approver, so the step is stuck</td><td>Check the role has at least two members, or name more people or roles.</td></tr>
+                <tr><td>A status nothing leads to</td><td>Check warns "No step leads to…". The status is unreachable</td><td>Add a step, or remove the status.</td></tr>
+                <tr><td>Changing keys after publishing</td><td>Rules and formulas stop working</td><td>Decide the key before the first publish.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============================== PART C ============================== -->
+        <p class="section-title" id="part-c" data-for="admins">Part C · Using the Builder, task by task</p>
+
+        <section class="card" id="c-start" data-for="admins">
+          <h2>Get in</h2>
+          <ol class="steps">
+            <li>Open <b>More</b>, then <b>Builder</b>. You only see it if your role has the permission to see the setup.</li>
+            <li>Use a computer or tablet. A phone lets you look but not edit.</li>
+          </ol>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Permission (as shown in the role editor)</th><th>What it lets you do</th></tr></thead>
+              <tbody>
+                <tr><td><b>See the setup</b></td><td>Open the Builder and look at every definition.</td></tr>
+                <tr><td><b>Change and publish the setup</b></td><td>Create, edit and publish definitions.</td></tr>
+                <tr><td><b>Publish scripts</b></td><td>Edit, try and publish scripts.</td></tr>
+                <tr><td><b>Publish and try scripts and reports that read the ledger or run as a role</b></td><td>The more powerful scripts and reports. Usually the organisation administrator only.</td></tr>
+                <tr><td><b>Turn modules on and off</b></td><td>Use the Modules screen.</td></tr>
+                <tr><td><b>Manage roles</b></td><td>Create roles, give them permissions, add people to them.</td></tr>
+                <tr><td><b>Change organisation settings</b></td><td>Theme, layout and the Administration › Organisation screens.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>If something is greyed out or says "Read-only for you", ask an administrator for the missing permission.</p>
+          <h3>Builder home at a glance</h3>
+          <div class="cards four">
+            <div class="mode"><strong>Data</strong><span>Record types, lists, record groups, data feeds.</span></div>
+            <div class="mode"><strong>Process</strong><span>Workflows, actions, automations.</span></div>
+            <div class="mode"><strong>Templates and money</strong><span>Message and report templates, posting rules, receipt rules.</span></div>
+            <div class="mode"><strong>Look, access, advanced</strong><span>Theme, layout, pages, translations, access, scripts, modules.</span></div>
+          </div>
+        </section>
+
+        <section class="card" id="c-draft" data-for="admins">
+          <h2>Drafts, Check and Publish</h2>
+          <figure class="diagram">
+            <svg viewBox="0 0 880 270" role="img" aria-labelledby="d9-t d9-d">
+              <title id="d9-t">The life of a Builder change</title>
+              <desc id="d9-d">You edit a draft, which saves itself. Check finds problems to fix. Publish makes the change live as a new numbered version. History lets you restore an older version, which becomes the newest. A draft can be discarded at any time.</desc>
+              <rect class="n" x="20" y="40" width="170" height="70" rx="12" />
+              <text class="t t-b" x="105" y="68" text-anchor="middle">Edit the draft</text>
+              <text class="t-s" x="105" y="88" text-anchor="middle">Saves itself. Only people</text>
+              <text class="t-s" x="105" y="102" text-anchor="middle">in the Builder see it.</text>
+              <path class="edge" d="M192 75 H246" />
+              <rect class="n-warn" x="248" y="40" width="160" height="70" rx="12" />
+              <text class="t t-b" x="328" y="68" text-anchor="middle">Check</text>
+              <text class="t-s" x="328" y="88" text-anchor="middle">Errors must be fixed.</text>
+              <text class="t-s" x="328" y="102" text-anchor="middle">Warnings are advice.</text>
+              <path class="edge edge-d" d="M300 38 C 300 6, 130 6, 130 38" />
+              <text class="t-s" x="215" y="33" text-anchor="middle">fix problems</text>
+              <path class="edge" d="M410 75 H464" />
+              <rect class="n" x="466" y="40" width="160" height="70" rx="12" />
+              <text class="t t-b" x="546" y="68" text-anchor="middle">Publish</text>
+              <text class="t-s" x="546" y="88" text-anchor="middle">Creates the next</text>
+              <text class="t-s" x="546" y="102" text-anchor="middle">numbered version.</text>
+              <path class="edge edge-ok" d="M628 75 H684" />
+              <rect class="n-ok" x="686" y="40" width="184" height="70" rx="12" />
+              <text class="t t-b" x="778" y="68" text-anchor="middle">Live for everyone</text>
+              <text class="t-s" x="778" y="88" text-anchor="middle">Users see it straight away.</text>
+              <text class="t-s" x="778" y="102" text-anchor="middle">Reload if it looks stale.</text>
+              <path class="edge edge-bad" d="M105 112 V176" />
+              <text class="t-bad" x="117" y="148">Discard draft</text>
+              <rect class="n-bad" x="20" y="178" width="170" height="52" rx="12" />
+              <text class="t t-b" x="105" y="201" text-anchor="middle">Back to the</text>
+              <text class="t t-b" x="105" y="218" text-anchor="middle">published version</text>
+              <path class="edge edge-d" d="M778 112 V176" />
+              <rect class="n" x="686" y="178" width="184" height="52" rx="12" />
+              <text class="t t-b" x="778" y="201" text-anchor="middle">History tab</text>
+              <text class="t-s" x="778" y="218" text-anchor="middle">Every version is kept</text>
+              <path class="edge edge-d" d="M684 204 H578" />
+              <rect class="n" x="400" y="178" width="176" height="52" rx="12" />
+              <text class="t t-b" x="488" y="201" text-anchor="middle">Restore this version</text>
+              <text class="t-s" x="488" y="218" text-anchor="middle">Becomes the newest</text>
+              <path class="edge edge-d" d="M488 176 V112" />
+              <text class="t-s" x="500" y="150">goes live at once</text>
+            </svg>
+            <figcaption><b>Nothing you type affects anyone until you publish.</b> Every publish is a version, so you can always see what changed and go back.</figcaption>
+          </figure>
+          <ul class="check">
+            <li><b>There is no Save button on most screens.</b> Changes save themselves about a second after you stop typing, when you leave a box, and when you leave the page. The footer shows <i>Saving…</i>, <i>Draft saved 10:42</i>, <i>Unsaved changes</i> or <i>No unpublished changes</i>.</li>
+            <li>Changes go into a <b>draft</b>. Only people in the Builder see it.</li>
+            <li><b>Check</b> looks for problems without publishing. It shows <i>No problems found.</i> or a count such as <i>Errors: 2 · Warnings: 1</i>. Errors block publishing. Warnings (⚠) are advice.</li>
+            <li><b>Publish…</b> opens a box titled <i>Publish "…" v2</i>. It lists <b>What changes for people</b>. Choose <b>Publish</b> and you see "Published. The change is live."</li>
+            <li><b>Discard draft</b> throws away all unpublished changes after asking. If the definition was never published, it disappears.</li>
+            <li>Every publish is a <b>version</b>. The <b>History</b> tab lists them. An earlier version's <b>⋮</b> menu has <b>Restore this version</b>, which makes it the newest published version and goes live at once.</li>
+            <li>The <b>Changes</b> tab lists, line by line, what your draft changes. On module definitions it can compare <i>Draft vs published</i> or <i>Organisation vs module</i>.</li>
+            <li>The <b>JSON</b> tab shows the same settings as text, for advanced use. Use <b>Visual</b> almost always.</li>
+          </ul>
+          <h3>Where saving works differently</h3>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Screen</th><th>How it saves</th></tr></thead>
+              <tbody>
+                <tr><td>Most editors</td><td>Autosaved draft, then <b>Check</b> and <b>Publish…</b></td></tr>
+                <tr><td>Definitions that came with a module</td><td>The draft is kept <b>in this browser only</b> ("Draft on this device"). Publish before you switch computers.</td></tr>
+                <tr><td>Theme</td><td><b>Publish theme</b>. If contrast is poor it warns before publishing.</td></tr>
+                <tr><td>Layout</td><td><b>Publish layout</b>. Everyone sees it on the next screen load.</td></tr>
+                <tr><td>Roles</td><td><b>Save</b>. It takes effect straight away.</td></tr>
+                <tr><td>Access map</td><td>Changes make drafts of the definitions they belong to. Use <b>Publish…</b> at the bottom.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="c-order" data-for="admins">
+          <h2>The order to build things</h2>
+          <p>Definitions can only point to a record type once it is <b>published</b>. Publish in dependency order.</p>
+          <div class="flow" aria-label="The order to build and publish things">
+            <div class="fn"><strong>1. Record type</strong>What you keep. Publish this first.</div>
+            <div class="fn"><strong>2. Workflow, list, actions</strong>How it moves, how people browse it, what buttons it has.</div>
+            <div class="fn"><strong>3. Templates, then automations</strong>The message first, then the automation that sends it.</div>
+            <div class="fn"><strong>4. Posting and receipt rules</strong>Only for records that carry money.</div>
+            <div class="fn"><strong>5. Access</strong>Give each role the permissions it needs.</div>
+            <div class="fn ok"><strong>6. Layout and pages</strong>Put it in the navigation so people can find it.</div>
+          </div>
+        </section>
+
+        <section class="card" id="c-recipes" data-for="admins">
+          <h2>Recipes</h2>
+          <p>Each recipe lists the steps and what you should see. Use <b>Check</b> after each one. The screen-by-screen detail for every box is in the <a href="user-guide.html#builder-reference">Builder reference</a>.</p>
+
+          <h3 id="r-type">1. Create a record type</h3>
+          <ol class="steps">
+            <li>Builder › <b>Record types</b> › <b>New record type</b>.</li>
+            <li>Type a <b>Name</b>, such as <i>Volunteer shift</i>. Underneath, <code>key: …</code> shows the internal name that will be made from it. It is fixed after publishing.</li>
+            <li>Optionally pick <b>Ready-made fields</b>: <i>Beneficiary</i>, <i>Expense</i> or <i>Asset</i>. Choose <i>None</i> to start empty.</li>
+            <li>Choose <b>Create</b>. The editor opens.</li>
+            <li>In <b>General</b>, fill in <b>Plural name</b>, <b>Description</b>, <b>Title field</b> (the field that best names a record) and <b>Who can see records</b>:
+              <ul>
+                <li><i>Everyone with access</i>: anyone allowed to see this type sees every record.</li>
+                <li><i>Only their own and shared</i>: people see only records they created or that were shared with them, unless their role has <b>See all</b>.</li>
+              </ul>
+            </li>
+            <li>In <b>Numbering</b>, switch on <b>Give each record a number</b> for references such as <code>DON/2026-27/00042</code>. <b>Number format</b> uses <code>{fy}</code> for the financial year and <code>{seq:5}</code> for a five-digit counter. <b>Reset</b> can be <i>Each financial year</i> or <i>Never</i>. A line under the format shows the number the next record will get.
+              <p class="see">You should see: the type in the list with the state <i>Draft v1</i>. Other definitions cannot use it until it is published.</p>
+            </li>
+          </ol>
+
+          <h3 id="r-fields">2. Add fields</h3>
+          <ol class="steps">
+            <li>On the <b>Fields</b> tab, choose <b>Add field</b>. A <i>New field</i> of type <i>Short text</i> is added and its panel opens.</li>
+            <li>Set <b>Label</b>. The <b>Key</b> is made from it and fixed after the first publish.</li>
+            <li>Pick the <b>Type</b>:
+              <div class="panel panel-table">
+                <table>
+                  <thead><tr><th>Type</th><th>Use it for</th></tr></thead>
+                  <tbody>
+                    <tr><td>Short text, Long text, Rich text</td><td>Names and references, notes, formatted text</td></tr>
+                    <tr><td>Number, Amount (₹)</td><td>Quantities, hours; money with Indian grouping</td></tr>
+                    <tr><td>Date, Yes / no</td><td>Calendar dates; a tick box</td></tr>
+                    <tr><td>Choice list, Multiple choice</td><td>One or several options from a list you define</td></tr>
+                    <tr><td>Email, Phone</td><td>Checked as an email address or phone number</td></tr>
+                    <tr><td>Link to record</td><td>Points to a record of another type, such as a donor</td></tr>
+                    <tr><td>Person</td><td>One of your organisation's people (users)</td></tr>
+                    <tr><td>File, Location, Signature</td><td>Attachments, a map position, a drawn signature</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </li>
+            <li>Add <b>Help text</b> and a <b>Placeholder</b> (grey example text such as <code>ABCDE1234F</code>).</li>
+            <li>Set the <b>Rules</b> that apply: <b>Required</b>, <b>Searchable</b>, <b>Unique</b>, <b>Smallest</b>, <b>Largest</b>, <b>Longest text</b>, and for text fields a <b>Pattern</b> with a <b>Pattern message</b>.</li>
+            <li>For <b>Choice list</b> fields, fill in each choice's <b>Value</b> (a short stored code such as <code>cash</code>; formulas and filters use it) and <b>Label</b> (what people see). Reorder with ↑ and ↓. A list needs at least one choice.</li>
+            <li>Drag <b>⠿</b> to reorder fields. The order is the default order on forms.
+              <p class="see">To remove a field, use the bin icon. If something published still uses it you see "… is still used by …. Change those first." Open the <b>Used by</b> tab to find what.</p>
+            </li>
+          </ol>
+
+          <h3 id="r-special">3. Fields that behave in special ways</h3>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Goal</th><th>How</th></tr></thead>
+              <tbody>
+                <tr><td><b>Show only when relevant</b></td><td><b>Visible when</b> on the field, for example <code>record.method == 'cheque'</code> on <i>Cheque number</i>.</td></tr>
+                <tr><td><b>Read-only in some situations</b></td><td><b>Editable when</b>, for example <code>status == 'raised'</code>.</td></tr>
+                <tr><td><b>Worked out by the system</b></td><td><b>Calculated as</b>, for example <code>record.quantity * record.rate</code>. Required, Unique and the conditions turn off for calculated fields.</td></tr>
+                <tr><td><b>Link to another record</b></td><td>Type <i>Link to record</i>, then choose <b>Linked record type</b>.</td></tr>
+                <tr><td><b>Fill from a chosen record</b></td><td>Set <b>Copy from a chosen record</b>: choose the <b>Reference field</b> and the <b>Field on …</b>. The value is filled when the record is chosen or changed, and kept as it was afterwards. Use <b>Editable when</b> <code>isEmpty(record.donor)</code> to lock it while a donor is chosen.</td></tr>
+                <tr><td><b>Keep a total or count of other records</b></td><td>Switch on <b>Keep up to date from other records</b>. Choose their <b>Record type</b>, <b>Their reference field</b>, the <b>Measure</b> (<i>How many</i> or <i>Total of a field</i>), the <b>Field to add up</b>, and <b>Only records where</b> (for example <code>record.status == 'paid'</code>).</td></tr>
+                <tr><td><b>Hide a value from most people</b></td><td>Tick <b>Sensitive</b>. Only roles with <i>See sensitive</i> see it. Everyone else sees it masked in lists, panels, exports and totals.</td></tr>
+                <tr><td><b>Limit who can change one field</b></td><td>Set <b>Who can change</b> to a permission. Without it, the field is read-only for people who lack it.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="r-rules">4. Add a rule that involves more than one field</h3>
+          <ol class="steps">
+            <li>On the <b>Rules</b> tab, choose <b>Add rule</b>.</li>
+            <li>Fill in <b>Key</b>, an optional <b>Only when</b>, <b>Must be true</b>, and <b>Message if not</b>.</li>
+            <li>Example: <b>Must be true</b> <code>(record.fee ?? 0) &lt;= record.amount</code>; <b>Message if not</b> "The processing fee cannot be more than the donation."
+              <p class="why">Write the message so the person knows what to fix. A rule is checked on every save.</p>
+            </li>
+          </ol>
+
+          <h3 id="r-workflow">5. Create a workflow</h3>
+          <ol class="steps">
+            <li>Builder › <b>Workflows</b> › <b>New workflow</b>. Choose the <b>Record type</b> (only published types are listed) and give it a <b>Name</b>. Choose <b>Create</b>.</li>
+            <li>On the <b>Visual</b> tab, set <b>Role</b> to <i>Primary</i> for the main status.</li>
+            <li>Under <b>States</b>, choose <b>Add status</b> for each stage. For each set <b>Label</b> and check the <b>Key</b>.</li>
+            <li>Mark one <b>Starting state</b>. Tick <b>Final</b> or <b>Locked for editing</b> where they apply.</li>
+            <li>Under <b>Steps</b>, choose <b>Add step</b> for each button:
+              <ul>
+                <li><b>Button label</b> (such as <i>Mark as paid</i>) and a <b>Key</b>.</li>
+                <li><b>Available from</b>: the statuses in which the button appears.</li>
+                <li><b>Moves to</b>: the next status.</li>
+                <li><b>Fields that must be filled</b>: blocked until these have values.</li>
+                <li><b>Only allowed when</b> and <b>Message when not allowed</b>.</li>
+                <li><b>Who can run it › Permission</b>: leave the default and give the permission to roles later.</li>
+              </ul>
+            </li>
+            <li>Read the <b>Diagram</b>. Boxes are statuses and arrows are steps. Statuses are labelled <i>start</i>, <i>Final</i> or <i>Locked</i>. Steps needing approval show "· Approval". A warning "⚠ No step leads to: …" means a status can never be reached.</li>
+            <li>Read <b>Applies to</b> at the top and fix any ⚠ lines, for example "Records need one primary workflow to hold their status."</li>
+            <li><b>Check</b>, then <b>Publish…</b>.</li>
+          </ol>
+
+          <h3 id="r-approval">6. Make a step need approval</h3>
+          <ol class="steps">
+            <li>Open the workflow and click the step.</li>
+            <li>Tick <b>Needs approval</b>.</li>
+            <li>Choose <b>Approver roles</b> (such as Treasurer) and/or <b>People</b> (names separated by commas).</li>
+            <li>Set <b>Approvals needed</b>, from 1 to 5.</li>
+            <li>Optionally set <b>Only when</b>, for example <code>record.amount &gt;= 50000</code>. Leave it empty to always ask.</li>
+            <li><b>Check</b> and <b>Publish…</b>
+              <p class="why">Make sure the approver role has someone in it other than the people who press the step. People never approve their own requests.</p>
+            </li>
+          </ol>
+
+          <h3 id="r-parallel">7. Add a parallel workflow</h3>
+          <ol class="steps">
+            <li>Open the record type › <b>Workflows</b> tab › <b>Add workflow</b>.</li>
+            <li>Type a <b>Name</b>, choose <b>Role</b> = <i>Parallel</i>, choose <b>Add</b>.</li>
+            <li>Define its states and steps as in recipe 5.</li>
+            <li>Set <b>Starts when</b>, or leave it empty to start when a record is created.</li>
+          </ol>
+
+          <h3 id="r-list">8. Build a list</h3>
+          <p>A list decides how people browse a record type. Open <b>Lists</b> › <b>New list</b> › choose the record type. The preview on the right (<b>Phone</b>, <b>Tablet</b>, <b>Desktop</b>, <b>Record panel</b>, <b>Create</b>) uses real records you can see, with the draft applied. Nothing in the preview is saved.</p>
+          <ol class="steps">
+            <li><b>Chips</b>: choose <b>Add chip</b> (up to 8). Set <b>Label</b> and what it <b>Shows</b>: <i>All</i>, <i>Statuses</i>, <i>Workflow state</i>, <i>My own records</i>, <i>Shared with me</i> or <i>Field value</i>. Tick <b>Default chip</b> for the one selected on opening. Use <b>Only for</b> to show a chip to people with one permission.</li>
+            <li><b>Filters</b>: pick the fields people can filter by. Sensitive fields are never offered.</li>
+            <li><b>Rows (cards)</b>: set <b>Title</b>, <b>Subtitle</b>, <b>Shown on the right</b> and <b>Badge</b>. <i>Automatic</i> uses the title field and the status.</li>
+            <li><b>Table columns</b> (up to 12 on wide screens) and <b>Tablet columns</b> (up to 6). <b>Layout</b> can be <i>Automatic</i>, <i>Table</i> or <i>Cards</i>. <b>Page size</b> is 5 to 100.</li>
+            <li><b>Record panel sections</b>: choose <b>Add section</b>. A section shows either <b>Fields of this record</b> or <b>Related records</b> (their <b>Record type</b>, <b>Linked through</b>, and optionally <b>Add up</b> a total). Use <b>Shown to people with</b> to limit a section.</li>
+            <li><b>Create form</b> and <b>Edit form</b>: choose <b>Edit</b> next to the summary. Pick <b>One page</b> or <b>Steps</b> (pages like a wizard; drag fields between them), <b>Columns on wide screens</b> (1, 2 or 3), and <b>Offered on chips</b> / <b>Allowed on chips</b>. <b>Presets</b> fill a field from the web address, which is how a "New donation for this donor" button opens with the donor already chosen.</li>
+            <li>Look for <b>⚠ Required but not on the form: …</b>. If you see it, nobody can create a record, so add the field to the form.
+              <p class="see">A green "✓ Every required field is on the form." means all is well.</p>
+            </li>
+          </ol>
+
+          <h3 id="r-action">9. Add an action button</h3>
+          <ol class="steps">
+            <li><b>Actions</b> › <b>New action</b> › choose the record type.</li>
+            <li>Set <b>Label</b> (up to 60 characters) and <b>Shown in</b>: <i>Record panel</i>, <i>Row menu</i>, <i>Bulk bar</i>.</li>
+            <li>Set <b>Shown when › Only when</b>, for example <code>record.status == 'raised'</code>.</li>
+            <li>Optionally write a <b>Confirmation</b> question.</li>
+            <li>Optionally <b>Add Form fields</b> to ask for values first. Read the answers in formulas as <code>input.key</code>.</li>
+            <li>Add <b>Steps</b> (1 to 10, run in order): <i>Set fields</i>, <i>Run a workflow step</i>, <i>Create a record</i>, <i>Notify people</i>, <i>Call a webhook</i>, <i>Call a connector</i>, <i>Ask for a payment</i>, <i>Open the receipt print view</i>, <i>Run a script</i>, <i>Open a report</i>.</li>
+            <li>Set <b>Permission</b> and publish.</li>
+          </ol>
+
+          <h3 id="r-email">10. Send an email when a status changes</h3>
+          <ol class="steps">
+            <li><b>Message templates</b> › <b>New message template</b>. Fill in <b>Subject</b> and <b>Message</b>. Use placeholders such as <code>{{ record.donorName }}</code> and <code>{{ formatMoney(record.amount) }}</code>. Optionally write a formatted <b>Email HTML</b>.</li>
+            <li>In the preview, choose a real record, check the <b>Email</b>, <b>Notification</b>, <b>SMS</b> and <b>WhatsApp</b> tabs, then <b>Send a test to me</b>. The subject is prefixed with "Test: ".</li>
+            <li>Publish the template.</li>
+            <li><b>Automations</b> › <b>New automation</b> › choose the record type.</li>
+            <li>Set <b>Trigger › Event</b> to <i>The status changes</i> and <b>To status</b> to the status key, such as <code>paid</code>.</li>
+            <li>Optionally set <b>Only if</b>, for example <code>not isEmpty(record.donorEmail)</code>.</li>
+            <li>Add an action <b>Notify people</b>. Choose the template and <b>Send to</b>: roles, named people, an <b>Email</b> formula (such as <code>record.donorEmail</code>), a <b>Phone</b> formula, the person who created the record, or a person chosen in a field. Pick the <b>Channels</b>; SMS and WhatsApp need a connector.</li>
+            <li>Publish. To stop sending without deleting it, switch <b>On</b> off.</li>
+          </ol>
+
+          <h3 id="r-money">11. Post to the books and issue a receipt</h3>
+          <ol class="steps">
+            <li><b>Posting rules</b> › <b>New posting rule</b>. Set <b>Enters status</b>, <b>Date</b> (such as <code>record.paidOn</code>), <b>Memo</b>, and <b>Lines</b>. You need at least two lines and debits must equal credits. Set each line's <b>Side</b>, <b>Account</b> (or <b>Account as an expression</b>) and <b>Amount</b>.</li>
+            <li>Use <b>Balance check › Check the balance</b> with a real record. It shows the lines the rule would post, without posting. You see "Balanced: debit … = credit …" or "Not balanced: …".</li>
+            <li><b>Receipt rules</b> › <b>New receipt rule</b>. Set the <b>Receipt series</b>, <b>Amount</b>, <b>Date</b> and <b>Enters status</b>.</li>
+            <li>Optionally <b>Add Layout</b> to customise the wording. The issuer, number, date, signature and void stamp always stay. <b>Clauses</b> print only if your organisation holds the named registration, such as 80G.</li>
+          </ol>
+          <div class="notice warn"><strong>Money and public forms do not mix</strong><p>A record type that posts to the books or issues receipts cannot be made public.</p></div>
+
+          <h3 id="r-access">12. Give people access</h3>
+          <p>Roles live in <b>Administration › Roles</b>.</p>
+          <ol class="steps">
+            <li>Open the role, or choose <b>New role</b>.</li>
+            <li>On the <b>Permissions</b> tab, tick for each record type: <b>See</b>, <b>Create</b>, <b>Edit</b>, <b>See sensitive</b>, <b>See all</b>, <b>Share</b>, <b>Import</b>, <b>Export</b>, <b>Bulk</b>.</li>
+            <li>Under <b>Steps</b> and <b>Actions</b>, tick the buttons the role may use.</li>
+            <li>Choose <b>Save</b>. It takes effect straight away.</li>
+            <li>On the <b>Members</b> tab, choose <b>Add people</b>. Publishing a role does not put anyone in it.</li>
+            <li>Open Builder › <b>Access</b>. Switch on <b>Only problems</b> to see anything no role can reach. A yellow <b>No role</b> badge marks a problem.</li>
+            <li>Use <b>What can a role see?</b> and pick a role. The summary and the live <b>Preview</b> show what that role really sees, on sample records.</li>
+          </ol>
+          <div class="notice info"><strong>Safeguards</strong><p>The system refuses a change that would leave nobody able to manage roles, and you cannot give roles to yourself.</p></div>
+
+          <h3 id="r-menu">13. Put it where people can find it</h3>
+          <ul class="check">
+            <li><b>Layout</b>: use <b>Add a record</b> to add a record list to the navigation bar, drag cards to reorder, then <b>Publish layout</b>. A phone shows the first three links and a <b>More</b> menu when there are more than four.</li>
+            <li><b>Record groups</b>: group related types under one heading on Home and Records, for example <i>Fundraising</i>. Anything in no group appears under <i>Other</i>.</li>
+            <li><b>Pages</b>: build screens from tiles: <i>Number</i>, <i>Chart</i>, <i>List</i>, <i>Links</i>, <i>Record groups</i> (up to 24 per page). The page with key <code>home</code> is everyone's Home. Use <b>Audience</b> to limit which roles see a page.</li>
+          </ul>
+
+          <h3 id="r-public">14. Allow outside visitors to submit a form</h3>
+          <p>On the record type, open <b>Public</b>. Every operation is off until you turn it on.</p>
+          <ol class="steps">
+            <li>Switch on <b>Create</b> to let visitors who are not signed in submit a record.</li>
+            <li>Tick the fields to appear on the public form. Sensitive, calculated, file, signature and person fields cannot be public. Every required field must be included.</li>
+            <li>Write the <b>Thank-you text</b>.</li>
+            <li>Optionally switch on <b>View</b>, <b>Edit</b>, <b>Delete</b> (these apply only to what the visitor just submitted), or <b>Catalogue</b> to let visitors browse a public list. A catalogue needs <b>Statuses a visitor can search</b>, so private records stay hidden.</li>
+          </ol>
+
+          <h3 id="r-translate">15. Translate the wording</h3>
+          <ol class="steps">
+            <li>Builder › <b>Translations</b>. Choose a language chip such as <i>हिन्दी</i>. The percentage shows how much is translated.</li>
+            <li>Choose <b>Open the translations grid</b>. Turn on <b>Missing only</b> and use <b>Area</b> to narrow it.</li>
+            <li>Type the wording. Leave it empty to use the app's translation or English.</li>
+            <li>If you see "Placeholder missing", put the <code>{count}</code> or <code>{{ record.number }}</code> gap back.</li>
+            <li><b>Check</b> and <b>Publish…</b></li>
+          </ol>
+
+          <h3 id="r-module">16. Change something that came with a module</h3>
+          <p>Shipped definitions stay attached to their module. Your edits are saved as a <b>patch</b>, so product updates still reach you.</p>
+          <ol class="steps">
+            <li>Open the definition. The badge reads <b>Module</b>. The notice says "Shipped by the product (base v…). Your changes are kept as a patch."</li>
+            <li>Edit, <b>Check</b>, <b>Publish…</b>. The badge changes to <b>Module · changed</b>.</li>
+            <li>The <b>Changes</b> tab, with <b>Organisation vs module</b>, shows exactly what you changed.</li>
+            <li>To undo all your changes, use <b>⋮ › Revert to module version</b>. It asks first, then publishes at once.</li>
+            <li>When the product ships an update, open <b>Modules</b> and choose <b>Review update</b>. It lists what is new, changed or removed, and which of your own changes it affects. <b>Update</b> applies it while keeping your changes. If any clash, you are told to fix them first.</li>
+          </ol>
+          <div class="notice warn"><strong>Drafts of module definitions stay in this browser</strong><p>Publish before you switch computers, or your edits will not be there.</p></div>
+
+          <h3 id="r-undo">17. Undo a mistake</h3>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Situation</th><th>What to do</th></tr></thead>
+              <tbody>
+                <tr><td>You have not published yet</td><td><b>Discard draft</b>.</td></tr>
+                <tr><td>You published and want an older version</td><td>Open the definition › <b>History</b> › <b>⋮</b> on the version › <b>Restore this version</b>. It becomes the newest published version.</td></tr>
+                <tr><td>It is a module definition you changed</td><td><b>Revert to module version</b>.</td></tr>
+                <tr><td>A published record type no longer needs a field</td><td>Open the field's <b>Used by</b> list, remove the field from the things listed, then remove it.</td></tr>
+                <tr><td>You turned a module on by mistake</td><td><b>Modules</b> › <b>Turn off</b>. Its records are kept but hidden. No data is deleted.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="c-test" data-for="admins">
+          <h2>Test before you tell anyone</h2>
+          <p>Test as the person who will use it, not as the administrator.</p>
+          <div class="ck-head">
+            <h3>Test checklist</h3>
+            <span class="ck-count" data-count-for="test-list"></span>
+            <button type="button" class="app-btn app-btn--sm ck-reset" data-reset-checks>Clear all ticks on this page</button>
+          </div>
+          <ul class="checklist" id="test-list">
+            <li><input type="checkbox" id="test-1" /><label for="test-1"><b>Check every definition</b><span>Fix all errors. Read the warnings; they are advice, not noise.</span></label></li>
+            <li><input type="checkbox" id="test-2" /><label for="test-2"><b>Try each formula</b><span>In the expression editor, use <b>Try it</b> with a real or sample record. It shows <i>Result: …</i> and saves nothing.</span></label></li>
+            <li><input type="checkbox" id="test-3" /><label for="test-3"><b>Look at the list previews</b><span>Phone, Tablet, Desktop, and the Create tab.</span></label></li>
+            <li><input type="checkbox" id="test-4" /><label for="test-4"><b>Send a test email to yourself</b><span>Use <b>Send a test to me</b> on the template.</span></label></li>
+            <li><input type="checkbox" id="test-5" /><label for="test-5"><b>Check the balance of each posting rule</b><span>Use <b>Check the balance</b> with a real record.</span></label></li>
+            <li><input type="checkbox" id="test-6" /><label for="test-6"><b>Preview the role</b><span>In <b>What can a role see?</b>, pick the role and read the summary. Look for <i>Hidden sections</i>, <i>Hidden chips</i> and <i>Not available</i>.</span></label></li>
+            <li><input type="checkbox" id="test-7" /><label for="test-7"><b>Run it end to end</b><span>Sign in as a user with that role (or ask a colleague), create a record, press each step, approve as a second person, and check the receipt or email.</span></label></li>
+            <li><input type="checkbox" id="test-8" /><label for="test-8"><b>Tell people to reload</b><span>After publishing, ask users to reload the screen if a change looks stale.</span></label></li>
+          </ul>
+        </section>
+
+        <section class="card" id="c-trouble" data-for="admins">
+          <h2>Troubleshooting</h2>
+          <div class="finder" role="search">
+            <label for="trouble-find">Find a message</label>
+            <input id="trouble-find" type="search" placeholder="Type a few words, for example published" autocomplete="off" data-filter-table="trouble-table" data-filter-count="trouble-count" />
+            <output id="trouble-count" for="trouble-find" aria-live="polite"></output>
+          </div>
+          <div class="panel panel-table">
+            <table id="trouble-table">
+              <thead><tr><th>You see</th><th>What it means and what to do</th></tr></thead>
+              <tbody>
+                <tr><td>"You can look at this definition; changing it needs permission to publish."</td><td>Your role can only look. Ask for <i>Change and publish the setup</i>.</td></tr>
+                <tr><td>"Editing works best on a tablet or computer…"</td><td>You are on a phone. Use a larger screen.</td></tr>
+                <tr><td>"Fix these problems before publishing:"</td><td>Read each line, fix it on the Visual tab, then <b>Check</b> again.</td></tr>
+                <tr><td>"record type '…' is not published"</td><td>Publish the record type first, then the definition that uses it.</td></tr>
+                <tr><td>"unknown field '…'" or "unknown status '…'"</td><td>A field or status was renamed or removed. Pick it again from the list.</td></tr>
+                <tr><td>"… is still used by …. Change those first."</td><td>Open <b>Used by</b>, stop using the field there, then remove it.</td></tr>
+                <tr><td>"⚠ Required but not on the form: …"</td><td>Add those fields to the list's create form.</td></tr>
+                <tr><td>"⚠ No role holds this, so nobody sees …"</td><td>On <b>Access</b>, give that permission to a role, or change what the element requires.</td></tr>
+                <tr><td>"'…' is not a generated permission and no role has it yet"</td><td>You typed a new permission. Give it to a role, or fix the typing mistake.</td></tr>
+                <tr><td>"Not balanced: debit …, credit …"</td><td>The posting rule's lines do not add up. Check the <b>Amount</b> formulas.</td></tr>
+                <tr><td>"Only one primary workflow may have no condition"</td><td>Give all but one primary workflow a <b>Chosen when</b> condition.</td></tr>
+                <tr><td>"⚠ No step leads to: …"</td><td>A status is unreachable. Add a step that leads to it, or remove the status.</td></tr>
+                <tr><td>"Draft kept on this device"</td><td>Edits to a module definition are only in this browser. Publish them.</td></tr>
+                <tr><td>A change does not appear for users</td><td>Check the badge says <i>Published v…</i> with no <i>Draft</i>, that the role has the permission, and ask users to reload.</td></tr>
+                <tr><td>An email did not arrive</td><td>Check the automation is <b>On</b>, the <b>To status</b> key is exact, <b>Only if</b> is true for that record, and the record has an email address. Check the channels and any connector.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============================== PART D ============================== -->
+        <p class="section-title" id="part-d" data-for="users admins">Part D · Quick reference</p>
+
+        <section class="card" id="d-workflow" data-for="users admins">
+          <h2>Workflow settings</h2>
+          <div class="panel panel-table">
+            <table>
+              <thead><tr><th>Setting</th><th>Where</th><th>Meaning</th></tr></thead>
+              <tbody>
+                <tr><td>Role: <i>Primary</i> / <i>Parallel</i></td><td>Workflow</td><td>Primary holds the record's status. Parallel runs beside it.</td></tr>
+                <tr><td>Chosen when</td><td>Primary workflow</td><td>Which primary workflow a new record follows. Leave empty for the default. Exactly one has no condition.</td></tr>
+                <tr><td>Starts when</td><td>Parallel workflow</td><td>When the parallel track begins. Empty means on create.</td></tr>
+                <tr><td>Starting state</td><td>State</td><td>Where new records start.</td></tr>
+                <tr><td>Final</td><td>State</td><td>Finished. No steps lead out. Not editable.</td></tr>
+                <tr><td>Locked for editing</td><td>State</td><td>Not editable, only moved on by a step.</td></tr>
+                <tr><td>Available from</td><td>Step</td><td>Statuses where the button appears.</td></tr>
+                <tr><td>Moves to</td><td>Step</td><td>The status the record goes to.</td></tr>
+                <tr><td>Fields that must be filled</td><td>Step</td><td>Blocked until they have values.</td></tr>
+                <tr><td>Only allowed when / Message</td><td>Step</td><td>A condition and what people are told if it is false.</td></tr>
+                <tr><td>Who can run it</td><td>Step</td><td>Permission. Default <code>record:&lt;type&gt;:transition:&lt;step key&gt;</code>.</td></tr>
+                <tr><td>Needs approval, Approver roles, People, Approvals needed (1 to 5), Only when</td><td>Step</td><td>A second person must agree. Never the requester. Can depend on the record.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="d-limits" data-for="users admins">
+          <h2>Limits worth knowing</h2>
+          <div class="stats">
+            <div class="stat"><b>8</b><span>chips on a list</span></div>
+            <div class="stat"><b>12 / 6</b><span>table / tablet columns</span></div>
+            <div class="stat"><b>5 to 100</b><span>page size</span></div>
+            <div class="stat"><b>1 to 5</b><span>approvals on a step</span></div>
+            <div class="stat"><b>1 to 10</b><span>steps in an action, actions in an automation</span></div>
+            <div class="stat"><b>24</b><span>widgets on a page</span></div>
+            <div class="stat"><b>10 MB</b><span>import file, up to 20,000 rows</span></div>
+          </div>
+        </section>
+
+        <section class="card" id="d-formulas" data-for="users admins">
+          <h2>Formula quick reference</h2>
+          <p>A formula reads the record and returns a value, often true or false. Text goes in quotes. Use <code>and</code>, <code>or</code>, <code>not</code>; compare with <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>; do arithmetic with <code>+ - * / %</code>; and write <code>a ? b : c</code> for "if a then b, otherwise c".</p>
+          <pre><code>record.amount &gt; 0                      the amount is more than zero
+record.status == 'raised'              the record is in the Raised status
+isEmpty(record.phone)                  no phone number was given
+record.quantity * record.rate          a calculated total
+daysBetween(record.startDate, today()) days since the start date</code></pre>
+          <p>Useful helpers: <code>isEmpty(x)</code>, <code>coalesce(a, b)</code>, <code>contains(list, x)</code>, <code>lower</code>, <code>upper</code>, <code>trim</code>, <code>round(x, 2)</code>, <code>min</code>, <code>max</code>, <code>today()</code>, <code>now()</code>, <code>daysBetween(a, b)</code>, <code>addDays(date, n)</code>, <code>startOfMonth(date)</code>, <code>endOfMonth(date)</code>, <code>monthNames(from, to)</code>, <code>monthCount(from, to)</code>, <code>sum(list, field)</code>, <code>count(list)</code>, <code>formatMoney(amount)</code>, <code>formatDate(date)</code>, <code>inWords(amount)</code>.</p>
+          <div class="notice info"><strong>What a formula can read depends on where it is</strong><p>Automations read the record and its status. Actions also read their own form as <code>input.…</code>. Most other places can also read the signed-in person (<code>user.…</code>) and the value before the change (<code>previous.…</code>). The expression editor (<b>ƒx</b>) lists every field and function you can use, and its <b>Try it</b> panel runs the formula on a sample record without saving anything.</p></div>
+        </section>
+
+        <section class="card" id="d-fixed" data-for="users admins">
+          <h2>What no setting can change</h2>
+          <p>These rules hold whatever anyone configures.</p>
+          <ul class="check">
+            <li>Accounts always balance. An entry that does not balance is refused.</li>
+            <li>A closed financial year stays closed.</li>
+            <li>A receipt number is never reused. A void keeps its number.</li>
+            <li>Posted entries and issued receipts are not edited or deleted; corrections are made by reversing or voiding.</li>
+            <li>One organisation never sees another's data.</li>
+            <li>Nobody can be left unable to manage roles.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="d-words" data-for="users admins">
+          <h2>Words used here</h2>
+          <div class="builder-ref">
+            <dl class="gloss">
+              <dt>Definition</dt><dd>One saved piece of setup: a record type, a workflow, a template and so on.</dd>
+              <dt>Kind</dt><dd>The sort of definition, for example "Record type" or "Automation".</dd>
+              <dt>Record type, record</dt><dd>A kind of register, and one entry in it.</dd>
+              <dt>Field</dt><dd>One box on a form.</dd>
+              <dt>Label, key</dt><dd>The name people see, and the internal name made from it. The key is fixed after the first publish.</dd>
+              <dt>Status (state)</dt><dd>A stop on a workflow.</dd>
+              <dt>Step</dt><dd>A button that moves a record between statuses.</dd>
+              <dt>Draft, publish, version</dt><dd>Unpublished changes; make them live; a numbered copy kept in History.</dd>
+              <dt>Module</dt><dd>A ready-made bundle of definitions, such as Donations.</dd>
+              <dt>Patch</dt><dd>Your organisation's changes to a shipped definition, kept separately so product updates still arrive.</dd>
+              <dt>Role, permission</dt><dd>A named bundle of permissions; one thing a person may do.</dd>
+              <dt>Chip</dt><dd>A quick-filter button above a list.</dd>
+              <dt>Action</dt><dd>An extra button on a record.</dd>
+              <dt>Automation</dt><dd>Something the system does on its own when a record changes or on a schedule.</dd>
+              <dt>Connector</dt><dd>A saved link to an outside service such as SMS, WhatsApp, a webhook or another API.</dd>
+            </dl>
+          </div>
+        </section>
+
+        <div class="nextprev">
+          <a href="user-guide.html#builder-reference"><small>Go deeper</small><strong>Builder reference: every screen, button and field</strong></a>
+          <a class="next" href="user-guide.html#records"><small>Related</small><strong>User guide: Records</strong></a>
+        </div>
+
+        <footer class="foot">
+          <p>Written for the OneNGO application in this repository. The examples follow the Donations module that ships with the product; record types, statuses and pages follow whatever an organisation has published.</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Show a part of the guide: everything, records only, or setting up and building.
+    const buttons = document.querySelectorAll(".switcher button");
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const audience = button.getAttribute("data-audience");
+        document.body.dataset.audience = audience === "all" ? "" : audience;
+        buttons.forEach((item) => {
+          const on = item === button;
+          item.setAttribute("aria-pressed", on ? "true" : "false");
+          item.classList.toggle("app-btn--primary", on);
+        });
+      });
+    });
+
+    // Search boxes that filter the rows of one table.
+    document.querySelectorAll("input[data-filter-table]").forEach(function (input) {
+      var table = document.getElementById(input.getAttribute("data-filter-table"));
+      var out = document.getElementById(input.getAttribute("data-filter-count"));
+      if (!table) return;
+      var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr"));
+      input.addEventListener("input", function () {
+        var q = input.value.trim().toLowerCase();
+        var hits = 0;
+        rows.forEach(function (row) {
+          var match = !q || row.textContent.toLowerCase().indexOf(q) !== -1;
+          row.hidden = !match;
+          if (match) hits++;
+        });
+        if (out) out.textContent = q ? hits + (hits === 1 ? " match" : " matches") : "";
+      });
+    });
+  </script>
+  <script src="assets/docs.js"></script>
+</body>
+</html>

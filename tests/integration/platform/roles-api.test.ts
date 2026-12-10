@@ -115,10 +115,13 @@ describe('permission catalogue', () => {
 
 describe('roles', () => {
   it('lists roles with member counts', async () => {
+    await w.platform.definitions.enableModule(w.as(w.ngoA), (await w.platform.publishShippedModule('members')).manifest);
+    const pkg = await w.platform.publishShippedModule('donations');
+    await w.platform.definitions.enableModule(w.as(w.ngoA), pkg.manifest);
     await member('fin@example.org', 'Farah Finance', ['finance']);
     const roles = (await call('GET', '/api/admin/roles')).json() as RoleView[];
-    expect(roles.map((r) => r.key)).toEqual(['finance', 'viewer']);
-    expect(roles[0]).toMatchObject({ label: 'Finance', members: 1, requireTwoStep: false, customised: false });
+    expect(roles.map((r) => r.key)).toEqual(['finance', 'viewer', 'membership-manager', 'membership-viewer']);
+    expect(roles[0]).toMatchObject({ label: 'Donations Manager', members: 1, requireTwoStep: false, customised: false });
     expect(roles[1]).toMatchObject({ members: 0, permissions: ['record:donor:read', 'record:donation:read', 'people:read'] });
   });
 
@@ -132,17 +135,18 @@ describe('roles', () => {
     expect(res.json()).toMatchObject({ key: 'finance', label: 'Accounts team', customised: true, requireTwoStep: true });
     await w.platform.db.withTenant(w.ngoA, (tx) => tx.query(`update role set label = 'Stale' where tenant_id = app_tenant() and key = 'viewer'`));
 
+    await w.platform.definitions.enableModule(w.as(w.ngoA), (await w.platform.publishShippedModule('members')).manifest);
     const pkg = await w.platform.publishShippedModule('donations');
     await w.platform.definitions.enableModule(w.as(w.ngoA), pkg.manifest);
 
     const finance = (await call('GET', '/api/admin/roles/finance')).json() as RoleView;
     expect(finance).toMatchObject({ label: 'Accounts team', permissions: ['record:donation:read', 'payments:confirm'], requireTwoStep: true, customised: true });
     const viewer = (await call('GET', '/api/admin/roles/viewer')).json() as RoleView;
-    expect(viewer).toMatchObject({ label: 'Viewer', customised: false });
+    expect(viewer).toMatchObject({ label: 'Donations Viewer', customised: false });
     const audit = await w.platform.db.withTenant(w.ngoA, (tx) =>
       tx.query<{ before: { label: string } }>(`select before from audit_event where action = 'role.updated' and entity_id = 'finance'`),
     );
-    expect(audit[0]!.before.label).toBe('Finance');
+    expect(audit[0]!.before.label).toBe('Donations Manager');
   });
 
   it('creates customised roles and refuses duplicates and bad input', async () => {

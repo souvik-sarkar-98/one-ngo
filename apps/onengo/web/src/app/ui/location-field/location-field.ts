@@ -140,14 +140,14 @@ import { Btn } from '@onengo/web-kit';
         <div class="location-field__inputs">
           <label class="location-field__input">
             {{ 'ui.fields.location.latitude' | t }}
-            <input [id]="fieldId()" inputmode="decimal" [value]="d.lat" [attr.aria-invalid]="!!problems().lat" (input)="set({ lat: text($event), accuracy: '' })" />
+            <input [placeholder]="'ui.placeholder.enterLatitudeSuchAs129716' | t" [id]="fieldId()" inputmode="decimal" [value]="d.lat" [attr.aria-invalid]="!!problems().lat" (input)="set({ lat: text($event), accuracy: '' })" />
             @if (problems().lat) {
               <span class="location-field__problem">{{ problems().lat }}</span>
             }
           </label>
           <label class="location-field__input">
             {{ 'ui.fields.location.longitude' | t }}
-            <input inputmode="decimal" [value]="d.lng" [attr.aria-invalid]="!!problems().lng" (input)="set({ lng: text($event), accuracy: '' })" />
+            <input [placeholder]="'ui.placeholder.enterLongitudeSuchAs775946' | t" inputmode="decimal" [value]="d.lng" [attr.aria-invalid]="!!problems().lng" (input)="set({ lng: text($event), accuracy: '' })" />
             @if (problems().lng) {
               <span class="location-field__problem">{{ problems().lng }}</span>
             }
@@ -175,7 +175,7 @@ import { Btn } from '@onengo/web-kit';
     @if (!f.readOnly) {
       <label class="location-field__input" style="margin-top: 8px">
         {{ 'ui.fields.location.label' | t }}
-        <input [value]="d.label" (input)="set({ label: text($event) })" />
+        <input [placeholder]="'ui.placeholder.enterPlaceName' | t" [value]="d.label" (input)="set({ label: text($event) })" />
       </label>
     } @else if (located()?.label; as label) {
       <div class="location-field__muted">{{ label }}</div>

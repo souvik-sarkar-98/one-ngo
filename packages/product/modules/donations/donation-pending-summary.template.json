@@ -1,0 +1,6 @@
+{
+  "key": "donationPendingSummary",
+  "label": "Pending donations summary",
+  "subject": "Your pending donations, {{ record.name }}",
+  "body": "Dear {{ record.name }},\n\nThis is your weekly summary of donations that are still pending.\n\nPending donations: {{ record.pendingCount }}\nTotal amount pending: Rs. {{ record.pendingAmount }}\n\nIf you have already paid, please ignore this message. Otherwise, please pay as you usually do, and reply to this email if you need the payment details or a list of the donations again.\n\nThank you for supporting our work."
+}

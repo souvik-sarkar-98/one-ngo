@@ -45,7 +45,7 @@ describe('breadcrumb trail on the money screens', () => {
 });
 
 describe('breadcrumb trail', () => {
-  it('starts at the destination, with no leading Home', () => {
+  it('starts at the destination, with no leading Home in front of the others', () => {
     expect(at('/')).toEqual([{ label: 'Home' }]);
     expect(at('/records')).toEqual([{ label: 'Records' }]);
     expect(labels('/inbox')[0]).toBe('Inbox');

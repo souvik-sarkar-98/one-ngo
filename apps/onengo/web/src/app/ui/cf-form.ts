@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, untracked } from '@angular/core';
 import type { FormColumns } from '../core/models';
 import type { FormValue, FormValues } from '../core/records/record/forms';
 import { TranslatePipe } from '../services/i18n';
@@ -54,6 +54,9 @@ export class CfForm {
   }
 }
 
+/** The first control of a step that takes typing or choosing: an enabled, editable input or textarea, or a select. */
+const FIRST_FIELD = 'input:not([disabled]):not([readonly]):not([type="hidden"]), textarea:not([disabled]), [role="combobox"]:not([aria-disabled="true"])';
+
 /** The header and form of one create step; the buttons sit in the sheet footer. */
 @Component({
   selector: 'cf-form-stepper',
@@ -81,6 +84,24 @@ export class CfForm {
   `,
 })
 export class CfFormStepper {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private shown: number | null = null;
+
+  constructor() {
+    // The footer button that said Next now says Create and still has focus, so a Space or Enter meant for the
+    // new step's first field would create the record. Move focus into the new step instead.
+    effect(() => {
+      const step = this.stepIndex();
+      untracked(() => {
+        const first = this.shown === null;
+        this.shown = step;
+        if (first) return;
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(FIRST_FIELD)?.focus(), { injector: this.injector });
+      });
+    });
+  }
+
   readonly stepLabel = input.required<string>();
   readonly stepIndex = input.required<number>();
   readonly stepCount = input.required<number>();

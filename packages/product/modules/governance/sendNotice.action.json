@@ -9,8 +9,8 @@
   "form": {
     "columns": 1,
     "fields": [
-      { "key": "subject", "label": "Subject", "type": "text", "required": true, "maxLength": 200 },
-      { "key": "body", "label": "Message", "type": "longText", "required": true, "maxLength": 10000 }
+      { "key": "subject", "label": "Subject", "type": "text", "required": true, "maxLength": 200, "placeholder": "Enter subject" },
+      { "key": "body", "label": "Message", "type": "longText", "required": true, "maxLength": 10000, "placeholder": "Enter message" }
     ]
   },
   "steps": [
