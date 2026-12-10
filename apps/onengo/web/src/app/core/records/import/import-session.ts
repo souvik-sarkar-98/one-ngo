@@ -46,9 +46,11 @@ export interface ImportView {
   columns: ImportColumn[];
   rowCount: number;
   mapping: { columns: Record<string, string | null>; updateBy?: string } | null;
-  /** Fields matched to the columns by label or key. */
+  /** Fields matched to the columns by label or key, and for a corrected file the matches of the import it corrects. */
   suggested: Record<string, string | null>;
-  options: { quiet?: boolean };
+  /** The unique field the import it corrects updated records by, when still matched here. Missing before corrections. */
+  suggestedUpdateBy?: string | null;
+  options: { quiet?: boolean; corrects?: string };
   status: ImportStatus;
   check: CheckResult | null;
   jobId: string | null;
@@ -73,7 +75,8 @@ export type ExportOutcome = { kind: 'file'; file: FileDownload } | { kind: 'job'
 
 /** What import and export need from the server. The only implementation that talks HTTP is in http-gateway.ts. */
 export interface ImportExportGateway {
-  upload(type: string, file: Blob, fileName: string): Promise<ImportView>;
+  /** `corrects` is the import this file is the corrected copy of; its column matches carry over. */
+  upload(type: string, file: Blob, fileName: string, corrects?: string): Promise<ImportView>;
   get(id: string): Promise<ImportView>;
   setMapping(id: string, mapping: ImportMapping): Promise<ImportView>;
   check(id: string): Promise<CheckResult>;
@@ -218,6 +221,8 @@ export class ImportSession {
   private snap: ImportSnapshot = EMPTY;
   private readonly listeners = new Set<(s: ImportSnapshot) => void>();
   private chosen: Blob | null = null;
+  /** The import the file being chosen corrects, set by `correct` and cleared once it is uploaded or the panel closes. */
+  private correcting: string | null = null;
   private following = 0;
   private watching: { jobId: string } | null = null;
 
@@ -243,12 +248,14 @@ export class ImportSession {
     const token = ++this.following;
     if (!importId || importId === 'new') {
       this.watching = null;
+      if (importId !== 'new') this.correcting = null;
       if (!importId || this.snap.view || this.snap.loading || this.snap.step) {
         this.chosen = null;
         this.set(EMPTY);
       }
       return;
     }
+    this.correcting = null;
     let view = this.snap.view;
     if (view?.id !== importId) {
       this.watching = null;
@@ -277,13 +284,22 @@ export class ImportSession {
     if (notCsv || tooBig) this.chosen = null;
   }
 
+  /** Starts the corrected copy of the import shown (after its failed rows): the next file chosen corrects it. */
+  correct(): void {
+    const view = this.snap.view;
+    if (!view) return;
+    this.correcting = view.id;
+    this.nav.show('new', 0, false);
+  }
+
   async upload(): Promise<void> {
     const file = this.chosen;
     const name = this.snap.file?.name;
     if (!file || !name) return this.set({ error: this.snap.error || t('ui.imports.notCsv') });
     await this.busy(async () => {
-      const view = await this.gateway.upload(this.type.key, file, name);
+      const view = await this.gateway.upload(this.type.key, file, name, this.correcting ?? undefined);
       this.chosen = null;
+      this.correcting = null;
       this.adopt(view);
       this.nav.show(view.id, 1, false);
     });
@@ -345,6 +361,7 @@ export class ImportSession {
   }
 
   close(): void {
+    this.correcting = null;
     this.nav.close();
   }
 
@@ -367,7 +384,7 @@ export class ImportSession {
     this.set({
       view,
       columns: { ...view.suggested, ...view.mapping?.columns },
-      updateBy: view.mapping?.updateBy ?? null,
+      updateBy: view.mapping?.updateBy ?? view.suggestedUpdateBy ?? null,
       quiet: view.options.quiet ?? false,
       check: view.check,
       job: null,

@@ -21,7 +21,7 @@ export function wireMigration(base: Base, { definitions }: Definitions, { record
     started: () => jobs.started(),
   };
   return {
-    migration: new MigrationService(base.tm, new PgMigrationStore(), definitions, records, files, jobs, atPortBoundary(csvCodec), ledger, receipts, base.audit, base.owner.retention, identity, base.owner.members, postgresRoleStore, jobsInTx),
+    migration: new MigrationService(base.tm, new PgMigrationStore(), definitions, records, files, jobs, atPortBoundary(csvCodec), ledger, receipts, base.audit, identity, base.owner.members, postgresRoleStore, jobsInTx),
   };
 }
 export type Migration = ReturnType<typeof wireMigration>;

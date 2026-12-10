@@ -243,7 +243,7 @@ export async function createPlatform(db: Database, options: PlatformOptions): Pr
   const reports = new ReportService(base.tm, defs.definitions, recs.records, recs.aggregates, files.files, jobs.jobs, base.audit, base.sandbox, defs.organisationName, new ReportProviders(), new PgPublishedReportStore(), postgresOrganisationAdminStore);
   registerOutboxHandlers(base, defs, recs, messaging, jobs, ops);
   const reportSchedules = new ReportSchedules(base.tm, new PgAutomationStore(), base.owner.tenants, defs.definitions, reports, messaging.notifications, base.audit, base.options.publicBaseUrl ?? '');
-  const scheduler = wireScheduler(base, defs, recs, files, jobs, ops, migration, reportSchedules);
+  const scheduler = wireScheduler(base, defs, recs, files, jobs, ops, reportSchedules);
   const http = httpDeps(base, defs, recs, finance, messaging, identity, payments, jobs, files, ops, admin, scheduler, reports, migration);
   // The platform extends the scheduler object itself, so the HTTP layer's tick is the platform's tick even when a test replaces it.
   return Object.assign(scheduler, {

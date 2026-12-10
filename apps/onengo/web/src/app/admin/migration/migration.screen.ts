@@ -159,6 +159,8 @@ import { MigrationStore } from './migration-store';
                         <span class="badge warn">{{ 'ui.admin.migration.sourceDeleted' | t }}</span>
                       }
                       <span [class]="'badge ' + (src.mapping ? 'ok' : 'warn')">{{ (src.mapping ? 'ui.admin.migration.mapped' : 'ui.admin.migration.notMapped') | t }}</span>
+                      <button appBtn size="sm" type="button" class="migration__icon-btn" [disabled]="off" [attr.aria-label]="'ui.admin.migration.replace' | t" [title]="'ui.admin.migration.replace' | t" (click)="replacement.click()"><app-icon name="upload" /></button>
+                      <input #replacement hidden type="file" accept=".csv,text/csv" [disabled]="off" (change)="store.replaceFile(src.id, $any($event.target).files); $any($event.target).value = ''" />
                       <button appBtn="danger" size="sm" type="button" class="migration__icon-btn" [disabled]="off" [attr.aria-label]="'ui.admin.migration.remove' | t" [title]="'ui.admin.migration.remove' | t" (click)="store.removeSource(src.id)"><app-icon name="delete" /></button>
                     </li>
                   }
@@ -956,17 +958,14 @@ import { MigrationStore } from './migration-store';
                 <div class="migration__counts">
                   <div class="migration__stat"><b>{{ c.rows }}</b>{{ 'ui.admin.migration.rows' | t }}</div>
                   <div class="migration__stat" data-tone="ok"><b>{{ c.ready }}</b>{{ 'ui.admin.migration.ready' | t }}</div>
-                  @if (c.invalid) {
-                    <button type="button" class="migration__stat" data-tone="bad" (click)="store.openProblems()">
-                      <b>{{ c.invalid }}</b>{{ 'ui.admin.migration.problems' | t }}
-                    </button>
-                  } @else {
-                    <div class="migration__stat"><b>{{ c.invalid }}</b>{{ 'ui.admin.migration.problems' | t }}</div>
-                  }
+                  <div class="migration__stat" [attr.data-tone]="c.invalid ? 'bad' : null"><b>{{ c.invalid }}</b>{{ 'ui.admin.migration.rowsWithProblems' | t }}</div>
                   <div class="migration__stat" data-tone="brand"><b>{{ c.creates }}</b>{{ 'ui.admin.migration.willCreate' | t }}</div>
                   <div class="migration__stat" data-tone="brand"><b>{{ c.updates }}</b>{{ 'ui.admin.migration.willUpdate' | t }}</div>
                   <div class="migration__stat" [attr.data-tone]="c.warnings.length ? 'warn' : null"><b>{{ c.warnings.length }}</b>{{ 'ui.admin.migration.warningCount' | t }}</div>
                 </div>
+                @for (x of store.fileProblems(); track $index) {
+                  <div class="notice error" role="alert">{{ 'ui.admin.migration.problemFile' | t: { file: x.fileName, message: x.message } }}</div>
+                }
                 @if (store.kinds().length > 1 || store.kinds()[0]?.kind === 'people') {
                   <ul class="admin__list migration__list" [attr.aria-label]="'ui.admin.migration.checkByKind' | t">
                     @for (k of store.kinds(); track k.kind) {
@@ -988,7 +987,7 @@ import { MigrationStore } from './migration-store';
                         <span class="muted">{{ 'ui.admin.migration.sourceCheck' | t: { ready: x.ready, invalid: x.invalid, creates: x.creates, updates: x.updates } }}</span>
                       </span>
                       @if (x.invalid) {
-                        <button type="button" class="badge bad" (click)="store.openProblems(x.sourceId)">{{ 'ui.admin.migration.problems' | t }}</button>
+                        <button appBtn size="sm" type="button" class="migration__btn-icon" (click)="store.downloadProblems(x.sourceId)"><app-icon name="download" />{{ 'ui.admin.migration.downloadProblem' | t }}</button>
                       } @else {
                         <span class="badge ok">{{ 'ui.admin.migration.ready' | t }}</span>
                       }
@@ -999,6 +998,7 @@ import { MigrationStore } from './migration-store';
                   <p class="migration__hint">{{ 'ui.admin.migration.warnings' | t }}</p>
                   @for (g of store.warningGroups(); track g.kind) {
                     <h3 class="migration__section">{{ g.title | t }}</h3>
+                    <p class="migration__hint">{{ g.hint | t }}</p>
                     <ul class="migration__warnings">
                       @for (x of g.items; track $index) {
                         <li>
@@ -1021,28 +1021,11 @@ import { MigrationStore } from './migration-store';
                 </div>
               }
               <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.checkLogLines() }" />
-              @if (store.problemsOpen()) {
-                <div class="migration__shade" data-dialog-shade role="presentation">
-                  <div class="card migration__dialog migration__dialog--wide" appDialog role="dialog" aria-labelledby="migration-problems-title" (escape)="store.closeProblems()">
-                    <h2 id="migration-problems-title">{{ 'ui.admin.migration.problemsTitle' | t }}</h2>
-                    @if (store.shownProblems().length) {
-                      <ul class="migration__problems">
-                        @for (x of store.shownProblems(); track $index) {
-                          <li>{{ (x.row > 0 ? 'ui.admin.migration.problem' : 'ui.admin.migration.problemFile') | t: { file: x.fileName, row: x.row, message: x.message } }}</li>
-                        }
-                      </ul>
-                    }
-                    @if (store.problemsMore()) {
-                      <p class="migration__hint">{{ 'ui.admin.migration.moreProblems' | t: { shown: store.shownProblems().length } }}</p>
-                    }
-                    <div class="admin__line">
-                      <button appBtn type="button" (click)="store.closeProblems()">{{ 'ui.common.close' | t }}</button>
-                    </div>
-                  </div>
-                </div>
-              }
               @if (p.status === 'checked' && store.checkErrors()) {
                 <div class="notice warn" role="status">{{ 'ui.admin.migration.fixErrorsToRun' | t }}</div>
+                <div class="migration__actions">
+                  <button appBtn size="sm" type="button" class="migration__btn-icon" (click)="store.downloadProblems()"><app-icon name="download" />{{ 'ui.admin.migration.downloadProblems' | t }}</button>
+                </div>
               }
               <div class="migration__actions">
                 <button [appBtn]="p.check ? '' : 'primary'" type="button" [disabled]="off" (click)="store.check()">{{ (p.check ? 'ui.admin.migration.checkAgain' : 'ui.admin.migration.checkNow') | t }}</button>
@@ -1063,6 +1046,7 @@ import { MigrationStore } from './migration-store';
                 <div class="notice ok" role="status">{{ 'ui.admin.migration.finished' | t }}</div>
               } @else if (p.status === 'failed') {
                 <div class="notice error" role="status">{{ 'ui.admin.migration.stopped' | t }}</div>
+                <div class="migration__actions"><button appBtn="primary" type="button" [disabled]="s.busy || !p.check || store.checkErrors()" (click)="store.run()">{{ 'ui.admin.migration.retry' | t }}</button></div>
               } @else {
                 <div class="migration__empty">
                   <span class="migration__icon"><app-icon name="forward" /></span>
@@ -1096,30 +1080,6 @@ import { MigrationStore } from './migration-store';
                     }
                   }
                 </ul>
-                @if (p.status !== 'running') {
-                  @if (p.purgedAt; as when) {
-                    <div class="notice ok" role="status">{{ 'ui.admin.migration.purgedOn' | t: { date: when.slice(0, 10) } }}</div>
-                    <p class="migration__hint">{{ 'ui.admin.migration.purgedHint' | t }}</p>
-                    <div class="migration__actions"><button appBtn="primary" type="button" (click)="store.goStep('files')">{{ 'ui.admin.migration.purgedAdd' | t }}</button></div>
-                  } @else {
-                    <div class="migration__purge">
-                      <p class="migration__hint">{{ 'ui.admin.migration.purge.hint' | t }}</p>
-                      <button appBtn="danger" type="button" [disabled]="s.busy" (click)="store.confirmPurge.set(true)">{{ 'ui.admin.migration.purge.button' | t }}</button>
-                    </div>
-                  }
-                }
-                @if (store.confirmPurge()) {
-                  <div class="migration__shade" data-dialog-shade role="presentation">
-                    <div class="card migration__dialog" appDialog role="dialog" aria-labelledby="migration-purge-title" (escape)="store.confirmPurge.set(false)">
-                      <h2 id="migration-purge-title">{{ 'ui.admin.migration.purge.title' | t }}</h2>
-                      <p>{{ 'ui.admin.migration.purge.body' | t }}</p>
-                      <div class="admin__line">
-                        <button appBtn type="button" (click)="store.confirmPurge.set(false)">{{ 'ui.common.cancel' | t }}</button>
-                        <button appBtn="danger" type="button" [disabled]="s.busy || store.running()" (click)="store.purge()">{{ 'ui.admin.migration.purge.confirm' | t }}</button>
-                      </div>
-                    </div>
-                  </div>
-                }
               }
             }
           }
@@ -1135,6 +1095,29 @@ import { MigrationStore } from './migration-store';
               }
             } @else if (p.booksAppliedAt) {
               <div class="notice ok migration__actions" role="status">{{ 'ui.admin.migration.booksAppliedOn' | t: { date: p.booksAppliedAt.slice(0, 10) } }}</div>
+            }
+            <!-- Also outside the fieldset, and only for a done migration: the data it holds is deleted by this button, never by itself. -->
+            @if (p.status === 'done') {
+              @if (p.purgedAt; as when) {
+                <div class="notice ok" role="status">{{ 'ui.admin.migration.purgedOn' | t: { date: when.slice(0, 10) } }}</div>
+              } @else {
+                <div class="migration__purge">
+                  <p class="migration__hint">{{ 'ui.admin.migration.purge.hint' | t }}</p>
+                  <button appBtn="danger" type="button" [disabled]="s.busy" (click)="store.confirmPurge.set(true)">{{ 'ui.admin.migration.purge.button' | t }}</button>
+                </div>
+              }
+              @if (store.confirmPurge()) {
+                <div class="migration__shade" data-dialog-shade role="presentation">
+                  <div class="card migration__dialog" appDialog role="dialog" aria-labelledby="migration-purge-title" (escape)="store.confirmPurge.set(false)">
+                    <h2 id="migration-purge-title">{{ 'ui.admin.migration.purge.title' | t }}</h2>
+                    <p>{{ 'ui.admin.migration.purge.body' | t }}</p>
+                    <div class="admin__line">
+                      <button appBtn type="button" (click)="store.confirmPurge.set(false)">{{ 'ui.common.cancel' | t }}</button>
+                      <button appBtn="danger" type="button" [disabled]="s.busy" (click)="store.purge()">{{ 'ui.admin.migration.purge.confirm' | t }}</button>
+                    </div>
+                  </div>
+                </div>
+              }
             }
           }
 

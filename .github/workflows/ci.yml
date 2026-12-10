@@ -1,13 +1,15 @@
 name: CI
 
-# The test gate. Runs on every pull request, from any branch, and runs every
-# unit and integration test. It deploys nothing.
+# The test gate. Runs on every pull request, from any branch. It deploys nothing.
+# Pull requests run typecheck, the builds, and unit tests. They skip the
+# Postgres integration tests, which are the slow part.
 #
-# release.yml calls this same workflow again after a merge to develop or main,
-# so the merged commit is tested before a Release is built and anything is
-# deployed. That is the real gate: on a free private repository branch
-# protection cannot require this check, so a failing pull request can still be
-# merged, but its merge commit never becomes a Release.
+# release.yml calls this same workflow after a merge to develop or main, with
+# skip-integration-tests set to false, so the merged commit is tested in full
+# before a Release is built and anything is deployed. That is the real gate: on
+# a free private repository branch protection cannot require this check, so a
+# failing pull request can still be merged, but its merge commit never becomes
+# a Release.
 #
 # If branch protection becomes available, require exactly one check: "CI gate".
 
@@ -16,7 +18,7 @@ on:
   workflow_call:
     inputs:
       skip-integration-tests:
-        description: 'Skip integration tests'
+        description: 'Skip Postgres integration tests. Release passes false; every other run skips them.'
         required: false
         type: boolean
         default: true
@@ -30,12 +32,14 @@ permissions:
   contents: read
 
 jobs:
-  # Typecheck, build both servers and all web apps, then every vitest test:
-  # unit, Postgres integration, row-level security, and the artifact tests that
-  # start the real bundle, check it refuses an unprepared database, and check
-  # that two clean builds are identical.
+  # Typecheck, build both servers and all web apps, then vitest.
+  # Pull requests skip the Postgres integration project (row-level security,
+  # tenancy, and the artifact tests that start the real bundle). release.yml
+  # calls this workflow with skip-integration-tests set to false, so that gate
+  # runs them. The database service stays on every run: a job cannot start it
+  # only for one of the two steps below.
   verify:
-    name: Typecheck, build, unit tests
+    name: Typecheck, build, and tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -96,12 +100,15 @@ jobs:
       - run: npm ci
       # Migrations may change schema, never write data (see the script for the allowed rows).
       - run: node .github/scripts/check-migrations.mjs
-      - run: npm run ci --skip-integration-tests
-        if: ${{ inputs.skip-integration-tests }}
-      - run: npm run ci 
-        if: ${{ !inputs.skip-integration-tests }}
-
-        
+      # A pull request does not receive workflow_call inputs, so the input is
+      # empty there. Empty is not false, which is what makes pull requests skip.
+      # Only an explicit false (release.yml) runs the integration project.
+      - name: Typecheck, build, and unit tests
+        if: inputs.skip-integration-tests != false
+        run: npm run ci -- --skip-integration-tests
+      - name: Typecheck, build, unit tests, and integration tests
+        if: inputs.skip-integration-tests == false
+        run: npm run ci
 
   # Known vulnerabilities in production dependencies, high severity and above.
   audit:

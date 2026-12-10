@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildServer } from '@onengo/server/http/server.js';
-import { MIGRATION_RETENTION_DAYS, type ProfileView } from '../../../packages/platform/src/application/migration/migration-service.js';
+import type { ProfileView } from '../../../packages/platform/src/application/migration/migration-service.js';
 import type { Actor } from '../../../packages/platform/src/infrastructure/postgres/db.js';
 import { parseCsv } from '../../../packages/platform/src/infrastructure/transfer/csv.js';
 import { createWorld, type TestWorld } from '../../support/platform/helpers.js';
@@ -173,11 +173,14 @@ describe('purge', () => {
     expect((await fileOf(view)).deleted_at).toBeNull();
   });
 
-  it('deletes the files, samples and failed cells, and stamps purged_at', async () => {
+  it('deletes the files, samples, failed cells, reasons, problems and log lines, and stamps purged_at', async () => {
     const view = await finished('Purged');
     const before = await fileOf(view);
     expect(onDisk(before.storage_key)).toBe(true);
     expect(view.purgedAt).toBeNull();
+    expect(view.check!.problems).toHaveLength(2);
+    expect(await count(`select count(*)::int as n from job_item where job_id = $1 and message is not null`, [view.jobId])).toBe(2);
+    expect(await count(`select count(*)::int as n from job j, jsonb_array_elements(j.result->'live'->'log') e where j.id = $1 and e->>'level' = 'error'`, [view.jobId])).toBe(2);
 
     const purged = await ok(await call('POST', `/api/migrations/${view.id}/purge`));
     expect(purged.purgedAt).not.toBeNull();
@@ -194,9 +197,20 @@ describe('purge', () => {
     expect(await count(`select count(*)::int as n from migration_source where profile_id = $1 and purged_at is not null`, [view.id])).toBe(1);
     expect(await audits('migration.purged', view.id)).toBe(1);
 
+    // The reasons, the check's problems and the failed-row lines of the log go too; the counts and the other log lines stay.
+    expect(await count(`select count(*)::int as n from job_item where job_id = $1 and message is not null`, [view.jobId])).toBe(0);
+    expect(purged.check).toMatchObject({ invalid: 2, problems: [], warnings: [] });
+    expect(await count(`select count(*)::int as n from migration_profile where id = $1 and check_result ? 'allProblems'`, [view.id])).toBe(0);
+    const log = await sql<{ level: string; message: string }>(`select e->>'level' as level, e->>'message' as message from job j, jsonb_array_elements(j.result->'live'->'log') e where j.id = $1`, [view.jobId]);
+    expect(log.filter((l) => l.level === 'error')).toEqual([]);
+    expect(log.filter((l) => /were deleted with the migration data/.test(l.message))).toHaveLength(1);
+    expect(log.some((l) => /Migration finished/.test(l.message))).toBe(true);
+
     const download = await call('GET', `/api/migrations/${view.id}/sources/${view.sources[0]!.id}/failed.csv`);
     expect(download.statusCode).toBe(409);
     expect(download.json().message).toMatch(/deleted/);
+    const problems = await call('GET', `/api/migrations/${view.id}/problems.csv`);
+    expect(problems.statusCode).toBe(409);
   });
 
   it('is repeatable and changes nothing the second time', async () => {
@@ -208,60 +222,37 @@ describe('purge', () => {
     expect(await audits('migration.purged', view.id)).toBe(1);
   });
 
-  it('cannot be checked or run until the purged file is removed and uploaded again', async () => {
-    const view = await checked('Re-upload');
-    const purged = await ok(await call('POST', `/api/migrations/${view.id}/purge`));
-    expect(purged.status).toBe('draft');
-    expect(purged.check).toBeNull();
-    const refused = await call('POST', `/api/migrations/${view.id}/check`);
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json().message).toMatch(/was deleted when the migration data was purged.*upload it again/);
-    expect((await call('POST', `/api/migrations/${view.id}/run`)).statusCode).toBe(409);
+  it('is refused until the migration is Done, and deletes nothing before that', async () => {
+    const draft = await checked('Not done');
+    const refused = await call('POST', `/api/migrations/${draft.id}/purge`);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json().message).toMatch(/once the migration is marked Done/);
+    expect((await fileOf(draft)).deleted_at).toBeNull();
+    expect((await ok(await call('GET', `/api/migrations/${draft.id}`))).check).not.toBeNull();
 
-    await ok(await call('DELETE', `/api/migrations/${view.id}/sources/${view.sources[0]!.id}`));
-    let again = await ok(await addFile(view.id, 'Re-upload.csv', CSV), 201);
-    again = await ok(await call('PUT', `/api/migrations/${view.id}/sources/${again.sources[0]!.id}/mapping`, MAP));
-    again = await checkNow(view.id);
-    expect(again.status).toBe('checked');
-    expect(again.sources[0]!.purgedAt).toBeNull();
-    await ok(await call('POST', `/api/migrations/${view.id}/run`), 202);
-    await w.platform.jobs.runOnce();
-    expect((await ok(await call('GET', `/api/migrations/${view.id}`))).status).toBe('done');
-  });
-});
-
-describe('automatic purge', () => {
-  const age = (id: string, days: number) =>
-    sql(`update migration_profile set updated_at = now() - make_interval(days => $2) where id = $1`, [id, days]);
-
-  it('purges a finished or failed migration 30 days after it finished, and not before', async () => {
-    expect(MIGRATION_RETENTION_DAYS).toBe(30);
-    const recent = await finished('Recent');
-    const old = await finished('Old');
-    const draft = await checked('Still draft');
     const cancelled = await checked('Cancelled');
     await ok(await call('POST', `/api/migrations/${cancelled.id}/run`), 202);
     await ok(await call('POST', `/api/migrations/${cancelled.id}/cancel`));
     await w.platform.jobs.runOnce();
     expect((await ok(await call('GET', `/api/migrations/${cancelled.id}`))).status).toBe('failed');
-    await age(recent.id, 29);
-    await age(old.id, 31);
-    await age(draft.id, 400);
-    await age(cancelled.id, 31);
+    expect((await call('POST', `/api/migrations/${cancelled.id}/purge`)).statusCode).toBe(409);
+    expect((await fileOf(cancelled)).deleted_at).toBeNull();
+  });
+});
 
+describe('no automatic purge', () => {
+  it('keeps the data of a done migration however old it is, until the button is used', async () => {
+    const old = await finished('Old');
+    await sql(`update migration_profile set updated_at = now() - interval '400 days' where id = $1`, [old.id]);
     const key = (await fileOf(old)).storage_key;
     await w.platform.tick();
 
-    const state = async (id: string) => (await ok(await call('GET', `/api/migrations/${id}`))).purgedAt;
-    expect(await state(old.id)).not.toBeNull();
-    expect(await state(cancelled.id)).not.toBeNull();
-    expect(await state(recent.id)).toBeNull();
-    expect(await state(draft.id)).toBeNull();
-    expect((await fileOf(old)).deleted_at).not.toBeNull();
-    expect(onDisk(key)).toBe(false);
-    expect((await fileOf(recent)).deleted_at).toBeNull();
-    expect(await count(`select count(*)::int as n from job_item where job_id = $1 and data->'cells' is not null`, [old.jobId])).toBe(0);
-    expect(await audits('migration.purged', old.id)).toBe(1);
-    expect(await count(`select count(*)::int as n from job where kind = 'migration.purge' and status = 'done'`)).toBe(1);
+    const after = await ok(await call('GET', `/api/migrations/${old.id}`));
+    expect(after.purgedAt).toBeNull();
+    expect((await fileOf(old)).deleted_at).toBeNull();
+    expect(onDisk(key)).toBe(true);
+    expect(await count(`select count(*)::int as n from job_item where job_id = $1 and data->'cells' is not null`, [old.jobId])).toBe(2);
+    expect(await audits('migration.purged', old.id)).toBe(0);
+    expect(await count(`select count(*)::int as n from job where kind = 'migration.purge'`)).toBe(0);
   });
 });

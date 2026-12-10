@@ -268,6 +268,8 @@ export interface MigrationGateway {
   create(name: string): Promise<MigrationProfile>;
   get(id: string): Promise<MigrationProfile>;
   addSource(id: string, file: Blob, fileName: string): Promise<MigrationProfile>;
+  /** Puts a corrected CSV in a file's place; the file keeps its mapping while the new file has the columns it uses. */
+  replaceSource(id: string, sourceId: string, file: Blob, fileName: string): Promise<MigrationProfile>;
   removeSource(id: string, sourceId: string): Promise<MigrationProfile>;
   setMapping(id: string, sourceId: string, mapping: SourceMapping): Promise<MigrationProfile>;
   setOrder(id: string, sourceIds: string[]): Promise<MigrationProfile>;
@@ -278,6 +280,8 @@ export interface MigrationGateway {
   cancel(id: string): Promise<MigrationProfile>;
   job(jobId: string): Promise<MigrationJob>;
   failedRows(id: string, sourceId: string): Promise<FileDownload>;
+  /** The problems of the saved check as a CSV (file, row, column, problem); one file's when a file id is given. */
+  problemsCsv(id: string, sourceId?: string): Promise<FileDownload>;
   /** Uploads one attachment under its relative path; answers the profile's totals. */
   addAttachment(id: string, file: Blob, path: string): Promise<{ count: number; bytes: number }>;
   attachments(id: string, query?: AttachmentQuery): Promise<AttachmentPage>;
@@ -295,6 +299,7 @@ export function httpMigrationGateway(http: FileHttp): MigrationGateway {
     create: (name) => http.post('/api/migrations', { name }),
     get: (id) => http.get(at(id)),
     addSource: (id, file, fileName) => http.upload(`${at(id)}/sources`, file, fileName),
+    replaceSource: (id, sourceId, file, fileName) => http.upload(`${at(id)}/sources/${enc(sourceId)}/file`, file, fileName),
     removeSource: (id, sourceId) => http.delete(`${at(id)}/sources/${enc(sourceId)}`),
     setMapping: (id, sourceId, mapping) => http.put(`${at(id)}/sources/${enc(sourceId)}/mapping`, mapping),
     setOrder: (id, sourceIds) => http.put(`${at(id)}/order`, { sourceIds }),
@@ -317,6 +322,11 @@ export function httpMigrationGateway(http: FileHttp): MigrationGateway {
     purge: (id) => http.post(`${at(id)}/purge`),
     failedRows: async (id, sourceId) => {
       const answer = await http.download('GET', `${at(id)}/sources/${enc(sourceId)}/failed.csv`);
+      if ('json' in answer) throw new Error(t('ui.common.somethingWentWrong'));
+      return answer;
+    },
+    problemsCsv: async (id, sourceId) => {
+      const answer = await http.download('GET', `${at(id)}/problems.csv${sourceId ? `?sourceId=${enc(sourceId)}` : ''}`);
       if ('json' in answer) throw new Error(t('ui.common.somethingWentWrong'));
       return answer;
     },
@@ -889,6 +899,8 @@ export interface WarningGroup {
   kind: string;
   /** The catalogue key of the group's heading. */
   title: string;
+  /** The catalogue key of what the warning means for the data: what happens to the rows, and what to do about it. */
+  hint: string;
   items: (MigrationWarning & { more: number })[];
 }
 
@@ -897,7 +909,10 @@ export function groupWarnings(warnings: readonly MigrationWarning[]): WarningGro
   const groups: WarningGroup[] = [];
   for (const w of warnings) {
     let g = groups.find((x) => x.kind === w.kind);
-    if (!g) groups.push((g = { kind: w.kind, title: `ui.admin.migration.warningGroup.${WARNING_KINDS[w.kind] ?? 'other'}`, items: [] }));
+    if (!g) {
+      const name = WARNING_KINDS[w.kind] ?? 'other';
+      groups.push((g = { kind: w.kind, title: `ui.admin.migration.warningGroup.${name}`, hint: `ui.admin.migration.warningHint.${name}`, items: [] }));
+    }
     g.items.push({ ...w, more: ID_SAMPLES.has(w.kind) ? Math.max(0, w.count - w.samples.length) : 0 });
   }
   return groups;
@@ -1108,6 +1123,11 @@ export class MigrationSession {
     return this.withProfile((id) => this.gateway.removeSource(id, sourceId), t('ui.admin.migration.fileRemoved'));
   }
 
+  /** Puts a corrected CSV in a file's place; its mapping stays while the new file still has the columns it uses. */
+  replaceSource(sourceId: string, file: Blob, fileName: string): Promise<unknown> {
+    return this.withProfile((id) => this.gateway.replaceSource(id, sourceId, file, fileName), t('ui.admin.migration.fileReplaced'));
+  }
+
   saveMapping(sourceId: string, mapping: SourceMapping): Promise<MigrationProfile | null> {
     return this.withProfile((id) => this.gateway.setMapping(id, sourceId, mapping), t('ui.admin.migration.mappingSaved'));
   }
@@ -1146,6 +1166,11 @@ export class MigrationSession {
 
   failedRows(sourceId: string): Promise<FileDownload> {
     return this.gateway.failedRows(this.state.value.profile!.id, sourceId);
+  }
+
+  /** The problems of the saved check as a CSV; one file's when a file id is given. */
+  problemsCsv(sourceId?: string): Promise<FileDownload> {
+    return this.gateway.problemsCsv(this.state.value.profile!.id, sourceId);
   }
 
   dispose(): void {

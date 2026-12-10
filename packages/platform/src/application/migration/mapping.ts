@@ -188,6 +188,35 @@ export const targetsOf = (m: SourceMapping | null | undefined): MigrationTarget[
 /** The people part of a mapping: a people file's, or the people a file holds next to its records. */
 export const peopleOf = (m: SourceMapping | null | undefined): PeopleSpec | null => (m ? (isPeople(m) ? m.people : (m.people ?? null)) : null);
 
+/** Every column of the file a mapping reads, each once, in the order the mapping names them. */
+export function columnsUsedBy(mapping: SourceMapping): string[] {
+  const out = new Set<string>();
+  const add = (column: string | undefined) => {
+    if (column) out.add(column);
+  };
+  const people = peopleOf(mapping);
+  if (people) {
+    add(people.oldId);
+    add(people.email);
+    add(people.name);
+    if (people.roles && 'column' in people.roles) add(people.roles.column);
+    add(people.status?.column);
+    add(people.locale);
+  }
+  for (const t of targetsOf(mapping)) {
+    add(t.oldId);
+    for (const column of Object.values(t.fields)) add(column);
+    for (const ref of Object.values(t.refs)) if ('column' in ref) add(ref.column);
+    for (const p of Object.values(t.persons ?? {})) add(p.column);
+    for (const f of Object.values(t.files ?? {})) add(f.column);
+    for (const d of Object.values(t.derived ?? {})) for (const column of placeholders(d.template)) add(column);
+    add(t.dates?.createdAt);
+    add(t.dates?.updatedAt);
+    add(t.state?.column);
+  }
+  return [...out];
+}
+
 /** The record types a profile can write, by key. */
 export type TypesByKey = ReadonlyMap<string, RecordTypeDef>;
 

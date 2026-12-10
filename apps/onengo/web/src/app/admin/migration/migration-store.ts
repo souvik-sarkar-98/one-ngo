@@ -385,35 +385,11 @@ export class MigrationStore extends AdminBase {
   /** The run's log, newest first, kept after the run ends. */
   readonly runLogLines = computed<MigrationLogLine[]>(() => [...(this.snap().runLog?.log ?? [])].reverse());
 
-  /** The problems dialog: open, and the file it is limited to (null lists every file). */
-  readonly problemsOpen = signal(false);
-  readonly problemsSource = signal<string | null>(null);
-
-  /** Opens the problems of the check; a file id limits the list to that file. */
-  openProblems(sourceId?: string): void {
-    this.problemsSource.set(sourceId ?? null);
-    this.problemsOpen.set(true);
-  }
-
-  closeProblems(): void {
-    this.problemsOpen.set(false);
-  }
-
-  /** The problems the dialog lists. */
-  readonly shownProblems = computed(() => {
-    const all = this.snap().profile?.check?.problems ?? [];
-    const id = this.problemsSource();
-    return id ? all.filter((p) => p.sourceId === id) : all;
-  });
-
-  /** Rows with problems that the list does not show (it keeps the first of the check). */
-  readonly problemsMore = computed(() => {
-    const c = this.snap().profile?.check;
-    if (!c) return 0;
-    const id = this.problemsSource();
-    const invalid = id ? c.sources.filter((s) => s.sourceId === id).reduce((n, s) => n + s.invalid, 0) : c.invalid;
-    return Math.max(0, invalid - this.shownProblems().length);
-  });
+  /**
+   * Problems about a whole file or the books (no row): few, and the first thing to know, so the check page lists them.
+   * The problems of rows are in the problems CSV (`downloadProblems`), not listed on the page.
+   */
+  readonly fileProblems = computed(() => (this.snap().profile?.check?.problems ?? []).filter((p) => p.row === 0 && (p.severity ?? 'error') === 'error'));
 
   /** The time of day of a log line. */
   time(at: string): string {
@@ -544,6 +520,12 @@ export class MigrationStore extends AdminBase {
 
   removeSource(id: string): void {
     void this.migration.removeSource(id);
+  }
+
+  /** The picked corrected CSV takes the place of the file; its mapping stays while the new file has the columns it uses. */
+  replaceFile(sourceId: string, list: FileList | null): void {
+    const file = list?.[0];
+    if (file) void this.migration.replaceSource(sourceId, file, file.name);
   }
 
   // ------------------------------------------------------------ attachments
@@ -1172,6 +1154,15 @@ export class MigrationStore extends AdminBase {
   async downloadFailed(sourceId: string): Promise<void> {
     try {
       saveFile(await this.migration.failedRows(sourceId));
+    } catch {
+      this.show({ level: 'error', message: t('ui.common.somethingWentWrong') });
+    }
+  }
+
+  /** Downloads the problems of the check as a CSV: every file's, or one file's when a file id is given. */
+  async downloadProblems(sourceId?: string): Promise<void> {
+    try {
+      saveFile(await this.migration.problemsCsv(sourceId));
     } catch {
       this.show({ level: 'error', message: t('ui.common.somethingWentWrong') });
     }

@@ -255,6 +255,8 @@ const field = (key: string, label: string, type: CfFieldDef['type'], extra: Part
               @if (counts.failed) {
                 <button appBtn type="button" class="import-panel__block" (click)="io.downloadFailed()">{{ 'ui.imports.downloadFailed' | t }}</button>
                 <p class="import-panel__muted">{{ 'ui.imports.failedHint' | t }}</p>
+                <button appBtn type="button" class="import-panel__block" (click)="io.imports.correct()">{{ 'ui.imports.importCorrected' | t }}</button>
+                <p class="import-panel__muted">{{ 'ui.imports.correctHint' | t }}</p>
               }
             }
           }

@@ -58,6 +58,23 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
       p.status = 'draft';
       return structuredClone(p);
     },
+    async replaceSource(id: string, sourceId: string, file: Blob, fileName: string) {
+      out.calls.push(`replace ${sourceId} ${fileName}`);
+      if (!fileName.endsWith('.csv')) throw Object.assign(new Error('Choose a CSV file (.csv).'), { code: 'validation_failed' });
+      const p = profiles.get(id)!;
+      const source = p.sources.find((s) => s.id === sourceId)!;
+      const [head = '', ...rows] = (await file.text()).split('\n').filter(Boolean);
+      const names = head.split(',');
+      const used = source.mapping ? targetsOf(source.mapping).flatMap((tg) => [tg.oldId, ...Object.values(tg.fields)]) : [];
+      const missing = used.find((c) => !names.includes(c));
+      if (missing) throw Object.assign(new Error(`The new file has no '${missing}', which this file's mapping uses.`), { code: 'validation_failed' });
+      source.fileName = fileName;
+      source.columns = names.map((name, i) => ({ name, samples: rows.slice(0, 3).map((r) => r.split(',')[i] ?? '') }));
+      source.rowCount = rows.length;
+      p.status = 'draft';
+      p.check = null;
+      return structuredClone(p);
+    },
     async removeSource(id: string, sourceId: string) {
       const p = profiles.get(id)!;
       p.sources = p.sources.filter((s) => s.id !== sourceId);
@@ -147,6 +164,10 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
     },
     async failedRows() {
       return { fileName: 'Failed rows.csv', body: new Blob(['a\n']) };
+    },
+    async problemsCsv(id: string, sourceId?: string) {
+      out.calls.push(`problems ${id}${sourceId ? ` ${sourceId}` : ''}`);
+      return { fileName: 'Problems.csv', body: new Blob(['File,Row,Column,Problem\r\n']) };
     },
     async addAttachment(id: string, file: Blob, path: string) {
       out.calls.push(`attach ${path}`);

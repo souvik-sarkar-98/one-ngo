@@ -44,6 +44,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
     with:
+      # Pull requests skip integration tests. This gate runs them.
       skip-integration-tests: false
       
 
@@ -159,6 +160,30 @@ jobs:
           cache: npm
       - if: steps.existing.outputs.state != 'complete'
         run: npm ci
+      # The tag is 1.2.0 on main and 1.2.0-develop.N on develop. package.json
+      # only has the base, so write the tag before the build. The web app
+      # compiles its own package.json into About, and the server build copies
+      # the root version into the artifact. This checkout is not committed.
+      - if: steps.existing.outputs.state != 'complete'
+        name: Write the release version into package.json
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'EOF'
+          import { readFile, writeFile } from 'node:fs/promises';
+
+          const version = process.env.VERSION ?? '';
+          if (!/^[0-9]+\.[0-9]+\.[0-9]+(-develop\.[0-9]+)?$/.test(version)) {
+            console.error(`::error::'${version}' is not a release version such as 1.2.0 or 1.2.0-develop.3.`);
+            process.exit(1);
+          }
+
+          for (const path of ['package.json', 'apps/onengo/web/package.json']) {
+            const pkg = JSON.parse(await readFile(path, 'utf8'));
+            pkg.version = version;
+            await writeFile(path, `${JSON.stringify(pkg, null, 2)}\n`);
+            console.log(`${path} version is ${version}`);
+          }
+          EOF
       - if: steps.existing.outputs.state != 'complete'
         name: Build both servers
         run: |

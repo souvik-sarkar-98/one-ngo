@@ -99,7 +99,10 @@ export interface MigrationStore {
   sources(tx: Tx, profileId: string): Promise<SourceRow[]>;
   /** Adds the file last; undefined when the profile already has a file of that name. */
   addSource(tx: Tx, s: NewSource): Promise<SourceRow | undefined>;
-  removeSource(tx: Tx, profileId: string, sourceId: string): Promise<boolean>;
+  /** Puts a corrected CSV in a file's place: same id, position and mapping; undefined when the file is not there. */
+  replaceSourceFile(tx: Tx, profileId: string, sourceId: string, s: Omit<NewSource, 'profileId'>): Promise<SourceRow | undefined>;
+  /** Deletes one file row; the id of the stored file it held, or undefined when there is no such file. */
+  removeSource(tx: Tx, profileId: string, sourceId: string): Promise<string | undefined>;
   saveMapping(tx: Tx, profileId: string, sourceId: string, mapping: SourceMapping): Promise<boolean>;
   /** Positions follow `sourceIds`, which lists every file of the profile. */
   setOrder(tx: Tx, profileId: string, sourceIds: string[]): Promise<void>;
@@ -112,7 +115,7 @@ export interface MigrationStore {
   saveCheck(tx: Tx, profileId: string, check: MigrationCheck, jobId: string): Promise<boolean>;
   /** Drops this job's marker, if the profile still holds it (the check did not finish). */
   clearChecking(tx: Tx, profileId: string, jobId: string): Promise<void>;
-  /** Marks a checked profile running; false when it was not checked. */
+  /** Marks a checked, or stopped (failed), profile running; false when it was neither. */
   claim(tx: Tx, profileId: string): Promise<boolean>;
   setJob(tx: Tx, profileId: string, jobId: string): Promise<void>;
   setStatus(tx: Tx, profileId: string, status: ProfileStatus): Promise<void>;
@@ -136,8 +139,10 @@ export interface MigrationStore {
   failedRows(tx: Tx, jobId: string, sourceId: string, after: number, limit: number): Promise<{ seq: number; message: string | null; data: { cells?: string[] } | null }[]>;
   /** The latest `limit` failed rows of a run, newest first, with the file each came from. */
   recentFailed(tx: Tx, jobId: string, limit: number): Promise<{ seq: number; message: string | null; sourceId: string | null }[]>;
-  /** Records created and updated, and rows failed, per file. */
+  /** Records created and updated, and rows failed, per file. Rows an earlier run loaded and this run skipped count as loaded. */
   counts(tx: Tx, jobId: string): Promise<Map<string, SourceCounts>>;
+  /** The items of an earlier run whose row loaded (done, or carried over as skipped), by seq, with the data they kept. */
+  loadedItems(tx: Tx, jobId: string, seqs: number[]): Promise<Map<number, unknown>>;
   /** Replaces a file's column list (used to blank samples). */
   setColumns(tx: Tx, profileId: string, sourceId: string, columns: MigrationColumn[]): Promise<void>;
   /** Stores the given columns (samples emptied) and stamps the file purged, unless it already is. */
@@ -146,10 +151,13 @@ export interface MigrationStore {
   markProfilePurged(tx: Tx, profileId: string): Promise<boolean>;
   /** Blanks the given cell positions of one file's failed rows in a job; the rows and reasons stay. */
   blankFailedCells(tx: Tx, jobId: string, sourceId: string, positions: number[]): Promise<void>;
-  /** Removes the cells of every failed row of a job. */
-  clearFailedCells(tx: Tx, jobId: string): Promise<void>;
-  /** Finished or failed profiles not purged, last changed more than `days` days ago. */
-  expiredProfiles(tx: Tx, days: number, limit: number): Promise<ProfileRow[]>;
+  /**
+   * Removes what the given jobs keep of the file's rows: the cells and the reason of every item, and the error lines
+   * of the job's log (they repeat the reasons). Counts and the other log lines stay.
+   */
+  clearJobDetails(tx: Tx, jobIds: string[]): Promise<void>;
+  /** Empties the problems and the warning samples of the profile's check, which quote the file; the counts stay. */
+  clearCheckDetails(tx: Tx, profileId: string): Promise<void>;
   /** How many attachments the profile holds and their total size. */
   attachmentTotals(tx: Tx, profileId: string): Promise<{ count: number; bytes: number }>;
   /** Adds an attachment; false when the profile already has one at that path, ignoring case. */

@@ -126,10 +126,10 @@ async function member(name: string, permissions: string[]): Promise<Actor> {
   return { id: u!.id, roles: [], permissions };
 }
 const headers = (actor: Actor) => ({ 'x-dev-tenant': w.ngoA, 'x-dev-actor': JSON.stringify(actor) });
-const upload = (actor: Actor, csv: string | Buffer, name = 'gifts.csv', type = 'gift') =>
+const upload = (actor: Actor, csv: string | Buffer, name = 'gifts.csv', type = 'gift', corrects?: string) =>
   app.inject({
     method: 'POST',
-    url: `/api/records/${type}/imports`,
+    url: `/api/records/${type}/imports${corrects ? `?corrects=${corrects}` : ''}`,
     headers: { ...headers(actor), 'content-type': 'text/csv', 'x-file-name': encodeURIComponent(name) },
     payload: Buffer.isBuffer(csv) ? csv : Buffer.from(csv),
   });
@@ -397,6 +397,47 @@ describe('import check and run', () => {
     expect((await w.platform.imports.get(w.as(w.ngoA, caller), fixed.id)).counts).toEqual({ created: 1, updated: 0, failed: 0 });
     const [made] = (await w.platform.records.query(w.as(w.ngoA, caller), 'caller', { limit: 10 })).items;
     expect(made!.data).toMatchObject({ name: 'Ranjan', phone: '+91 98765 43210' });
+  });
+
+  it('starts a corrected file from the matches of the import it corrects, for the columns it still has', async () => {
+    await publish('recordType', {
+      key: 'pledge',
+      label: 'Pledge',
+      pluralLabel: 'Pledges',
+      titleField: 'donor',
+      fields: [
+        { key: 'donor', label: 'Name', type: 'text', required: true },
+        { key: 'amount', label: 'Amount', type: 'number' },
+        { key: 'code', label: 'Reference', type: 'text', unique: true },
+      ],
+    });
+    const pledger = await member('pledger', ['record:pledge:create', 'record:pledge:read', 'record:pledge:import']);
+    const pledges = async (csv: string, corrects?: string): Promise<ImportView> => {
+      const res = await upload(pledger, csv, 'pledges.csv', 'pledge', corrects);
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json() as ImportView;
+    };
+    // None of these column names matches a label or key, so only the carried matches can suggest a field.
+    const first = await pledges('Giver,Sum,Ref\nAsha,100,P-1\n');
+    expect(first.suggested).toEqual({ Giver: null, Sum: null, Ref: null });
+    await mapping(pledger, first.id, { columns: { Giver: 'donor', Sum: 'amount', Ref: 'code' }, updateBy: 'code' });
+
+    const fixed = await pledges('Giver,Sum,Ref\nRavi,50,P-2\n', first.id);
+    expect(fixed.suggested).toEqual({ Giver: 'donor', Sum: 'amount', Ref: 'code' });
+    expect(fixed.suggestedUpdateBy).toBe('code');
+    expect(fixed.options).toEqual({ corrects: first.id });
+
+    // The Map step starts from the same matches: it sends the suggested update field, as the web does, and the columns carry.
+    await mapping(pledger, fixed.id, { updateBy: fixed.suggestedUpdateBy });
+    const saved = await w.platform.imports.get(w.as(w.ngoA, pledger), fixed.id);
+    expect(saved.mapping).toMatchObject({ columns: { Giver: 'donor', Sum: 'amount', Ref: 'code' }, updateBy: 'code' });
+
+    const dropped = await pledges('Giver,Ref\nMeena,P-3\n', first.id);
+    expect(dropped.suggested).toEqual({ Giver: 'donor', Ref: 'code' });
+    expect(dropped.suggestedUpdateBy).toBe('code');
+
+    const missing = await upload(pledger, 'Giver,Sum,Ref\nX,1,P-9\n', 'pledges.csv', 'pledge', '00000000-0000-4000-8000-000000000000');
+    expect(missing.statusCode).toBe(404);
   });
 
   it('matches references by a sensitive unique field only for people who may see it', async () => {

@@ -59,10 +59,3 @@
   width: min(440px, calc(100% - 32px));
   margin: 0;
 }
-.migration__dialog--wide {
-  width: min(640px, calc(100% - 32px));
-}
-.migration__dialog .migration__problems {
-  max-height: min(50vh, 420px);
-  overflow: auto;
-}

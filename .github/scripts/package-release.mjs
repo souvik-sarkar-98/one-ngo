@@ -7,7 +7,7 @@
 // Writes <out-dir>/onengo-<version>.tgz and <out-dir>/onengo-<version>.tgz.sha256:
 //
 //   manifest.json        { version, commit, builtAt, node }
-//   main/package.json    the server's dist/package.json (runtime dependencies only)
+//   main/package.json    the server's dist/package.json, version set to this release
 //   main/dist/           bundled server, bootstrap, deploy step, product/, web/
 //   main/app.yaml        App Engine manifest, placeholders unfilled
 //   main/cron.yaml
@@ -83,7 +83,9 @@ for (const server of servers) {
   }
   const dest = join(staging, server.name);
   await cp(dist, join(dest, 'dist'), { recursive: true });
-  await writeFile(join(dest, 'package.json'), await readFile(builtPackage));
+  const pkg = JSON.parse(await readFile(builtPackage, 'utf8'));
+  pkg.version = version;
+  await writeFile(join(dest, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
   for (const file of server.files) {
     const text = await readFile(join(server.dir, file), 'utf8');
     if (file === 'app.yaml') {

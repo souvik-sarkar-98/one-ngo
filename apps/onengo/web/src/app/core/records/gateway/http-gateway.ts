@@ -76,7 +76,8 @@ const outcome = (answer: FileDownload | { json: unknown }): ExportOutcome =>
 export function httpImportExportGateway(http: FileHttp): ImportExportGateway {
   const imp = (id: string) => `/api/imports/${encodeURIComponent(id)}`;
   return {
-    upload: (type, file, fileName) => http.upload<ImportView>(`${base(type)}/imports`, file, fileName),
+    upload: (type, file, fileName, corrects) =>
+      http.upload<ImportView>(`${base(type)}/imports${corrects ? `?corrects=${encodeURIComponent(corrects)}` : ''}`, file, fileName),
     get: (id) => http.get<ImportView>(imp(id)),
     setMapping: (id, mapping) => http.put<ImportView>(`${imp(id)}/mapping`, mapping),
     check: (id) => http.post<CheckResult>(`${imp(id)}/check`),

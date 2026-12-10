@@ -5176,6 +5176,10 @@ interface PeopleMapping {
 <td>Body is either <code>{ targets: [...] }</code> (unchanged, now with optional <code>persons</code>, <code>files</code>) or <code>{ kind: &#39;people&#39;, people: {...} }</code>. Response is the profile view. 422 carries <code>FieldIssue[]</code> with paths such as <code>/people/roles/map/Admin</code>.</td>
 </tr>
 <tr>
+<td><code>POST /api/migrations/:id/sources/:sourceId/file</code></td>
+<td>Raw body and <code>x-file-name</code>, like <code>…/sources</code>. Puts a corrected CSV in the file’s place: same id, position and mapping. 422 when the new file lacks a column the mapping uses (named in the issues), 409 when another file has its name or the migration is running or done. Answers the profile view.</td>
+</tr>
+<tr>
 <td><code>POST /api/migrations/:id/attachments</code></td>
 <td>Raw body (like <code>…/sources</code>), <code>x-file-name</code> is the URI-encoded relative path. 201 <code>{ count, bytes }</code>. Refuses a running profile, a duplicate path, a path with <code>..</code>, files over their limit, and a 5,001st attachment.</td>
 </tr>
@@ -5189,7 +5193,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td><code>POST /api/migrations/:id/purge</code></td>
-<td>Deletes source CSVs and attachments, empties column samples, clears failed-row cells, sets <code>purged_at</code>. Refuses a running profile. Returns the profile view.</td>
+<td>Permanently deletes source CSVs and attachments, empties column samples, clears failed-row cells and reasons, the check&#39;s problems and warning samples and the failed-row lines of the run log, sets <code>purged_at</code>. Only for a Done profile (409 otherwise). Returns the profile view.</td>
 </tr>
 <tr>
 <td><code>GET /api/migrations/:id</code></td>
@@ -5216,7 +5220,7 @@ interface PeopleMapping {
 </li>
 <li><strong>Order:</strong> people files show first; the existing reason text explains the dependency.</li>
 <li><strong>Check:</strong> a summary per kind and a &quot;Warnings&quot; list grouped by kind (&quot;12 legacy users in donations.csv are not in people.csv: U-17, U-22 …&quot;, &quot;3 files not uploaded&quot;). Blocking problems stay in the problems list and block Run as today.</li>
-<li><strong>Run and result:</strong> people counts read &quot;added / already here&quot;; a &quot;Delete source files and failed-row data&quot; button (confirm) calls purge; once purged, the failed-rows links say the data was deleted.</li>
+<li><strong>Run and result:</strong> people counts read &quot;added / already here&quot;; once the migration is Done, a &quot;Delete migration data permanently&quot; button (confirm) calls purge; once purged, the failed-rows links say the data was deleted.</li>
 <li><strong>Strings:</strong> new keys under <code>ui.admin.migration.*</code> in <code>packages/product/locale/en.admin.json</code>, and the same keys in <code>packages/product/locale/untranslated.json</code> as the repo does today (about 100 existing migration keys sit there). No new dependency.</li>
 </ul>
 <p><strong>Wireframe</strong> <code>docs/deleted/wireframes/data-migrator.html</code>: add steps to the <code>STEPS</code> list for <code>files</code> with the attachments panel, <code>map-people</code>, <code>map-donors</code> with a person field and a file field, <code>check</code> with warnings, and <code>result</code> with the purge action. Redraw the stepper note to say the six steps are unchanged.</p>
@@ -5246,7 +5250,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td>PII in uploaded sources</td>
-<td>People files hold names and emails; record files may hold PAN and similar. Today the CSV is kept forever (C2). M2 adds purge, an automatic purge 30 days after a finished or failed run (via the existing file clean-up tick in <code>composition/scheduler.ts</code>; confirm cadence), and <code>purged_at</code>.</td>
+<td>People files hold names and emails; record files may hold PAN and similar. Today the CSV is kept forever (C2). M2 adds a purge that the administrator starts with a button once the migration is Done, and <code>purged_at</code>. Nothing purges by itself: an automatic purge 30 days after a run was first built, then removed.</td>
 </tr>
 <tr>
 <td>Samples and failed cells</td>
@@ -5325,7 +5329,7 @@ interface PeopleMapping {
 </tr>
 <tr>
 <td>M2</td>
-<td>Retention and redaction: migration <code>009</code>, <code>FileService.remove</code> for unlinked files, <code>POST /purge</code>, auto-purge after 30 days, sample and failed-cell redaction for sensitive columns, audit on <code>failed.csv</code> download</td>
+<td>Retention and redaction: migration <code>009</code>, <code>FileService.remove</code> for unlinked files, <code>POST /purge</code>, a manual purge after Done (no automatic purge), sample and failed-cell redaction for sensitive columns, audit on <code>failed.csv</code> download</td>
 <td>3 d</td>
 <td>—</td>
 <td>After purge the CSVs are gone from the store and <code>file_object</code>, samples and cells are empty, a sensitive value is in none of the stored places, and the result screen offers Delete</td>
@@ -5443,7 +5447,7 @@ interface PeopleMapping {
 <li><strong>R3 Disabled-account wording.</strong> A run reveals &quot;cannot be added&quot; for globally disabled accounts, one per row. Accept (it matches <code>PeopleService.add</code>), or make the wording identical to other generic failures.</li>
 <li><strong>R4 Two-step enrolment.</strong> A role with <code>require_two_step</code> cannot be given to anyone without a prior session, for manual add as well as migration (C7). A real enrolment path (an admin-initiated enrolment link, or letting an unenrolled person reach Settings) is a separate decision.</li>
 <li><strong>R5 History.</strong> Is a read-only &quot;Imported history&quot; display wanted? The recommended pattern is a field the type declares. A first-class feature is a product change.</li>
-<li><strong>R6 Retention period.</strong> 30 days to auto-purge sources is my proposal. Legal or donor-data rules may need a different value or a per-organisation setting.</li>
+<li><strong>R6 Retention period.</strong> Decided: no automatic purge. The administrator deletes the migration data with a button once the migration is Done. Legal or donor-data rules may still need a retention limit later.</li>
 <li><strong>R7 Legacy ids as personal data.</strong> If a legacy id is an email or a national id, should erasure remove its mapping rows? Needs a decision and a look at the erasure flow.</li>
 <li><strong>R8 Attachment ownership.</strong> Only the uploader can link an unlinked file. Is it acceptable that only the person who uploaded can run the profile, or should linking be extended for migration? Extending <code>linkRecordFiles</code> touches the core save.</li>
 <li><strong>R9 Account-import path.</strong> I did not check whether chart-of-accounts, funds or fiscal years can be created by an existing API. If they can, a &quot;setup&quot; kind could be planned; otherwise they stay out.</li>
@@ -5455,8 +5459,8 @@ interface PeopleMapping {
 <ul>
 <li><strong>Warning kinds.</strong> Check warnings are <code>MigrationWarning { kind, sourceId, fileName, count, column?, target?, samples }</code> with these kinds: <code>unresolved-legacy-users</code>, <code>missing-attachments</code>, <code>optional-target-left-out</code>, <code>storage-over-quota</code>, <code>script-effects-suppressed</code>, <code>already-members</code>, <code>duplicate-email</code>, <code>roles-skipped-suspended</code>. Unresolved users and missing files carry the <code>column</code> and at most five samples; an optional target the run would leave out carries the <code>target</code> key and at most five rows with the reason, and the run counts those rows as warned.</li>
 <li><strong>Guards</strong> (<code>application/migration/guards.ts</code>). A posting or receipt rule on the starting state blocks, also for a parallel workflow without <code>startsWhen</code>. Scripts: after M0 a <code>notify</code> or <code>connector.call</code> script only warns (<code>script-effects-suppressed</code>), but a save-hook script allowed <code>ledger.propose</code> blocks, because a quiet save does not stop proposed journals and Check cannot know which rows would propose one.</li>
-<li><strong>Purge rules.</strong> <code>POST /api/migrations/:id/purge</code> soft-deletes the source <code>file_object</code> rows and deletes unlinked attachments with their bytes (files a record holds stay with the record), blanks samples, clears failed-row cells, stamps <code>purged_at</code> on sources and profile, and audits <code>migration.purged</code>. A profile with a purged file cannot be checked or run until that file is removed and uploaded again; <code>failed.csv</code> of a purged file answers 409. Repeating a purge only purges what was uploaded since. Downloading <code>failed.csv</code> is audited as <code>migration.failed_rows_downloaded</code>.</li>
-<li><strong>Automatic purge.</strong> <code>MIGRATION_RETENTION_DAYS = 30</code>; the scheduler queues the <code>migration.purge</code> job for organisations with finished or failed profiles older than that (<code>tenantsWithExpiredData</code>), 20 profiles per batch.</li>
+<li><strong>Purge rules.</strong> <code>POST /api/migrations/:id/purge</code> answers 409 unless the profile is Done. It deletes the stored bytes of the source files (the <code>file_object</code> rows are soft-deleted and keep only name and size) and of unlinked attachments (files a record holds stay with the record), blanks samples, clears the cells and reasons of the run&#39;s <code>job_item</code> rows, empties the check&#39;s problems and warning samples (counts stay), removes the error lines of the run log (a line says they were deleted), stamps <code>purged_at</code> on sources and profile, and audits <code>migration.purged</code>. A done migration is read-only, so purged files are not uploaded again; <code>failed.csv</code> and <code>problems.csv</code> of a purged migration answer 409. Repeating a purge only deletes what was added since. Downloading <code>failed.csv</code> is audited as <code>migration.failed_rows_downloaded</code>.</li>
+<li><strong>No automatic purge.</strong> Nothing deletes migration data by itself. Messages in the check, the failed rows and the log quote the value from the file (not for sensitive or personal fields or legacy ids; an invalid email in a people file is shown), so they are client data until the administrator uses the button. The general job clean-up skips jobs a migration shows, so the purge is the only way they go.</li>
 <li><strong>Upload response.</strong> <code>POST /api/migrations/:id/attachments</code> answers <code>{ count, bytes }</code>, the profile&#39;s totals (as the plan said); the listing answers <code>{ items: [{ id, path, size, mime, usedBy }], total }</code>.</li>
 <li><strong>People mapping limits.</strong> Role separators are <code>;</code> (default), <code>,</code> and <code>|</code>. A fixed role list holds 1 to 50 keys; status lists hold 1 to 100 values each and may not overlap (compared ignoring case). Role map values are an existing role key or <code>null</code>.</li>
 <li><strong>Erasure.</strong> Migration <code>010</code> also creates the <code>SECURITY DEFINER</code> function <code>app_erase_migration_person_key(member)</code>, which deletes a suspended member&#39;s legacy ids in the current organisation (the runtime role has no delete grant). This settles the plan&#39;s open question R7: erasure removes the mapping rows.</li>
@@ -5519,7 +5523,7 @@ interface PeopleMapping {
 <tr>
 <td>9</td>
 <td>Sources and attachments can be deleted; sensitive values are not kept in samples or failed rows</td>
-<td><code>migration-retention.test.ts</code>: &quot;blanks samples of sensitive and personal columns once the mapping is saved, …&quot;; &quot;stores failed rows without the cells of sensitive columns and keeps the rest&quot;; &quot;leaves a sensitive value in no migration_source, job_item or audit row&quot;; &quot;deletes the files, samples and failed cells, and stamps purged_at&quot;; &quot;purges a finished or failed migration 30 days after it finished, and not before&quot;. <code>migration-files.test.ts</code>: &quot;deletes unlinked attachments with their bytes and the rows, and leaves files a record holds&quot;.</td>
+<td><code>migration-retention.test.ts</code>: &quot;blanks samples of sensitive and personal columns once the mapping is saved, …&quot;; &quot;stores failed rows without the cells of sensitive columns and keeps the rest&quot;; &quot;leaves a sensitive value in no migration_source, job_item or audit row&quot;; &quot;deletes the files, samples, failed cells, reasons, problems and log lines, and stamps purged_at&quot;; &quot;is refused until the migration is Done, and deletes nothing before that&quot;; &quot;keeps the data of a done migration however old it is, until the button is used&quot;. <code>migration-files.test.ts</code>: &quot;deletes unlinked attachments with their bytes and the rows, and leaves files a record holds&quot;.</td>
 </tr>
 <tr>
 <td>10</td>

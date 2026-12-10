@@ -235,6 +235,41 @@ describe('import session over the memory gateway', () => {
     expect(s.snapshot).toMatchObject({ step: 4, view: { status: 'failed', counts: { created: 1, failed: 1 } } });
   });
 
+  it('a corrected file starts from the matches of the import it corrects, and sends which one', async () => {
+    const h = await harness();
+    // No heading matches a field, so the matches only come from the first import's mapping.
+    const id = await uploaded(h, 'Donor name,Town,Mobile\r\nAsha Rao,Pune,98450\r\n,Delhi,98451\r\n');
+    expect(h.snap().columns).toEqual({ 'Donor name': null, Town: null, Mobile: null });
+    h.imports.setColumn('Donor name', 'name');
+    h.imports.setColumn('Town', 'city');
+    h.imports.setColumn('Mobile', 'phone');
+    await h.imports.checkRows();
+    await until(() => h.snap().step === 2);
+    await h.imports.run();
+    await until(() => h.snap().step === 4);
+    expect(h.snap().view!.counts).toEqual({ created: 1, updated: 0, failed: 1 });
+
+    h.imports.correct();
+    await until(() => h.params()['import'] === 'new' && h.snap().view === null);
+    h.imports.choose(new Blob(['Donor name,Town,Mobile\r\nRavi Kumar,Chennai,98452\r\n'], { type: 'text/csv' }), 'donors-fixed.csv');
+    await h.imports.upload();
+    await until(() => h.snap().step === 1 && !h.snap().loading);
+    expect(h.io.calls.filter((c) => c.op === 'upload').at(-1)!.args).toEqual(['donor', 'donors-fixed.csv', id]);
+    expect(h.snap().view!.id).not.toBe(id);
+    expect(h.snap().columns).toEqual({ 'Donor name': 'name', Town: 'city', Mobile: 'phone' });
+
+    // The next upload is not a correction: it starts from nothing carried.
+    h.imports.close();
+    await until(() => h.params()['import'] === undefined && h.snap().view === null);
+    h.list.openImport();
+    await until(() => h.params()['import'] === 'new');
+    h.imports.choose(new Blob(['Donor name,Town,Mobile\r\nMeena,Mysore,98460\r\n'], { type: 'text/csv' }), 'donors-next.csv');
+    await h.imports.upload();
+    await until(() => h.snap().step === 1 && !h.snap().loading);
+    expect(h.io.calls.filter((c) => c.op === 'upload').at(-1)!.args).toEqual(['donor', 'donors-next.csv']);
+    expect(h.snap().columns).toEqual({ 'Donor name': null, Town: null, Mobile: null });
+  });
+
   it('turning automations off is sent before the run', async () => {
     const h = await harness();
     await checked(h);

@@ -270,35 +270,9 @@
 .migration__stat[data-tone='brand'] {
   border-top-color: var(--brand);
 }
-button.migration__stat {
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-button.migration__stat:hover {
-  border-color: var(--brand);
-}
 button.badge {
   font: inherit;
   cursor: pointer;
-}
-.migration__problems {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--notice-error-border);
-  border-radius: var(--card-radius);
-  background: var(--notice-error-bg);
-  overflow: hidden;
-}
-.migration__problems li {
-  padding: 8px 12px;
-  color: var(--bad);
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-.migration__problems li + li {
-  border-top: 1px solid var(--notice-error-border);
 }
 .migration__warnings {
   margin: 8px 0 0;
@@ -348,7 +322,7 @@ button.badge {
   display: flex;
   flex-direction: column-reverse;
   max-height: 240px;
-  margin: 0 0 14px;
+  margin: 14px 0;
   padding: 8px 10px;
   overflow-y: auto;
   border: 1px solid var(--line);
