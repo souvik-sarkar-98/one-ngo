@@ -104,10 +104,10 @@ jobs:
       # empty there. Empty is not false, which is what makes pull requests skip.
       # Only an explicit false (release.yml) runs the integration project.
       - name: Typecheck, build, and unit tests
-        if: inputs.skip-integration-tests != false
+        if: ${{ github.event_name == 'workflow_call' && inputs.skip-integration-tests == true}}
         run: npm run ci -- --skip-integration-tests
       - name: Typecheck, build, unit tests, and integration tests
-        if: inputs.skip-integration-tests == false
+        if: ${{ github.event_name != 'workflow_call'}}
         run: npm run ci
 
   # Known vulnerabilities in production dependencies, high severity and above.
