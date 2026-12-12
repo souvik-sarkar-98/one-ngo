@@ -17,6 +17,7 @@ export const createApiKeyRequest = schemaOf<CreateApiKeyRequest>({
     name: { type: 'string' },
     role: { type: 'string', nullable: true },
     feed: { type: 'string', nullable: true },
+    feeds: { type: 'array', items: { type: 'string' }, nullable: true },
   },
 });
 
@@ -25,6 +26,7 @@ export interface ApiKeyView {
   name: string;
   role: string | null;
   feed: string | null;
+  feeds?: string[];
   createdBy: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -47,6 +49,7 @@ const keyProperties = {
   name: { type: 'string' },
   role: textOrNull,
   feed: textOrNull,
+  feeds: { type: 'array', items: { type: 'string' }, nullable: true },
   createdBy: { type: 'string' },
   createdAt: { type: 'string' },
   lastUsedAt: textOrNull,

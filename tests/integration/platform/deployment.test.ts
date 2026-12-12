@@ -57,7 +57,7 @@ describe('process start', () => {
     cleanups.push(() => rm(older, { recursive: true, force: true }));
     for (const f of files.slice(0, -1)) await copyFile(join(MIGRATIONS_DIR, f), join(older, f));
     await migrate(db, older);
-    await expect(start(db)).rejects.toThrow(new RegExp(`schema level ${SCHEMA_LEVEL - 1} is below the minimum ${SCHEMA_LEVEL}.*Run the deploy step`, 'i'));
+    await expect(start(db)).rejects.toThrow(/The database schema is not current: 1 required migration\(s\) not applied.*Run the deploy step/i);
     await migrate(db, MIGRATIONS_DIR);
     await expect(start(db)).resolves.toBeTruthy();
   }, 60_000);

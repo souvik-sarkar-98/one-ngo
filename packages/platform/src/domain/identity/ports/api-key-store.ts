@@ -6,6 +6,7 @@ export interface ApiKeyRow {
   name: string;
   role_key: string | null;
   feed_key: string | null;
+  feed_keys: string[] | null;
   created_by: string;
   created_at: string | Date;
   last_used_at: string | Date | null;
@@ -22,7 +23,7 @@ export interface ApiKeyStore {
   activeRole(tx: Tx, name: string): Promise<{ role_key: string; permissions: string[] } | undefined>;
   /** Whether an active key already has this name, ignoring case. */
   activeNameTaken(tx: Tx, name: string): Promise<boolean>;
-  insert(tx: Tx, key: { name: string; secretHash: string; role: string | null; feed: string | null; createdBy: string }): Promise<ApiKeyRow>;
+  insert(tx: Tx, key: { name: string; secretHash: string; role: string | null; feed: string | null; feeds: string[] | null; createdBy: string }): Promise<ApiKeyRow>;
   /** Revokes an active key; undefined when there is none with this id. */
   revoke(tx: Tx, id: string): Promise<{ name: string } | undefined>;
   audit(tx: Tx, entry: AuditInput): Promise<void>;

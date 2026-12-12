@@ -1281,5 +1281,15 @@
   "ui.builder.recordType.publicStatus": "Statuses a visitor can search",
   "ui.builder.recordType.publicStatusHint": "Status keys, separated by commas.",
   "ui.builder.recordType.publicRequest": "Request form and its reference field",
-  "ui.builder.recordType.publicRequestField": "Reference field"
+  "ui.builder.recordType.publicRequestField": "Reference field",
+
+  "ui.builder.schema.prop.json": "JSON",
+  "ui.builder.schema.enum.json": "JSON",
+  "ui.builder.schema.group.json": "JSON",
+  "ui.builder.schema.variant.json": "JSON",
+
+  "ui.builder.preview.dataFeed.accessible": "The feed will be accessible here:",
+  "ui.builder.preview.dataFeed.copyCurl": "Copy curl",
+  "ui.builder.preview.dataFeed.copied": "Copied",
+  "ui.builder.preview.dataFeed.setKey": "Set a feed key to see its URL."
 }

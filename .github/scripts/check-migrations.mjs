@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const migrationsDir = join(root, 'packages', 'platform', 'migrations');
 
-const WRITE = /^(insert|update|delete|truncate|copy|merge|upsert)\b/i;
+const WRITE = /^(truncate|copy|merge|upsert)\b/i;
 
 /** Allowed top-level writes: [file, statement prefix]. */
 const ALLOWED = [

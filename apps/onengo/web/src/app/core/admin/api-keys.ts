@@ -11,7 +11,7 @@ export interface ApiKeysSnapshot {
   error: string;
   busy: boolean;
   /** The key just created, with its secret: shown once in the panel, never in the address, gone when closed. */
-  created: { name: string; role: string | null; feed: string | null; token: string } | null;
+  created: { name: string; role: string | null; feed: string | null; feeds?: string[]; token: string } | null;
   /** The key whose revoke is being confirmed in the panel. */
   revoking: ApiKey | null;
 }
@@ -55,10 +55,12 @@ export class ApiKeysSession {
     return this.state.value.feeds.find((f) => f.key === key)?.label ?? key;
   }
 
-  async create(input: { name: string; role?: string; feed?: string }): Promise<AdminResult & { issues?: Record<string, string> }> {
+  async create(input: { name: string; role?: string; feed?: string; feeds?: string[] }): Promise<AdminResult & { issues?: Record<string, string> }> {
     const issues: Record<string, string> = {};
     if (!input.name.trim()) issues['name'] = t('ui.records.required', { field: t('ui.admin.keys.col.name') });
-    if (input.feed !== undefined) {
+    if (input.feeds !== undefined) {
+      if (!input.feeds.length) issues['feed'] = t('ui.records.required', { field: t('ui.admin.keys.feed') });
+    } else if (input.feed !== undefined) {
       if (!input.feed) issues['feed'] = t('ui.records.required', { field: t('ui.admin.keys.feed') });
     } else if (!input.role) {
       issues['role'] = t('ui.records.required', { field: t('ui.admin.keys.role') });
@@ -66,9 +68,9 @@ export class ApiKeysSession {
     if (Object.keys(issues).length) return { ok: false, message: '', issues };
     this.state.set({ busy: true });
     try {
-      const key = await this.gateway.createApiKey({ name: input.name.trim(), role: input.role || undefined, feed: input.feed || undefined });
+      const key = await this.gateway.createApiKey({ name: input.name.trim(), role: input.role || undefined, feed: input.feed || undefined, feeds: input.feeds?.length ? input.feeds : undefined });
       const { token, ...view } = key;
-      this.state.set({ busy: false, created: { name: view.name, role: view.role, feed: view.feed, token }, keys: [view, ...this.state.value.keys] });
+      this.state.set({ busy: false, created: { name: view.name, role: view.role, feed: view.feed, feeds: view.feeds, token }, keys: [view, ...this.state.value.keys] });
       this.nav.navigate(writeFlag('create', false), true);
       return { ok: true, message: '' };
     } catch (e) {

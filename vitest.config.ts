@@ -41,8 +41,8 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     pool: 'forks',
-    // More workers than this overload one local PostgreSQL and tests time out.
-    maxWorkers: 6,
+    // More workers than this overload one local PostgreSQL and tests time out or run out of shared memory.
+    maxWorkers: 3,
     projects: [
       { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], exclude: [...configDefaults.exclude, ...HYGIENE] } },
       { extends: true, test: { name: 'hygiene', include: HYGIENE } },

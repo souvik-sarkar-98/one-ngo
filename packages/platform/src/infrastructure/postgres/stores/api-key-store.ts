@@ -4,7 +4,7 @@ import { writeAudit } from './audit-store.js';
 import { executorOf, pg } from '../tx.js';
 
 const APP_TENANT = sql<string>`app_tenant()`;
-const KEY_COLUMNS = ['id', 'name', 'role_key', 'feed_key', 'created_by', 'created_at', 'last_used_at', 'revoked_at'] as const;
+const KEY_COLUMNS = ['id', 'name', 'role_key', 'feed_key', 'feed_keys', 'created_by', 'created_at', 'last_used_at', 'revoked_at'] as const;
 
 export const postgresApiKeyStore: ApiKeyStore = {
   list(tx) {
@@ -50,7 +50,7 @@ export const postgresApiKeyStore: ApiKeyStore = {
   async insert(tx, key) {
     const created = await pg(tx)
       .insertInto('api_key')
-      .values({ tenant_id: APP_TENANT, name: key.name, secret_hash: key.secretHash, role_key: key.role, feed_key: key.feed, created_by: key.createdBy })
+      .values({ tenant_id: APP_TENANT, name: key.name, secret_hash: key.secretHash, role_key: key.role, feed_key: key.feed, feed_keys: key.feeds, created_by: key.createdBy })
       .returning(KEY_COLUMNS)
       .executeTakeFirst();
     return created!;
