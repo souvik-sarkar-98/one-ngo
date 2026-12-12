@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HTTPS_PORT } from './constants.js';
+import { HOST, HTTPS_PORT } from './constants.js';
 import { DEFAULT_DATA_DIR, startFixture } from './server.js';
 import { WEB_DIR } from './web.js';
 
@@ -42,8 +42,11 @@ const file = dotEnv();
 const setting = (name: string): string | undefined => process.env[name] ?? file[name] ?? undefined;
 const nonEmpty = (value: string | undefined) => (value ? value : undefined);
 
+const host = nonEmpty(process.env.FIXTURE_HOST) ?? nonEmpty(process.env.HOST) ?? (nonEmpty(process.env.PORT) ? '0.0.0.0' : HOST);
+
 const fixture = await startFixture({
-  httpsPort: portFromArg('--https-port') ?? portFromEnv('FIXTURE_HTTPS_PORT', HTTPS_PORT),
+  host,
+  httpsPort: portFromArg('--https-port') ?? portFromEnv('FIXTURE_HTTPS_PORT', portFromEnv('PORT', HTTPS_PORT)),
   ...(process.env.FIXTURE_DATA_DIR ? { dataDir: process.env.FIXTURE_DATA_DIR } : {}),
   oneNgoBaseUrl: nonEmpty(process.env.ONENGO_BASE_URL) ?? nonEmpty(setting('PUBLIC_BASE_URL')) ?? `http://localhost:${nonEmpty(setting('PORT')) ?? '8080'}`,
 }).catch((error: unknown) => {
