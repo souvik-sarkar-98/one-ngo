@@ -212,7 +212,7 @@ export interface AdminGateway {
   /** Published data feeds a new key can be bound to. */
   dataFeeds(): Promise<{ key: string; label: string }[]>;
   /** `{ name, role }` for a staff key, or `{ name, feed }` for a data-feed key. */
-  createApiKey(input: { name: string; role?: string; feed?: string }): Promise<CreatedApiKey>;
+  createApiKey(input: { name: string; role?: string; feed?: string; feeds?: string[] }): Promise<CreatedApiKey>;
   revokeApiKey(id: string): Promise<void>;
   jobs(q: JobsQuery): Promise<Paged<JobRow>>;
   job(id: string): Promise<JobRow>;

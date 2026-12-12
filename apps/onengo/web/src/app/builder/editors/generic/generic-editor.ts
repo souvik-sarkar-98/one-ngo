@@ -3,7 +3,9 @@ import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import type { FormNode } from '../../../core/builder/schema-form';
 import { TranslatePipe } from '../../../services/i18n';
+import { BuilderStore } from '../../builder-store';
 import { GenericEditorStore } from './generic-store';
+import { DataFeedPreview } from './data-feed-preview';
 import { PreviewStore } from './preview-store';
 import { PREVIEWS } from './previews';
 import { SchemaNode } from './schema-node';
@@ -14,7 +16,7 @@ import { SchemaNode } from './schema-node';
  */
 @Component({
   selector: 'app-generic-editor',
-  imports: [LoadingState, NgComponentOutlet, TranslatePipe, SchemaNode],
+  imports: [LoadingState, NgComponentOutlet, TranslatePipe, SchemaNode, DataFeedPreview],
   providers: [GenericEditorStore, PreviewStore],
   styleUrl: './generic.css',
   template: `
@@ -23,6 +25,9 @@ import { SchemaNode } from './schema-node';
     } @else if (!store.root()) {
       <app-loading-state showLabel [label]="'ui.common.loading' | t" />
     } @else {
+      @if (builder.state()?.kind === 'dataFeed') {
+        <app-data-feed-preview [body]="store.draft()" />
+      }
       <div [class.gen-layout--preview]="!!preview()">
         <div>
           @for (s of store.sections(); track s.id) {
@@ -45,6 +50,7 @@ import { SchemaNode } from './schema-node';
   `,
 })
 export class GenericEditor {
+  readonly builder = inject(BuilderStore);
   readonly store = inject(GenericEditorStore);
   readonly preview = computed(() => {
     const id = this.store.preview();

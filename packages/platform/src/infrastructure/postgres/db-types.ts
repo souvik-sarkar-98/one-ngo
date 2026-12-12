@@ -32,6 +32,7 @@ export interface ApiKey {
   created_at: Generated<Timestamp>;
   created_by: string;
   feed_key: string | null;
+  feed_keys: string[] | null;
   id: Generated<string>;
   last_used_at: Timestamp | null;
   name: string;

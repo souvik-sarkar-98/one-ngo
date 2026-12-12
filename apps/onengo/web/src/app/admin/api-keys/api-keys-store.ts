@@ -19,7 +19,7 @@ export class ApiKeysStore extends AdminBase {
   readonly keys = new ApiKeysSession(this.gateway, this.nav);
   readonly state = signal<ApiKeysSnapshot>(this.keys.state.value);
   readonly creating = signal(false);
-  readonly values = signal<FormValues>({ name: '', subject: 'role', role: '', feed: '' });
+  readonly values = signal<FormValues>({ name: '', subject: 'role', role: '', feed: [] });
   readonly errors = signal<Record<string, string>>({});
   readonly copied = signal(false);
   readonly documentation = API_DOCUMENTATION;
@@ -30,7 +30,11 @@ export class ApiKeysStore extends AdminBase {
   readonly rows = computed(() => {
     this.i18n.locale();
     const now = new Date();
-    return this.state().keys.map((k) => apiKeyRow(k, k.feed ? this.keys.feedLabel(k.feed) : this.keys.roleLabel(k.role ?? ''), now));
+    return this.state().keys.map((k) => {
+      const feedList = k.feeds?.length ? k.feeds : k.feed ? [k.feed] : [];
+      const scope = feedList.length ? feedList.map((f) => this.keys.feedLabel(f)).join(', ') : this.keys.roleLabel(k.role ?? '');
+      return apiKeyRow(k, scope, now);
+    });
   });
   readonly fields = computed<CfFieldDef[]>(() => {
     this.i18n.locale();
@@ -55,7 +59,7 @@ export class ApiKeysStore extends AdminBase {
         {
           key: 'feed',
           label: t('ui.admin.keys.feed'),
-          type: 'select',
+          type: 'multiselect',
           placeholder: selectPlaceholder('ui.admin.keys.feed'),
           required: true,
           readOnly: false,
@@ -86,7 +90,7 @@ export class ApiKeysStore extends AdminBase {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
       const open = readFlag((n) => p.get(n), 'create');
       if (open && !this.creating()) {
-        this.values.set({ name: '', subject: 'role', role: '', feed: '' });
+        this.values.set({ name: '', subject: 'role', role: '', feed: [] });
         this.errors.set({});
       }
       this.creating.set(open);
@@ -101,7 +105,9 @@ export class ApiKeysStore extends AdminBase {
     const feed = String(v['subject'] ?? 'role') === 'feed';
     const out = await this.keys.create({
       name: String(v['name'] ?? ''),
-      ...(feed ? { feed: String(v['feed'] ?? '') } : { role: String(v['role'] ?? '') }),
+      ...(feed
+        ? { feeds: Array.isArray(v['feed']) ? v['feed'].map(String) : typeof v['feed'] === 'string' && v['feed'] ? [v['feed']] : [] }
+        : { role: String(v['role'] ?? '') }),
     });
     this.errors.set(out.issues ?? {});
     this.copied.set(false);

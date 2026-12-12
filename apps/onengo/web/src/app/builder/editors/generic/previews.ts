@@ -1,5 +1,6 @@
 import type { Type } from '@angular/core';
 import { CronPreview } from './cron-preview';
+import { DataFeedPreview } from './data-feed-preview';
 import { GroupPreview } from './group-preview';
 import { PostingPreview } from './posting-preview';
 import { ScriptPreview } from './script-preview';
@@ -18,4 +19,5 @@ export const PREVIEWS: Partial<Record<string, Type<unknown>>> = {
   postingRule: PostingPreview,
   recordGroup: GroupPreview,
   cron: CronPreview,
+  dataFeed: DataFeedPreview,
 };

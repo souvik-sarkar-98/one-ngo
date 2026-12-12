@@ -961,6 +961,12 @@ function checkDataFeed(def: DataFeedDef, issues: FieldIssue[], lookup: Definitio
     });
     return;
   }
+  if ((def.source as string) === 'json') {
+    if (def.entries?.length) issues.push({ path: '/entries', message: 'a json feed has no entries' });
+    const json = (def as DataFeedDef & { json?: unknown }).json;
+    if (!Array.isArray(json)) issues.push({ path: '/json', message: 'add static JSON items' });
+    return;
+  }
   if (def.entries?.length) issues.push({ path: '/entries', message: 'a records feed has no entries' });
   const type = def.recordType ? needType(issues, lookup, def.recordType) : undefined;
   if (!def.recordType) issues.push({ path: '/recordType', message: 'choose a record type' });

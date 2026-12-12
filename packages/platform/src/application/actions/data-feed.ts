@@ -29,7 +29,8 @@ export interface DataFeedRecordItem {
 
 export type DataFeedPage =
   | { key: string; label: string; source: 'records'; fields: DataFeedField[]; items: DataFeedRecordItem[]; total: number }
-  | { key: string; label: string; source: 'content'; entries: { key: string; label: string; text: string }[] };
+  | { key: string; label: string; source: 'content'; entries: { key: string; label: string; text: string }[] }
+  | { key: string; label: string; source: 'json'; total: number; items: Record<string, unknown>[] };
 
 /**
  * A published data feed read with a key bound to that feed. The caller cannot
@@ -69,6 +70,7 @@ export class DataFeedService {
     if (!published) throw notFound('Not found.');
     const feed = published.body;
     if (feed.source === 'content') return this.content(feed, query);
+    if ((feed.source as string) === 'json') return this.json(feed as DataFeedDef & { json?: Record<string, unknown>[] }, query);
     return this.records(tenantId, feed, query);
   }
 
@@ -82,6 +84,66 @@ export class DataFeedService {
       label: feed.label,
       source: 'content',
       entries: (feed.entries ?? []).map((entry) => ({ key: entry.key, label: entry.label, text: entry.text })),
+    };
+  }
+
+  private json(feed: DataFeedDef & { json?: Record<string, unknown>[] }, query: Record<string, unknown>): DataFeedPage {
+    const allowed = feed.allowFilters?.length ? new Set(feed.allowFilters) : null;
+    const filters: Record<string, string> = {};
+    let q: string | undefined;
+    let limit = DEFAULT_LIMIT;
+    let offset = 0;
+
+    for (const [key, raw] of Object.entries(query)) {
+      if (key === 'q') {
+        const text = one(raw, key);
+        if (text.length > MAX_SEARCH) fail(key, `is longer than ${MAX_SEARCH} characters`);
+        if (text) q = text.toLowerCase();
+        continue;
+      }
+      if (key === 'limit') {
+        limit = whole(one(raw, key), key, 1, MAX_LIMIT);
+        continue;
+      }
+      if (key === 'offset') {
+        offset = whole(one(raw, key), key, 0, MAX_OFFSET);
+        continue;
+      }
+      if (key.startsWith('filter.')) {
+        const field = key.slice('filter.'.length);
+        if (allowed && !allowed.has(field)) refuse(key);
+        filters[field] = one(raw, key);
+        continue;
+      }
+      refuse(key);
+    }
+
+    const filterEntries = Object.entries(filters);
+    const searchFields = feed.search?.length ? feed.search : null;
+    const allItems = Array.isArray(feed.json) ? feed.json : [];
+
+    const filtered = allItems.filter((item) => {
+      for (const [field, expected] of filterEntries) {
+        const actual = readPathInsensitive(item, field);
+        if (actual === undefined || actual === null || String(actual) !== expected) return false;
+      }
+      if (q) {
+        const keys = searchFields ?? Object.keys(item);
+        const matched = keys.some((k) => {
+          const v = readPathInsensitive(item, k);
+          return v !== undefined && v !== null && String(v).toLowerCase().includes(q!);
+        });
+        if (!matched) return false;
+      }
+      return true;
+    });
+
+    return {
+      key: feed.key,
+      label: feed.label,
+      source: 'json',
+      total: filtered.length,
+      items: filtered.slice(offset, offset + limit),
     };
   }
 
@@ -119,6 +181,23 @@ export class DataFeedService {
       })),
     };
   }
+}
+
+function readPathInsensitive(obj: unknown, path: string): unknown {
+  let current: unknown = obj;
+  for (const segment of path.split('.')) {
+    if (!current || typeof current !== 'object' || Array.isArray(current)) return undefined;
+    const record = current as Record<string, unknown>;
+    if (segment in record) {
+      current = record[segment];
+      continue;
+    }
+    const lower = segment.toLowerCase();
+    const match = Object.keys(record).find((k) => k.toLowerCase() === lower);
+    if (!match) return undefined;
+    current = record[match];
+  }
+  return current;
 }
 
 function shown(data: Record<string, unknown>, fields: string[]): Record<string, unknown> {

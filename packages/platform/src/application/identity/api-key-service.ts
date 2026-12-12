@@ -25,8 +25,10 @@ export interface ApiKeyView {
   name: string;
   /** The role a staff key acts as. Null when the key reads one data feed. */
   role: string | null;
-  /** The data feed a feed key reads. Null when the key acts as a role. */
+  /** The data feed a feed key reads (first feed when multiple). Null when the key acts as a role. */
   feed: string | null;
+  /** All data feeds a feed key can read. Empty when the key acts as a role. */
+  feeds: string[];
   createdBy: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -34,16 +36,20 @@ export interface ApiKeyView {
 }
 
 const iso = (v: string | Date | null) => (v ? new Date(v).toISOString() : null);
-const toView = (r: ApiKeyRow): ApiKeyView => ({
-  id: r.id,
-  name: r.name,
-  role: r.role_key,
-  feed: r.feed_key,
-  createdBy: r.created_by,
-  createdAt: iso(r.created_at)!,
-  lastUsedAt: iso(r.last_used_at),
-  revokedAt: iso(r.revoked_at),
-});
+const toView = (r: ApiKeyRow): ApiKeyView => {
+  const feeds = r.feed_keys?.length ? r.feed_keys : r.feed_key ? [r.feed_key] : [];
+  return {
+    id: r.id,
+    name: r.name,
+    role: r.role_key,
+    feed: r.feed_key ?? feeds[0] ?? null,
+    feeds,
+    createdBy: r.created_by,
+    createdAt: iso(r.created_at)!,
+    lastUsedAt: iso(r.last_used_at),
+    revokedAt: iso(r.revoked_at),
+  };
+};
 
 export interface ApiKeyOptions {
   /** Requests per minute per key when the organisation has not set `api.rateLimitPerMinute`. */
@@ -86,22 +92,27 @@ export class ApiKeyService {
     return list.map((d) => ({ key: d.body.key, label: d.body.label })).sort((a, b) => a.label.localeCompare(b.label));
   }
 
-  /** The secret is in `token` (`<id>.<secret>`) and is never shown again. Exactly one of `role` and `feed` is set. */
-  async create(ctx: TenantContext, input: { name?: unknown; role?: unknown; feed?: unknown }): Promise<ApiKeyView & { token: string }> {
+  /** The secret is in `token` (`<id>.<secret>`) and is never shown again. Exactly one of `role` and `feed`/`feeds` is set. */
+  async create(ctx: TenantContext, input: { name?: unknown; role?: unknown; feed?: unknown; feeds?: unknown }): Promise<ApiKeyView & { token: string }> {
     demand(ctx.actor, PERMISSION);
     const name = keyNameOf(input.name);
     const role = typeof input.role === 'string' && input.role ? input.role : undefined;
-    const feed = typeof input.feed === 'string' && input.feed ? input.feed : undefined;
-    if (!!role === !!feed) {
-      throw validationFailed('Choose a role or a data feed for the key.', [
-        { path: role ? '/feed' : '/role', message: 'Choose one: a role, or a published data feed.' },
+    const rawFeeds = Array.isArray(input.feeds)
+      ? input.feeds.filter((f): f is string => typeof f === 'string' && f.length > 0)
+      : typeof input.feed === 'string' && input.feed
+        ? [input.feed]
+        : [];
+    const feeds = [...new Set(rawFeeds)];
+    if (!!role === (feeds.length > 0)) {
+      throw validationFailed('Choose a role or at least one data feed for the key.', [
+        { path: role ? '/feeds' : '/role', message: 'Choose one: a role, or one or more published data feeds.' },
       ]);
     }
     const secret = this.crypto.randomToken(32);
-    const subject = role ? await this.roleSubject(ctx, role) : await this.feedSubject(ctx, feed!);
+    const subject = role ? await this.roleSubject(ctx, role) : await this.feedSubject(ctx, feeds);
     const row = await this.transactions.withTenant(ctx.tenantId, async (tx) => {
       if (await this.store.activeNameTaken(tx, name)) throw conflict(`An active key is already called '${name}'.`);
-      const created = await this.store.insert(tx, { name, secretHash: this.crypto.sha256(secret), role: subject.role, feed: subject.feed, createdBy: ctx.actor.id });
+      const created = await this.store.insert(tx, { name, secretHash: this.crypto.sha256(secret), role: subject.role, feed: subject.feed, feeds: subject.feeds, createdBy: ctx.actor.id });
       await this.store.audit(tx, { actorId: ctx.actor.id, action: 'api-key.created', entity: 'api_key', entityId: created.id, after: { name, ...subject.after } });
       return created;
     });
@@ -133,7 +144,8 @@ export class ApiKeyService {
    */
   async authenticateFeed(credential: string, tenantId: string, feedKey: string): Promise<void> {
     const { id, row } = await this.credential(credential);
-    if (row.feed_key !== feedKey || row.tenant_id !== tenantId) throw new AuthError(INVALID_KEY);
+    const allowed = row.feed_keys?.length ? row.feed_keys.includes(feedKey) : row.feed_key === feedKey;
+    if (!allowed || row.tenant_id !== tenantId) throw new AuthError(INVALID_KEY);
     this.spend(id, row);
     await this.system.touchApiKey(id);
   }
@@ -155,18 +167,20 @@ export class ApiKeyService {
     }
   }
 
-  private async roleSubject(ctx: TenantContext, role: string): Promise<{ role: string; feed: null; after: { role: string } }> {
+  private async roleSubject(ctx: TenantContext, role: string): Promise<{ role: string; feed: null; feeds: null; after: { role: string } }> {
     const granted = await this.transactions.withTenant(ctx.tenantId, (tx) => this.store.role(tx, role));
     if (!granted) throw validationFailed('Choose a role for the key.', [{ path: '/role', message: 'is not a role of this organisation' }]);
     demandGrant(ctx.actor, [granted]);
-    return { role, feed: null, after: { role } };
+    return { role, feed: null, feeds: null, after: { role } };
   }
 
-  private async feedSubject(ctx: TenantContext, feed: string): Promise<{ role: null; feed: string; after: { feed: string } }> {
-    if (!FEED_KEY.test(feed)) throw validationFailed('Choose a published data feed.', [{ path: '/feed', message: 'is not a data feed key' }]);
-    const published = await this.definitions.get(ctx.tenantId, 'dataFeed', feed);
-    if (!published) throw validationFailed('Choose a published data feed.', [{ path: '/feed', message: 'is not a published data feed' }]);
-    return { role: null, feed, after: { feed } };
+  private async feedSubject(ctx: TenantContext, feeds: string[]): Promise<{ role: null; feed: string; feeds: string[]; after: { feeds: string[] } }> {
+    for (const feed of feeds) {
+      if (!FEED_KEY.test(feed)) throw validationFailed('Choose published data feeds.', [{ path: '/feeds', message: `'${feed}' is not a data feed key` }]);
+      const published = await this.definitions.get(ctx.tenantId, 'dataFeed', feed);
+      if (!published) throw validationFailed('Choose published data feeds.', [{ path: '/feeds', message: `'${feed}' is not a published data feed` }]);
+    }
+    return { role: null, feed: feeds[0]!, feeds, after: { feeds } };
   }
 
   private rateOf(value: unknown): number {
