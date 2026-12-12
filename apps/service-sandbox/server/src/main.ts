@@ -43,9 +43,13 @@ const setting = (name: string): string | undefined => process.env[name] ?? file[
 const nonEmpty = (value: string | undefined) => (value ? value : undefined);
 
 const host = nonEmpty(process.env.FIXTURE_HOST) ?? nonEmpty(process.env.HOST) ?? (nonEmpty(process.env.PORT) ? '0.0.0.0' : HOST);
+const http = Boolean(nonEmpty(process.env.PORT)) || process.env.FIXTURE_HTTP === 'true';
+const publicOrigin = nonEmpty(process.env.RENDER_EXTERNAL_URL) ?? nonEmpty(process.env.FIXTURE_PUBLIC_ORIGIN);
 
 const fixture = await startFixture({
   host,
+  http,
+  ...(publicOrigin ? { publicOrigin } : {}),
   httpsPort: portFromArg('--https-port') ?? portFromEnv('FIXTURE_HTTPS_PORT', portFromEnv('PORT', HTTPS_PORT)),
   ...(process.env.FIXTURE_DATA_DIR ? { dataDir: process.env.FIXTURE_DATA_DIR } : {}),
   oneNgoBaseUrl: nonEmpty(process.env.ONENGO_BASE_URL) ?? nonEmpty(setting('PUBLIC_BASE_URL')) ?? `http://localhost:${nonEmpty(setting('PORT')) ?? '8080'}`,
