@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { TranslatePipe } from '../../../services/i18n';
 import { Session } from '../../../services/session';
 
 /**
@@ -7,19 +8,20 @@ import { Session } from '../../../services/session';
  */
 @Component({
   selector: 'app-data-feed-preview',
+  imports: [TranslatePipe],
   styleUrl: './preview.css',
   template: `
     <div class="notice info" style="margin-bottom: 1rem;">
       @if (url(); as u) {
         <div class="pv__row" style="margin: 0;">
-          <span>The feed will be accessible here:</span>
+          <span>{{ 'ui.builder.preview.dataFeed.accessible' | t }}</span>
           <code class="pv__mono" style="overflow-wrap: anywhere; flex: 1;">{{ u }}</code>
           <button type="button" class="btn btn--sm" (click)="copy(curl(u))">
-            {{ copied() ? 'Copied' : 'Copy curl' }}
+            {{ (copied() ? 'ui.builder.preview.dataFeed.copied' : 'ui.builder.preview.dataFeed.copyCurl') | t }}
           </button>
         </div>
       } @else {
-        <span>Set a feed key to see its URL.</span>
+        <span>{{ 'ui.builder.preview.dataFeed.setKey' | t }}</span>
       }
     </div>
   `,

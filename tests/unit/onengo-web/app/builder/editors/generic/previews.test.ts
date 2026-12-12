@@ -38,7 +38,7 @@ describe('generic editors with previews', () => {
     };
     for (const kind of DEFINITION_KINDS) walk(schemaOf(kind));
     expect([...named].filter((n) => n !== 'page' && !registered.has(n))).toEqual([]);
-    expect([...registered].sort()).toEqual(['cron', 'postingRule', 'recordGroup', 'script', 'template', 'theme']);
+    expect([...registered].sort()).toEqual(['cron', 'dataFeed', 'postingRule', 'recordGroup', 'script', 'template', 'theme']);
   });
 
   it.each(KINDS)('renders %s with sections, its controls and its preview', (kind) => {
