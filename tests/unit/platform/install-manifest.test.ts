@@ -33,12 +33,12 @@ describe('organisation install manifest', () => {
     });
     const icons = manifest['icons'] as { src: string; type: string; purpose?: string }[];
     expect(icons.map((icon) => icon.src)).toEqual([
-      '/api/auth/organisations/asha/icon/192?v=3&i=4',
-      '/api/auth/organisations/asha/icon/256?v=3&i=4',
-      '/api/auth/organisations/asha/icon/384?v=3&i=4',
-      '/api/auth/organisations/asha/icon/512?v=3&i=4',
-      '/api/auth/organisations/asha/icon/512?v=3&i=4&p=maskable',
-      '/api/auth/organisations/asha/icon/180?v=3&i=4',
+      '/api/auth/organisations/asha/icon/192?v=3&i=5',
+      '/api/auth/organisations/asha/icon/256?v=3&i=5',
+      '/api/auth/organisations/asha/icon/384?v=3&i=5',
+      '/api/auth/organisations/asha/icon/512?v=3&i=5',
+      '/api/auth/organisations/asha/icon/512?v=3&i=5&p=maskable',
+      '/api/auth/organisations/asha/icon/180?v=3&i=5',
     ]);
     expect(icons.every((icon) => icon.type === 'image/png')).toBe(true);
     expect(icons.map((icon) => icon.purpose)).toEqual(['any', 'any', 'any', 'any', 'maskable', undefined]);
@@ -64,7 +64,7 @@ describe('organisation install manifest', () => {
     expect(after.every((src) => src.includes('v=4'))).toBe(true);
   });
 
-  it('uses the OneNGO mark when the logo is missing or not one this app serves', () => {
+  it('uses the product icons when the logo is missing or not one this app serves', () => {
     const iconsFor = (logoUrl: string | null, logoMime: string | null) =>
       (organisationManifest({ code: 'asha', displayName: 'Asha Trust', theme: null, logoUrl, logoMime })['icons'] as { src: string }[]).map((icon) => icon.src);
     const mark = ['/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png'];
@@ -76,7 +76,7 @@ describe('organisation install manifest', () => {
 
   it('serves a WebP logo through the same square icons as PNG and JPEG', () => {
     const icons = (organisationManifest({ code: 'asha', displayName: 'Asha Trust', theme: null, logoUrl: '/api/auth/organisations/asha/logo?v=2', logoMime: 'image/webp' })['icons'] as { src: string }[]).map((icon) => icon.src);
-    expect(icons[0]).toBe('/api/auth/organisations/asha/icon/192?v=2&i=4');
+    expect(icons[0]).toBe('/api/auth/organisations/asha/icon/192?v=2&i=5');
   });
 
   it('keeps the organisation name as the home-screen label even when it is long, never the code', () => {

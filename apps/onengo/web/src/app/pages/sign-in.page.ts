@@ -1,10 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
+import { passkeysSupported } from '../core/auth/passkey';
 import { signInRefusalKey } from '../core/auth/sign-in-notice';
 import { t } from '../core/i18n/i18n';
 import { PRODUCT, browserTitle, type SignInOrganisation } from '../core/organisation/organisation';
-import { ANOTHER_ORGANISATION } from '../core/organisation/sign-in';
+import { ANOTHER_ORGANISATION, organisationCode } from '../core/organisation/sign-in';
 import { Btn, safeNext } from '@onengo/web-kit';
 import { organisationLogo } from '../core/shell/shell';
 import { applyTheme } from '../core/theme';
@@ -30,7 +32,7 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
  */
 @Component({
   selector: 'app-sign-in',
-  imports: [Btn, TranslatePipe],
+  imports: [Btn, NgTemplateOutlet, TranslatePipe],
   providers: [SignInStore],
   styles: `
     :host {
@@ -138,6 +140,9 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
     }
   `,
   template: `
+    <ng-template #passkeyButton>
+      <button appBtn type="button" class="device" [disabled]="busy()" (click)="signInWithPasskey()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m16 7 3 3"/><path d="m14 9 2 2"/></svg>{{ 'ui.auth.passkeySignIn' | t }}</button>
+    </ng-template>
     <div class="auth">
       <div class="brand">
         <span class="brand__product">{{ product }}</span>
@@ -169,6 +174,12 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
           <div class="acts">
             <button appBtn="primary" type="submit" [disabled]="busy()">{{ 'ui.auth.continue' | t }}</button>
           </div>
+          @if (passkeyCapable()) {
+            <div class="or">{{ 'ui.auth.or' | t }}</div>
+            <div class="others">
+              <ng-container [ngTemplateOutlet]="passkeyButton" />
+            </div>
+          }
         </form>
         <p class="auth__hint muted">{{ 'ui.auth.codeFormHint' | t }}</p>
       } @else {
@@ -224,7 +235,7 @@ type Mode = 'password' | 'code' | 'forgot' | 'ticket' | 'codeonly';
             <div class="or">{{ 'ui.auth.or' | t }}</div>
             <div class="others">
               @if (passkey) {
-                <button appBtn type="button" class="device" [disabled]="busy()" (click)="signInWithPasskey()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m16 7 3 3"/><path d="m14 9 2 2"/></svg>{{ 'ui.auth.passkeySignIn' | t }}</button>
+                <ng-container [ngTemplateOutlet]="passkeyButton" />
               }
               @for (p of sso; track p.id) {
                 <a appBtn [href]="providerUrl(p.id)">{{ 'ui.auth.signInWith' | t: { provider: p.label } }}</a>
@@ -249,6 +260,8 @@ export class SignInPage {
   readonly product = PRODUCT;
   /** Set once the organisation is known to offer passkeys and this browser can use them. */
   readonly passkeys = signal(false);
+  /** On the generic code form, whether this browser can use passkeys; the organisation is checked when the button is used. */
+  readonly passkeyCapable = signal(false);
   readonly mode = signal<Mode>('password');
   readonly tenant = signal(this.session.lastOrganisation);
   readonly email = signal('');
@@ -287,7 +300,10 @@ export class SignInPage {
       // are entered on that organisation's own page. A two-step ticket is the
       // one exception that stays here. It keeps the default colours.
       this.paintTheme(null);
-      if (!ticket) this.mode.set('codeonly');
+      if (!ticket) {
+        this.mode.set('codeonly');
+        void passkeysSupported().then((supported) => this.passkeyCapable.set(supported));
+      }
       if (q.has(ANOTHER_ORGANISATION)) this.tenant.set('');
     } else void this.loadOrganisation(code);
   }
@@ -336,7 +352,13 @@ export class SignInPage {
       this.paintTheme(found);
       this.title.setTitle(browserTitle(found.displayName));
       this.orgState.set('ready');
-      void this.session.passkeysOffered(found.code).then((offered) => this.passkeys.set(offered));
+      // A passkey saved or used on this device starts by itself, unless the person just signed out
+      // or arrived with a message or a two-step ticket to read.
+      const auto = this.session.shouldAutoPasskey(found.code);
+      void this.session.passkeysOffered(found.code).then((offered) => {
+        this.passkeys.set(offered);
+        if (offered && auto && this.mode() === 'password' && !this.error() && !this.busy()) void this.signInWithPasskey(true);
+      });
     } catch (err) {
       this.paintTheme(null);
       this.orgState.set('none');
@@ -423,13 +445,22 @@ export class SignInPage {
     }
   }
 
-  /** Signs in with a passkey saved on this device; a cancelled prompt leaves the card as it was. */
-  async signInWithPasskey(): Promise<void> {
+  /**
+   * Signs in with a passkey saved on this device. When the prompt is cancelled or there is no
+   * passkey here, a tap on the button says so and points to the other ways in; a prompt that
+   * started by itself stays quiet and leaves the form as it was.
+   */
+  async signInWithPasskey(auto = false): Promise<void> {
+    const tenant = this.mode() === 'codeonly' ? organisationCode(this.tenant()) : this.orgCode();
+    if (!tenant) {
+      this.error.set(t('ui.auth.orgNotFound'));
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.info.set('');
     try {
-      const ticket = await this.session.signInWithPasskey(this.orgCode());
+      const ticket = await this.session.signInWithPasskey(tenant);
       if (ticket) {
         this.ticket = ticket;
         this.mode.set('ticket');
@@ -438,8 +469,12 @@ export class SignInPage {
       }
       await this.store.continue(this.next());
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'NotAllowedError') return;
-      this.error.set(err instanceof ApiError ? err.message : t('ui.auth.passkeyFailed'));
+      if (err instanceof DOMException && err.name === 'NotAllowedError') {
+        if (!auto) this.error.set(t('ui.auth.passkeyFailed'));
+        return;
+      }
+      // A passkey that started by itself and was refused stays quiet too: the form is right there.
+      if (!auto) this.error.set(err instanceof ApiError ? err.message : t('ui.auth.passkeyFailed'));
     } finally {
       this.busy.set(false);
     }

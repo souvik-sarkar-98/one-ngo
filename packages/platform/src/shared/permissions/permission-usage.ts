@@ -76,6 +76,7 @@ export const APP_AREAS: [string, string][] = [
   ['money:transfer', 'Money: transfers (API only)'],
   ['money:reconcile', 'Money: bank statements, matching and sign-off (API only)'],
   ['ledger:read', 'Money: trial balance'],
+  ['ledger:periods:manage', 'Money: open, close and reopen financial years'],
   ['payments:create', 'Payments: take payments (API only)'],
   ['payments:confirm', 'Payments: confirm (API only)'],
   ['payments:configure', 'Payments: providers (API only)'],

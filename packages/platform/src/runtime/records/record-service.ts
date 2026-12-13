@@ -9,7 +9,7 @@ import { joinTx } from '../../domain/transaction-scope.js';
 import type { DefinitionReader } from '../definitions/ports/definition-reader.js';
 import type { ConnectorFact } from '../definitions/ports/definition-store.js';
 import type { DeletedPage, InternalTransitionOptions, RecordView, SaveResult } from './ports/record-result.js';
-import { canReadField, maskFor } from '../definitions/field-permissions.js';
+import { canReadField, MASK, maskFor } from '../definitions/field-permissions.js';
 import { adminOnlyParts, DEFAULT_LOOKUP_LIMIT, MAX_LOOKUP_LIMIT, SCRIPT_ADMIN_PERMISSION } from '../definitions/script-inputs.js';
 import type { ApprovalDef, FieldDef, FieldFilter, RecordTypeDef, ScriptDef, WorkflowDef } from '../definitions/types.js';
 import { findStep, isApprover, isPrimary, workflowsOf } from '../definitions/workflows.js';
@@ -29,6 +29,7 @@ import { heldUniqueIssues, lockUniqueValues, uniqueAndPatternIssues, uniqueHolde
 import { linkRecordFiles, write } from './save/write.js';
 import { ScriptFailure } from '../../domain/script-failure.js';
 import type { RecordLookups } from './ports/record-lookups.js';
+import type { ChoiceOptions, ChoiceOptionItem } from './ports/choice-options.js';
 import type { RecordScripts } from './ports/record-scripts.js';
 import { attachPeople, resolvePerson } from './person-fields.js';
 import { attachReferences, type RecordRef } from './reference-fields.js';
@@ -53,9 +54,35 @@ export interface ListOptions {
 const EXPORT_PAGE_MAX = 1000;
 
 /** Every record type's save definitions; `lookups` says whether any type has lookups. */
-type LoadedOf = ((typeKey: string) => Loaded) & { lookups: boolean };
+type LoadedOf = ((typeKey: string) => Loaded) & { lookups: boolean; choices: boolean };
 
 type LookupDef = NonNullable<RecordTypeDef['lookups']>[number];
+
+/** For a service wired without a source of options: a changed value of such a field is refused, rather than saved unchecked. */
+const noChoiceOptions: ChoiceOptions = {
+  resolve: async () => ({ unavailable: 'Options are not available.' }),
+};
+
+const hasValue = (v: unknown) => v !== undefined && v !== null && v !== '';
+
+/**
+ * The fields with `choicesLookup` that the patch gives a new value: on a create every one it sets,
+ * on an update those whose value differs from `previous`. Clearing a value is always allowed.
+ */
+function dueChoices(type: RecordTypeDef, patch: Record<string, unknown>, previous: Record<string, unknown> | null): FieldDef[] {
+  return type.fields.filter(
+    (f) => f.choicesLookup && Object.hasOwn(patch, f.key) && hasValue(patch[f.key]) && (previous === null || asText(patch[f.key]) !== asText(previous[f.key])),
+  );
+}
+
+/** Saves inside a transaction someone else holds cannot call a source of options, so they may not change such a field. */
+function refuseChoices(type: RecordTypeDef, patch: Record<string, unknown>, previous: Record<string, unknown> | null): void {
+  const issues: FieldIssue[] = dueChoices(type, patch, previous).map((f) => ({
+    path: `/${f.key}`,
+    message: `'${f.key}' takes its options from a lookup; change it on the record screen or by import`,
+  }));
+  if (issues.length) throw validationFailed('Fields whose options come from a lookup can only be changed on the record screen or by import.', issues);
+}
 
 /** For a service wired without connectors: a record type with lookups cannot be saved, rather than saved without them. */
 const noRecordLookups: RecordLookups = {
@@ -126,6 +153,8 @@ export class RecordService {
     readonly sensitive: SensitiveFields,
     /** Lookup connectors, called before a save's transaction opens. */
     private readonly lookups: RecordLookups = noRecordLookups,
+    /** Where choice fields with `choicesLookup` get their options; also called before a save's transaction opens. */
+    private readonly choices: ChoiceOptions = noChoiceOptions,
     /** Made by `within`: the caller holds the transaction, so saves that would run a lookup are refused. */
     private readonly joined = false,
   ) {
@@ -136,7 +165,7 @@ export class RecordService {
 
   /** The same service working through other transactions, such as one the caller already holds (see joinTx). */
   within(db: TransactionManager, defs: DefinitionReader): RecordService {
-    return new RecordService(db, this.stores, defs, this.sandbox, this.ledger, this.receipts, this.sensitive, this.lookups, true);
+    return new RecordService(db, this.stores, defs, this.sandbox, this.ledger, this.receipts, this.sensitive, this.lookups, this.choices, true);
   }
 
   /**
@@ -399,6 +428,8 @@ export class RecordService {
       if (this.joined) refuseLookups(loaded.type.body, input, null);
       else data = await this.lookUp(ctx.tenantId, loaded.type.body, input, null);
     }
+    if (this.joined) refuseChoices(loaded.type.body, data, null);
+    else await this.verifyChoices(ctx.tenantId, loaded.type.body, data, null);
     const primary = this.choosePrimary(ctx, loaded, data);
     if (history?.status && !primary?.states.some((s) => s.key === history.status)) {
       throw ruleViolation(`'${history.status}' is not a status of ${loaded.type.body.label}.`);
@@ -426,6 +457,8 @@ export class RecordService {
       if (this.joined) refuseLookups(loaded.type.body, input, null);
       else data = await this.lookUp(ctx.tenantId, loaded.type.body, input, null);
     }
+    if (this.joined) refuseChoices(loaded.type.body, data, null);
+    else await this.verifyChoices(ctx.tenantId, loaded.type.body, data, null);
     const primary = this.choosePrimary(ctx, loaded, data);
     const status = primary?.initial ?? null;
     const start: Move = { workflow: primary?.key ?? null, status, states: {} };
@@ -444,16 +477,18 @@ export class RecordService {
     const loadedOf = await this.loadAll(ctx.tenantId);
     let data = input.data;
     let expectedVersion = input.expectedVersion;
-    if (loadedOf.lookups && !this.joined) {
+    if ((loadedOf.lookups || loadedOf.choices) && !this.joined) {
       const read = await this.db.withTenant(ctx.tenantId, (tx) => this.editable(tx, ctx, loadedOf, id), { readOnly: true });
       if (read.loaded.type.body.lookups?.length) {
         data = await this.lookUp(ctx.tenantId, read.loaded.type.body, input.data, read.current);
         expectedVersion = input.expectedVersion ?? read.current.version;
       }
+      await this.verifyChoices(ctx.tenantId, read.loaded.type.body, data, read.current.data);
     }
     return this.inSave(ctx, async (tx) => {
       const { current, loaded } = await this.editable(tx, ctx, loadedOf, id);
       if (this.joined) refuseLookups(loaded.type.body, input.data, current.data);
+      if (this.joined) refuseChoices(loaded.type.body, input.data, current.data);
       return this.run(tx, this.context(ctx, loaded, current, data, moveOf(loaded, current), { history: input.history }), expectedVersion, 'record.updated');
     });
   }
@@ -461,9 +496,14 @@ export class RecordService {
   /** The update path without a permission or visibility check. A locked or final state is still refused. */
   async updateGranted(ctx: TenantContext, id: string, input: { data: Record<string, unknown>; expectedVersion: number }): Promise<SaveResult> {
     const loadedOf = await this.loadAll(ctx.tenantId);
+    if (loadedOf.choices && !this.joined) {
+      const read = await this.db.withTenant(ctx.tenantId, (tx) => this.editable(tx, ctx, loadedOf, id, 'granted'), { readOnly: true });
+      await this.verifyChoices(ctx.tenantId, read.loaded.type.body, input.data, read.current.data);
+    }
     return this.inSave(ctx, async (tx) => {
       const { current, loaded } = await this.editable(tx, ctx, loadedOf, id, 'granted');
       if (this.joined) refuseLookups(loaded.type.body, input.data, current.data);
+      if (this.joined) refuseChoices(loaded.type.body, input.data, current.data);
       return this.run(tx, this.context(ctx, loaded, current, input.data, moveOf(loaded, current)), input.expectedVersion, 'record.updated');
     });
   }
@@ -636,6 +676,51 @@ export class RecordService {
   }
 
   /**
+   * Checks each `choicesLookup` field the patch gives a new value against the options the source offers right
+   * now (never the cache), with the record as it would be saved. A value that is not offered, or a source that
+   * cannot be reached, refuses the save. Called with no transaction open: the options come over HTTP.
+   */
+  private async verifyChoices(tenantId: string, type: RecordTypeDef, patch: Record<string, unknown>, previous: Record<string, unknown> | null): Promise<void> {
+    const due = dueChoices(type, patch, previous);
+    if (!due.length) return;
+    const merged = { ...(previous ?? {}), ...patch };
+    const issues: FieldIssue[] = [];
+    for (const f of due) {
+      const result = await this.choices.resolve(tenantId, type, f, merged, { live: true });
+      if ('unavailable' in result) issues.push({ path: `/${f.key}`, message: `options could not be loaded: ${result.unavailable}` });
+      else if (!result.options.some((o) => o.value === asText(patch[f.key]))) issues.push({ path: `/${f.key}`, message: 'is not one of the offered options' });
+    }
+    if (issues.length) throw validationFailed('Some values are not among the options offered.', issues);
+  }
+
+  /**
+   * The options a person may pick for a field that takes them from a lookup, given the record as filled in so far
+   * (`recordId` adds what the stored record holds for fields not sent). Needs permission to create or update the type
+   * and to read the field. A source that cannot be reached is `unavailable`, not an error.
+   */
+  async fieldOptions(
+    ctx: TenantContext,
+    typeKey: string,
+    input: { field: string; record: Record<string, unknown>; recordId?: string; q?: string },
+  ): Promise<{ options: ChoiceOptionItem[]; unavailable?: string }> {
+    if (!can(ctx.actor, `record:${typeKey}:create`) && !can(ctx.actor, `record:${typeKey}:update`)) demand(ctx.actor, `record:${typeKey}:create`);
+    const loaded = await this.load(ctx.tenantId, typeKey);
+    const type = loaded.type.body;
+    const field = type.fields.find((f) => f.key === input.field);
+    if (!field?.choicesLookup) throw notFound(`'${input.field}' does not take its options from a lookup.`);
+    if (!canReadField(ctx.actor, type, field)) throw forbidden(`'${field.label}' cannot be seen by you.`);
+    let record = input.record;
+    if (input.recordId) {
+      const stored = await this.get(ctx, input.recordId);
+      if (stored.type !== typeKey) throw notFound('Record not found.');
+      const held = Object.fromEntries(Object.entries(stored.data).filter(([, v]) => v !== MASK));
+      record = { ...held, ...input.record };
+    }
+    const result = await this.choices.resolve(ctx.tenantId, type, field, record, { q: input.q });
+    return 'unavailable' in result ? { options: [], unavailable: result.unavailable } : { options: result.options };
+  }
+
+  /**
    * Runs a create, or an update of record `id`, through the checks a save
    * makes (permissions, visibility, conditions, required fields, rules,
    * unique values) without saving: no number is taken and nothing is written.
@@ -724,6 +809,11 @@ export class RecordService {
     internal: InternalTransitionOptions = {},
   ): Promise<SaveResult> {
     const loadedOf = await this.loadAll(ctx.tenantId);
+    if (loadedOf.choices && input.data && !this.joined && !internal.approvedRequestId) {
+      const stored = await this.db.withTenant(ctx.tenantId, (tx) => this.current(tx, id), { readOnly: true });
+      const loaded = loadedOf(stored.type_key);
+      await this.verifyChoices(ctx.tenantId, loaded.type.body, input.data, this.opened(loaded.type.body, stored).data);
+    }
     return this.inSave(ctx, (tx) => this.transitionIn(tx, ctx, loadedOf, id, transitionKey, input, internal));
   }
 
@@ -739,6 +829,7 @@ export class RecordService {
     const stored = await this.current(tx, id);
     const loaded = loadedOf(stored.type_key);
     const current = this.opened(loaded.type.body, stored);
+    if (this.joined && input.data && !internal.approvedRequestId) refuseChoices(loaded.type.body, input.data, current.data);
     const primary = primaryOf(loaded, current);
     const own = [...(primary ? [primary] : []), ...parallelOf(loaded)];
     if (!own.length) throw ruleViolation('This record type has no workflow.');
@@ -920,6 +1011,7 @@ export class RecordService {
     demand(ctx.actor, `record:${typeKey}:create`);
     const loaded = outer.loadedOf(typeKey);
     refuseLookups(loaded.type.body, data, null);
+    refuseChoices(loaded.type.body, data, null);
     const primary = this.choosePrimary(ctx, loaded, data);
     const start: Move = { workflow: primary?.key ?? null, status: primary?.initial ?? null, states: {} };
     const saved = await this.run(tx, this.context(ctx, loaded, null, data, start, { budget }), null, 'record.created');
@@ -938,6 +1030,7 @@ export class RecordService {
     const { current, loaded } = await this.editable(tx, ctx, outer.loadedOf, id);
     if (current.type_key !== input.recordType) throw notFound('Record not found.');
     refuseLookups(loaded.type.body, input.data, current.data);
+    refuseChoices(loaded.type.body, input.data, current.data);
     const saved = await this.run(tx, this.context(ctx, loaded, current, input.data, moveOf(loaded, current), { budget }), input.expectedVersion, 'record.updated');
     return saved.record;
   }
@@ -1089,7 +1182,10 @@ export class RecordService {
         loadedOf,
       };
     };
-    return Object.assign(loadedOf, { lookups: types.some((t) => !!t.body.lookups?.length) });
+    return Object.assign(loadedOf, {
+      lookups: types.some((t) => !!t.body.lookups?.length),
+      choices: types.some((t) => t.body.fields.some((f) => !!f.choicesLookup)),
+    });
   }
 
   /** The first primary workflow whose appliesWhen matches the new record, else the default one. */
@@ -1201,9 +1297,12 @@ export class RecordService {
     return (await this.defs.get(tenantId, 'recordType', typeKey))?.body.titleField;
   }
 
-  /** Posted account and fund balances up to and including `asOf`, for a report's ledger dataset. */
-  async ledgerBalances(ctx: TenantContext, accounts: string[], funds: string[], asOf: string): Promise<{ accounts: Record<string, string>; funds: Record<string, string> }> {
-    return this.db.withTenant(ctx.tenantId, (tx) => this.store.ledgerBalances(tx, accounts, funds, asOf));
+  /**
+   * Posted account and fund balances up to and including `asOf`, for a report's ledger dataset.
+   * With `from`, the movement in the period from that date instead.
+   */
+  async ledgerBalances(ctx: TenantContext, accounts: string[], funds: string[], asOf: string, from?: string): Promise<{ accounts: Record<string, string>; funds: Record<string, string>; names: Record<string, string> }> {
+    return this.db.withTenant(ctx.tenantId, (tx) => this.store.ledgerBalances(tx, accounts, funds, asOf, from));
   }
 
   async countOfType(tenantId: string, typeKey: string): Promise<number> {

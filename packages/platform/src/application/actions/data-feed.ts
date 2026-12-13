@@ -4,6 +4,7 @@ import { API_CORS_SETTING, corsOriginsOf } from '../../domain/identity/api-key-p
 import type { AdministrationStore } from '../administration/ports/administration-store.js';
 import type { ApiKeyService } from '../identity/api-key-service.js';
 import type { OrganisationService } from '../organisations/organisation-service.js';
+import { optionsOf, type ChoiceOption } from '../shared/choice-options.js';
 import type { DefinitionService } from '../../runtime/definitions/definition-service.js';
 import type { DataFeedDef, FieldDef, RecordTypeDef } from '../../runtime/definitions/types.js';
 import type { RecordPredicate, RecordQueries, RecordQueryAst, RecordSort } from '../../runtime/records/ports/record-query.js';
@@ -13,6 +14,8 @@ const MAX_LIMIT = 50;
 const MAX_OFFSET = 500;
 const MAX_SEARCH = 200;
 const SEALED = 'enc:v1:';
+/** How many items a choice field's options are read from; more are left out. */
+const OPTIONS_FETCH = 1000;
 
 export interface DataFeedField {
   key: string;
@@ -65,13 +68,33 @@ export class DataFeedService {
   }
 
   /** The feed's page. `query` is the raw query string: `q`, `limit`, `offset` and `filter.<field>`. */
-  async read(tenantId: string, feedKey: string, query: Record<string, unknown>): Promise<DataFeedPage> {
+  async read(tenantId: string, feedKey: string, query: Record<string, unknown>, take?: number): Promise<DataFeedPage> {
     const published = await this.definitions.get(tenantId, 'dataFeed', feedKey);
     if (!published) throw notFound('Not found.');
     const feed = published.body;
     if (feed.source === 'content') return this.content(feed, query);
-    if ((feed.source as string) === 'json') return this.json(feed as DataFeedDef & { json?: Record<string, unknown>[] }, query);
-    return this.records(tenantId, feed, query);
+    if ((feed.source as string) === 'json') return this.json(feed as DataFeedDef & { json?: Record<string, unknown>[] }, query, take);
+    return this.records(tenantId, feed, query, take);
+  }
+
+  /**
+   * The options a choice field takes from the feed, for the server's own use (no API key): the feed's
+   * `value` and `label` paths read from each normalised item. The feed's own rules still apply: `filters`
+   * must be among its `allowFilters`. Unknown and unpublished feeds are not found.
+   */
+  async options(tenantId: string, feedKey: string, filters: Record<string, string>, map: { value: string; label: string }): Promise<ChoiceOption[]> {
+    const query: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(filters)) query[`filter.${field}`] = value;
+    const page = await this.read(tenantId, feedKey, query, OPTIONS_FETCH);
+    const items: unknown[] =
+      page.source === 'records'
+        ? page.items.map((i) => ({ id: i.id, number: i.number, status: i.status, ...i.values }))
+        : page.source === 'content'
+          ? page.entries
+          : page.items;
+    const read = optionsOf(items, map, readPathInsensitive);
+    if ('error' in read) throw validationFailed(`The options of '${feedKey}' cannot be used.`, [{ path: '/feed', message: read.error }]);
+    return read.options;
   }
 
   private content(feed: DataFeedDef, query: Record<string, unknown>): DataFeedPage {
@@ -87,7 +110,7 @@ export class DataFeedService {
     };
   }
 
-  private json(feed: DataFeedDef & { json?: Record<string, unknown>[] }, query: Record<string, unknown>): DataFeedPage {
+  private json(feed: DataFeedDef & { json?: Record<string, unknown>[] }, query: Record<string, unknown>, take?: number): DataFeedPage {
     const allowed = feed.allowFilters?.length ? new Set(feed.allowFilters) : null;
     const filters: Record<string, string> = {};
     let q: string | undefined;
@@ -143,11 +166,11 @@ export class DataFeedService {
       label: feed.label,
       source: 'json',
       total: filtered.length,
-      items: filtered.slice(offset, offset + limit),
+      items: filtered.slice(offset, offset + (take ?? limit)),
     };
   }
 
-  private async records(tenantId: string, feed: DataFeedDef, query: Record<string, unknown>): Promise<DataFeedPage> {
+  private async records(tenantId: string, feed: DataFeedDef, query: Record<string, unknown>, take?: number): Promise<DataFeedPage> {
     const type = await this.definitions.get(tenantId, 'recordType', feed.recordType ?? '');
     if (!type || !feed.fields?.length || !feed.statusIn?.length) throw notFound('Not found.');
     const parsed = parseQuery(feed, type.body, query);
@@ -157,7 +180,7 @@ export class DataFeedService {
     ];
     if (parsed.q && feed.search?.length) where.push({ kind: 'containsAny', fields: feed.search, text: parsed.q });
     for (const [key, value] of Object.entries(parsed.filters)) where.push({ kind: 'equals', field: key, value });
-    const ast: RecordQueryAst = { where, sort: sortOf(feed, type.body), limit: parsed.limit, offset: parsed.offset };
+    const ast: RecordQueryAst = { where, sort: sortOf(feed, type.body), limit: take ?? parsed.limit, offset: parsed.offset };
     const [rows, total] = await this.transactions.withTenant(tenantId, async (tx) => {
       const page = await this.queries.rows(tx, ast);
       const count = await this.queries.count(tx, { where });

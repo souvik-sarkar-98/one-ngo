@@ -112,6 +112,34 @@ describe('public record type publish rules', () => {
     const missing = type('book', [text('title')], { catalogue: { fields: ['title'], statusIn: ['missing'] } });
     expect(problems(missing, look({ types: [missing], workflows: [flow] }))).toContain("state 'missing'");
   });
+
+  describe('stages', () => {
+    const fields = [text('first', { required: true }), text('second', { required: true }), text('extra')];
+    const staged = (steps: NonNullable<RecordTypeDef['public']>['steps'], publicFields = ['first', 'second', 'extra']): RecordTypeDef =>
+      type('form', fields, { create: true, fields: publicFields, steps });
+
+    it('accepts stages that place every public field once', () => {
+      const body = staged([
+        { key: 'one', label: 'One', fields: ['first', 'second'] },
+        { key: 'two', label: 'Two', fields: ['extra'], visibleWhen: "record.first == 'more'" },
+      ]);
+      expect(problems(body)).toBe('');
+    });
+
+    it('refuses a duplicate stage, a field on two stages, an unknown field, and a public field on no stage', () => {
+      expect(problems(staged([{ key: 'one', label: 'One', fields: ['first', 'second', 'extra'] }, { key: 'one', label: 'Again', fields: ['extra'] }]))).toContain("duplicate step 'one'");
+      expect(problems(staged([{ key: 'one', label: 'One', fields: ['first', 'second'] }, { key: 'two', label: 'Two', fields: ['second', 'extra'] }]))).toContain("'second' is on more than one step");
+      expect(problems(staged([{ key: 'one', label: 'One', fields: ['first', 'second', 'extra', 'ghost'] }]))).toContain("'ghost' is on a step but not in the public fields");
+      expect(problems(staged([{ key: 'one', label: 'One', fields: ['first', 'second'] }]))).toContain("'extra' is public but on no step");
+    });
+
+    it('refuses a bad expression, steps without create, and a required field on a conditional stage', () => {
+      expect(problems(staged([{ key: 'one', label: 'One', fields: ['first', 'second', 'extra'], visibleWhen: 'record.first ==' }]))).toContain('/public/steps/0/visibleWhen');
+      const noCreate = type('form', fields, { view: true, fields: ['first', 'second', 'extra'], steps: [{ key: 'one', label: 'One', fields: ['first', 'second', 'extra'] }] });
+      expect(problems(noCreate)).toContain('steps need create');
+      expect(problems(staged([{ key: 'one', label: 'One', fields: ['first', 'extra'] }, { key: 'two', label: 'Two', fields: ['second'], visibleWhen: "record.first == 'x'" }]))).toContain("'second' is required, so its step cannot have visibleWhen");
+    });
+  });
 });
 
 let w: TestWorld;
@@ -366,6 +394,97 @@ describe('public forms', () => {
     expect(gone.statusCode).toBe(404);
     expect(random.statusCode).toBe(404);
     expect(gone.json()).toEqual(random.json());
+  });
+
+  describe('staged form', () => {
+    const application: RecordTypeDef = {
+      key: 'application',
+      label: 'Application',
+      fields: [text('name', { required: true }), text('kind', { required: true }), text('city', { required: true }), text('extra')],
+      public: {
+        create: true,
+        view: true,
+        edit: true,
+        fields: ['name', 'kind', 'city', 'extra'],
+        steps: [
+          { key: 'who', label: 'Who', fields: ['name', 'kind'] },
+          { key: 'where', label: 'Where', fields: ['city'] },
+          { key: 'more', label: 'More', fields: ['extra'], visibleWhen: "record.kind == 'more'" },
+        ],
+      },
+    };
+
+    beforeAll(async () => {
+      await publish('recordType', application);
+    });
+
+    it('sends the stages with the fields, and sends none for a form without stages', async () => {
+      const staged = await app.inject({ method: 'GET', url: '/api/public/forms/asha/application' });
+      expect(staged.statusCode).toBe(200);
+      const body = staged.json() as { fields: { key: string }[]; steps: { key: string; fields: string[]; visibleWhen?: string }[] };
+      expect(body.fields.map((f) => f.key)).toEqual(['name', 'kind', 'city', 'extra']);
+      expect(body.steps).toEqual([
+        { key: 'who', label: 'Who', fields: ['name', 'kind'] },
+        { key: 'where', label: 'Where', fields: ['city'] },
+        { key: 'more', label: 'More', fields: ['extra'], visibleWhen: "record.kind == 'more'" },
+      ]);
+      const flat = await app.inject({ method: 'GET', url: '/api/public/forms/asha/survey' });
+      expect(flat.json()).not.toHaveProperty('steps');
+    });
+
+    it('saves every stage in one request and keeps a shown conditional stage', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/public/forms/asha/application',
+        payload: { name: 'Arun', kind: 'more', city: 'Kolkata', extra: 'Bring a friend' },
+      });
+      expect(res.statusCode).toBe(201);
+      const { items } = await w.platform.records.query(w.as(w.ngoA), 'application', { equals: { name: 'Arun' } });
+      expect(items[0]!.data).toMatchObject({ kind: 'more', city: 'Kolkata', extra: 'Bring a friend' });
+    });
+
+    it('drops the answers of a stage that is skipped', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/public/forms/asha/application',
+        payload: { name: 'Bela', kind: 'plain', city: 'Pune', extra: 'should not be kept' },
+      });
+      expect(res.statusCode).toBe(201);
+      const { items } = await w.platform.records.query(w.as(w.ngoA), 'application', { equals: { name: 'Bela' } });
+      expect(items[0]!.data).not.toHaveProperty('extra');
+    });
+
+    it('refuses a missing required field on a later stage', async () => {
+      const res = await app.inject({ method: 'POST', url: '/api/public/forms/asha/application', payload: { name: 'Chitra', kind: 'plain' } });
+      expect(res.statusCode).toBe(422);
+      expect(JSON.stringify(res.json())).toContain('city');
+    });
+
+    it('edits across stages through the link, and refuses a stale version', async () => {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/public/forms/asha/application',
+        payload: { name: 'Dev', kind: 'plain', city: 'Delhi' },
+      });
+      const token = tokenOf((created.json() as { path: string }).path);
+      const opened = await app.inject({ method: 'GET', url: `/api/public/records/${token}` });
+      const view = opened.json() as { version: number; steps: { key: string }[]; values: Record<string, unknown> };
+      expect(view.steps.map((s) => s.key)).toEqual(['who', 'where', 'more']);
+      expect(view.values).toMatchObject({ name: 'Dev', city: 'Delhi' });
+      const saved = await app.inject({
+        method: 'PATCH',
+        url: `/api/public/records/${token}`,
+        payload: { values: { name: 'Dev', kind: 'more', city: 'Mumbai', extra: 'Now more' }, expectedVersion: view.version },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toMatchObject({ display: { city: 'Mumbai', extra: 'Now more' } });
+      const stale = await app.inject({
+        method: 'PATCH',
+        url: `/api/public/records/${token}`,
+        payload: { values: { name: 'Dev', kind: 'more', city: 'Goa', extra: 'x' }, expectedVersion: view.version },
+      });
+      expect(stale.statusCode).toBe(409);
+    });
   });
 
   it('still refuses a signed-out caller on the staff record API', async () => {

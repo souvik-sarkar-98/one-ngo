@@ -43,6 +43,21 @@
           "description": "Fields the public form shows and accepts",
           "x-ref": "field"
         },
+        "steps": {
+          "type": "array",
+          "description": "Stages of the public form, also used by the edit link. When set, fields is the union of the stage fields",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "label", "fields"],
+            "properties": {
+              "key": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9_]{0,40}$", "description": "Stable name of the stage" },
+              "label": { "type": "string", "description": "Stage heading" },
+              "fields": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Fields on this stage, in order", "x-ref": "field" },
+              "visibleWhen": { "type": "string", "description": "Expression on what has been filled in so far; when false the stage is skipped and its values are ignored", "x-expression": { "recordType": "/key" } }
+            }
+          }
+        },
         "thanks": { "type": "string", "maxLength": 500, "description": "Shown when a submit does not issue a link" },
         "catalogue": {
           "type": "object",
@@ -166,6 +181,52 @@
         "choicesFrom": {
           "enum": ["moneyAccounts"],
           "description": "Choice fields only: offer the organisation's active money accounts instead of a fixed list. The stored value is the account's ledger code (for example BANK or CASH) and the label is its name. Leave `choices` out"
+        },
+        "choicesLookup": {
+          "description": "Choice fields only: the options come from an http connector in lookup mode or from a data feed, fetched by the server as the form is filled in and checked again on save. Leave `choices` and `choicesFrom` out. A data feed may list records the person cannot otherwise read",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source", "connector", "inputs", "value", "label"],
+              "properties": {
+                "source": { "const": "connector" },
+                "connector": { "type": "string", "description": "Http connector in lookup mode to call", "x-ref": "connector" },
+                "inputs": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "uniqueItems": true,
+                  "items": { "type": "string" },
+                  "description": "Fields of this record type sent to the connector; the options are fetched again when one changes",
+                  "x-ref": "field"
+                },
+                "itemsPath": { "type": "string", "maxLength": 200, "description": "Dot path to the array of options in the JSON answer, for example data.items; leave out when the answer is the array" },
+                "value": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Dot path inside each item to the value that is stored" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Dot path inside each item to the text people see" },
+                "searchable": { "type": "boolean", "description": "Let people type to narrow the options" },
+                "cacheSeconds": { "type": "integer", "minimum": 0, "maximum": 604800, "description": "How long the server keeps an answer; 86400 (a day) when not set, 0 for never. Saving always asks again" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source", "feed", "value", "label"],
+              "properties": {
+                "source": { "const": "dataFeed" },
+                "feed": { "type": "string", "description": "Data feed whose items are the options", "x-ref": "dataFeed" },
+                "filters": {
+                  "type": "object",
+                  "maxProperties": 20,
+                  "additionalProperties": { "type": "string", "x-ref": "field" },
+                  "description": "Feed field to filter on, and the field of this record type whose value it must equal; the feed must allow the filter"
+                },
+                "value": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Dot path inside each feed item to the value that is stored" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Dot path inside each feed item to the text people see" },
+                "searchable": { "type": "boolean", "description": "Let people type to narrow the options" },
+                "cacheSeconds": { "type": "integer", "minimum": 0, "maximum": 604800, "description": "How long the server keeps an answer; 86400 (a day) when not set, 0 for never. Saving always asks again" }
+              }
+            }
+          ]
         },
         "referenceType": { "type": "string", "description": "Record type chosen in a reference field", "x-ref": "recordType" },
         "min": { "type": "number", "description": "Smallest number allowed" },

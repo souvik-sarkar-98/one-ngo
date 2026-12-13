@@ -56,6 +56,12 @@ export interface CfFieldDef {
   typedName?: true;
   /** Person pickers: a link that opens Add a person in a new tab. */
   addPersonHref?: string;
+  /** Choice fields whose options are fetched: the options are on their way, or could not be fetched (with a way to try again). */
+  loading?: boolean;
+  optionsError?: string;
+  retry?: () => void;
+  /** A fetched choice field draws its options even when there are none yet, saying so. */
+  dynamic?: boolean;
 }
 
 const TYPES: Record<FieldModel['kind'], CfFieldType> = {
@@ -81,7 +87,7 @@ export function cfField(f: FieldModel): CfFieldDef {
   return {
     key: f.key,
     label: f.label,
-    type: TYPES[f.kind],
+    type: f.dynamic?.searchable ? 'picker' : TYPES[f.kind],
     required: f.required,
     readOnly: f.readOnly,
     options: f.options.map((o) => ({ key: o.value, label: o.label })),
@@ -93,6 +99,9 @@ export function cfField(f: FieldModel): CfFieldDef {
     ...(f.typedCoordinates === false ? { typedCoordinates: false as const } : {}),
     ...(f.typedName ? { typedName: true as const } : {}),
     ...(f.addPersonHref ? { addPersonHref: f.addPersonHref } : {}),
+    ...(f.dynamic ? { dynamic: true } : {}),
+    ...(f.loading ? { loading: true } : {}),
+    ...(f.optionsError ? { optionsError: f.optionsError } : {}),
   };
 }
 

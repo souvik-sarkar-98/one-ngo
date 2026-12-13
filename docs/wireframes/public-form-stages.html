@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Public form stages — wireframe</title>
+<style>
+  :root {
+    --fg: #1b2333; --muted: #667085; --line: #dde2e9; --bg: #f4f6f9; --card: #fff;
+    --brand: #c05621; --brand-fg: #fff; --ok: #15803d; --warn: #b45309; --bad: #b42318;
+    --radius: 12px; --mono: Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef1f5; color: var(--fg); font: 14px/1.45 "Segoe UI", Roboto, sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  code { font-family: var(--mono); font-size: .92em; background: #eef1f6; padding: 0 4px; border-radius: 3px; }
+  a { color: #9a3412; }
+
+  .doc { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+  h1 { margin: 0 0 8px; font-size: 26px; }
+  .lede { margin: 0; max-width: 760px; color: #36414d; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+  .key { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 22px; height: 14px; border-radius: 4px; background: #fff; }
+  .sw.new { border: 2px dashed var(--ok); }
+  .sw.chg { border: 2px dashed var(--warn); }
+  .sw.old { border: 1px solid #cbd5e1; }
+  .sw.opt { border: 2px dashed #7c3aed; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0; position: sticky; top: 0; z-index: 5; background: #eef1f5; padding: 8px 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: #fff; padding: 7px 12px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .check { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 520px) minmax(280px, 1fr); gap: 22px; align-items: start; }
+  .layout.wide { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  /* Public page mock, matching public-look.ts */
+  .device { width: 100%; max-width: 520px; margin: 0 auto; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-height: 640px; }
+  .device.phone { max-width: 390px; }
+  .band { background: var(--brand); color: var(--brand-fg); }
+  .band-in { padding: 14px 18px; }
+  .org { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .main { padding: 16px; }
+  .card { background: #fff; border: 1px solid #e6eaf0; border-radius: var(--radius); box-shadow: 0 1px 2px rgba(16,24,40,.06); padding: 20px 18px 16px; }
+  .title { margin: 0 0 2px; font-size: 22px; }
+  .meta { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .progress { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin: 0 0 8px; }
+  .progress h2 { margin: 0; font-size: 16px; }
+  .progress span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .track { display: flex; gap: 4px; margin: 0 0 14px; }
+  .track i { flex: 1; height: 4px; border-radius: 99px; background: #e6eaf0; }
+  .track i.on { background: var(--brand); }
+  .track i.done { background: #ea580c; }
+  .note { margin: -6px 0 12px; font-size: 12px; color: #7c3aed; }
+
+  .fld { display: block; margin: 0 0 12px; }
+  .fld > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .req { color: var(--bad); }
+  .fld input, .fld select { width: 100%; padding: 8px 10px; border: 1px solid #cfd6e0; border-radius: 8px; background: #fff; }
+  .fld input:focus, .fld select:focus { outline: 2px solid #fdba74; border-color: var(--brand); }
+  .fld.bad input, .fld.bad select { border-color: var(--bad); background: #fff7f7; }
+  .help { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .err { display: block; margin-top: 4px; color: var(--bad); font-size: 12px; }
+  .actions { display: flex; gap: 8px; margin-top: 6px; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.danger { color: var(--bad); border-color: #f0b8b2; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .banner { border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; font-size: 13px; }
+  .banner.ok { background: #f0faf3; color: var(--ok); }
+  .banner.err { background: #fef2f2; color: var(--bad); }
+  .banner.info { background: #fff7ed; color: #9a3412; }
+  .link { font-weight: 700; overflow-wrap: anywhere; }
+  .foot { color: var(--muted); font-size: 12px; margin: 12px 0 6px; }
+
+  .dl { margin: 0; }
+  .group { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .dl .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid #eef1f5; font-size: 13px; }
+  .dl dt { color: var(--muted); }
+  .dl dd { margin: 0; }
+  .review .row { grid-template-columns: 1fr 1.2fr auto; }
+  .jump { border: 0; background: none; color: #9a3412; padding: 0; font-size: 12px; }
+
+  .pin { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: #e11d48; color: #fff; font-size: 10px; font-weight: 700; margin-left: 4px; vertical-align: middle; }
+  .pin.p { background: #7c3aed; }
+  .pin.g { background: var(--ok); }
+
+  /* Staff sheet */
+  .app { background: #f8fafc; border: 1px solid var(--line); border-radius: 16px; min-height: 640px; position: relative; overflow: hidden; }
+  .app-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fff; }
+  .dim { position: absolute; inset: 52px 0 0; background: rgba(15,23,42,.35); display: flex; justify-content: flex-end; }
+  .sheet { width: min(440px, 100%); background: #fff; height: 100%; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(16,24,40,.12); }
+  .sheet h2 { margin: 0; font-size: 16px; }
+  .sheet-h, .sheet-f { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .sheet-f { border-bottom: 0; border-top: 1px solid var(--line); margin-top: auto; }
+  .sheet-b { padding: 14px; overflow: auto; }
+
+  /* Builder */
+  .builder { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .builder h2 { margin: 0 0 4px; font-size: 18px; }
+  .crumbs { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .stage { border: 2px dashed var(--ok); border-radius: 10px; padding: 10px; background: #f8fafc; }
+  .stage.head { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .stage input[type="text"] { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  .chip { display: flex; justify-content: space-between; gap: 6px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px 5px 8px; margin: 0 0 6px; font-size: 13px; }
+  .chip select { border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; max-width: 108px; }
+  .chip .star { color: var(--bad); }
+  .pool { margin-top: 12px; border: 2px dashed var(--warn); border-radius: 10px; padding: 10px; }
+  .blocked { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .why { color: var(--muted); font-size: 12px; }
+  .when { margin-top: 8px; }
+  .when label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .tiny { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 6px; }
+
+  .notes { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 13.5px; }
+  .notes h3 { margin: 12px 0 4px; font-size: 14px; }
+  .notes h3:first-child { margin-top: 0; }
+  .notes ol, .notes ul { margin: 4px 0 0; padding-left: 18px; }
+  .notes li { margin: 5px 0; }
+  .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>Public form stages</h1>
+  <p class="lede">A membership request is the example. Today the public form is one page. This wireframe splits it into stages for the public create form, the applicant’s own edit link, and the staff edit sheet, which should step the way create already does. Names and answers are made up. Nothing here is built yet.</p>
+  <div class="legend">
+    <span class="key"><i class="sw new"></i> New</span>
+    <span class="key"><i class="sw chg"></i> Changed</span>
+    <span class="key"><i class="sw old"></i> Already there</span>
+    <span class="key"><i class="sw opt"></i> Proposed, can be dropped</span>
+  </div>
+
+  <div class="bar" role="toolbar" aria-label="Wireframe screens">
+    <div class="seg" id="screens"></div>
+    <label class="check"><input type="checkbox" id="phone" /> Phone width</label>
+    <label class="check"><input type="checkbox" id="review" checked /> Review stage</label>
+  </div>
+
+  <div class="layout" id="layout">
+    <div id="mock"></div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+  <div class="live" id="live" aria-live="polite"></div>
+</div>
+
+<script>
+const REQUIRED = new Set(['title','firstName','lastName','gender','dateOfBirth','email','phone','addressLine1','city','pincode','district','state','country','formerMember','preferredDonation']);
+
+const FIELDS = {
+  title: { label: 'Title', type: 'select', placeholder: 'Select title', options: ['Mr','Mrs','Ms','Miss','Dr','Prof','Shri','Smt'] },
+  firstName: { label: 'First name', placeholder: 'Enter first name' },
+  lastName: { label: 'Last name', placeholder: 'Enter last name' },
+  gender: { label: 'Gender', type: 'select', placeholder: 'Select gender', options: ['Male','Female','Other','Prefer not to say'] },
+  dateOfBirth: { label: 'Date of birth', type: 'date', placeholder: 'Select date of birth' },
+  email: { label: 'Email', type: 'email', placeholder: 'Enter email address', help: 'We will send updates to this address' },
+  phone: { label: 'Phone number', placeholder: 'Enter phone number', help: 'Include the country code, for example +91 for India' },
+  addressLine1: { label: 'Address line 1', placeholder: 'Enter house or flat number and street' },
+  addressLine2: { label: 'Address line 2', placeholder: 'Enter area or locality' },
+  addressLine3: { label: 'Address line 3', placeholder: 'Enter landmark' },
+  city: { label: 'City', placeholder: 'Enter city' },
+  pincode: { label: 'Pincode', placeholder: 'Enter 6-digit pincode' },
+  district: { label: 'District', placeholder: 'Enter district' },
+  state: { label: 'State', placeholder: 'Enter state' },
+  country: { label: 'Country', placeholder: 'Enter country' },
+  formerMember: { label: 'Have you ever been a member of this organisation?', type: 'select', placeholder: 'Select an answer', options: ['Yes','No'], help: 'Answer Yes if you were a member before and resigned.' },
+  preferredDonation: { label: 'Preferred monthly donation', type: 'select', placeholder: 'Select monthly amount', options: ['Rs. 100 a month','Rs. 250 a month','Rs. 500 a month','Rs. 1,000 a month','No monthly donation'] },
+  oldNumber: { label: 'Earlier membership number', placeholder: 'If you remember it' },
+  leftYear: { label: 'Year you left', placeholder: 'For example 2019' },
+  designation: { label: 'Designation', placeholder: 'Enter designation', help: 'Staff only. Blank means Member.' },
+  feeApplies: { label: 'Raise the membership fee', type: 'check', help: 'Staff only.' },
+  notes: { label: 'Internal notes', type: 'area', placeholder: 'Enter internal notes', help: 'Staff only. Never sent to the applicant.' },
+};
+
+const SAMPLE = {
+  title: 'Mr', firstName: 'Arun', lastName: 'Sen', gender: 'Male', dateOfBirth: '1990-03-12',
+  email: 'arun.sen@example.com', phone: '+91 98300 11223',
+  addressLine1: '14 Ballygunge Place', addressLine2: 'Ballygunge', city: 'Kolkata',
+  pincode: '700019', district: 'Kolkata', state: 'West Bengal', country: 'India',
+  formerMember: 'No', preferredDonation: 'Rs. 250 a month',
+};
+
+let stageOrder = ['personal', 'contact', 'membership', 'previous'];
+const STAGE_META = {
+  personal: { label: 'Personal', fields: ['title','firstName','lastName','gender','dateOfBirth'] },
+  contact: { label: 'Contact', fields: ['email','phone','addressLine1','addressLine2','addressLine3','city','pincode','district','state','country'] },
+  membership: { label: 'Membership', fields: ['formerMember','preferredDonation'] },
+  previous: { label: 'Previous membership', fields: ['oldNumber','leftYear'], when: "record.formerMember == 'yes'", example: true },
+  review: { label: 'Review', review: true, proposed: true },
+};
+
+const STAFF = [
+  { key: 'details', label: 'Details', fields: ['title','firstName','lastName','gender','dateOfBirth','designation'] },
+  { key: 'contact', label: 'Contact', fields: ['email','phone','addressLine1','city','pincode','state','country'] },
+  { key: 'membership', label: 'Membership', fields: ['formerMember','preferredDonation','feeApplies'] },
+  { key: 'notes', label: 'Notes', fields: ['notes'] },
+];
+
+const BLOCKED = [
+  { key: 'pan', label: 'PAN', why: 'Sensitive. A public form cannot show it.' },
+  { key: 'login', label: 'Person (login)', why: 'Person, file and signature fields cannot be public.' },
+];
+
+const SCREENS = [
+  ['create', 'Public create'],
+  ['link', 'Applicant link'],
+  ['staff', 'Staff edit'],
+  ['builder', 'Builder'],
+  ['flat', 'No stages'],
+];
+
+let screen = 'create';
+let linkMode = 'view';
+let step = 0;
+let staffStep = 0;
+let values = {};
+let errors = {};
+let banner = '';
+let reviewOn = true;
+let phone = false;
+let sameStages = true;
+let placed = {
+  personal: [...STAGE_META.personal.fields],
+  contact: [...STAGE_META.contact.fields],
+  membership: [...STAGE_META.membership.fields],
+  previous: [...STAGE_META.previous.fields],
+};
+let whenText = STAGE_META.previous.when;
+
+const $ = (id) => document.getElementById(id);
+
+function visibleStages() {
+  const keys = stageOrder.concat(reviewOn ? ['review'] : []).filter((key) => key !== 'previous' || values.formerMember === 'Yes');
+  return keys.map((key) => ({ key, ...STAGE_META[key] }));
+}
+
+function say(text) { $('live').textContent = text; }
+
+function setScreen(next) {
+  screen = next;
+  step = 0;
+  staffStep = 0;
+  errors = {};
+  banner = '';
+  if (next === 'create' || next === 'flat') values = {};
+  else values = { ...SAMPLE };
+  render();
+}
+
+function onField(key, value) {
+  const before = visibleStages().map((s) => s.key).join();
+  const focus = document.activeElement;
+  const focusKey = focus && focus.dataset ? focus.dataset.key : '';
+  const caret = focus && focus.selectionStart;
+  const hadError = !!errors[key];
+  values = { ...values, [key]: value };
+  if (hadError) {
+    errors = { ...errors };
+    delete errors[key];
+  }
+  const stages = visibleStages();
+  if (step >= stages.length) step = stages.length - 1;
+  const stagesChanged = before !== stages.map((s) => s.key).join();
+  if (!stagesChanged && !hadError) return;
+  render();
+  const again = focusKey && document.querySelector('[data-key="' + focusKey + '"]');
+  if (again) {
+    again.focus();
+    if (typeof caret === 'number' && again.setSelectionRange) again.setSelectionRange(caret, caret);
+  }
+}
+
+function validate(stage) {
+  const found = {};
+  for (const key of stage.fields || []) {
+    if (!REQUIRED.has(key)) continue;
+    if (!String(values[key] || '').trim()) {
+      const spec = FIELDS[key];
+      const verb = spec.type === 'select' || spec.type === 'date' ? 'Select ' : 'Enter ';
+      found[key] = verb + spec.label.charAt(0).toLowerCase() + spec.label.slice(1);
+    }
+  }
+  return found;
+}
+
+function go(delta) {
+  const stages = visibleStages();
+  if (delta > 0) {
+    const problems = validate(stages[step]);
+    errors = problems;
+    if (Object.keys(problems).length) {
+      banner = '';
+      say('This stage still has empty required fields.');
+      render();
+      return;
+    }
+  }
+  step = Math.max(0, Math.min(stages.length - 1, step + delta));
+  errors = {};
+  banner = '';
+  const current = visibleStages()[step];
+  say(current.label + '. Step ' + (step + 1) + ' of ' + visibleStages().length);
+  render();
+}
+
+function submit() {
+  const stages = visibleStages();
+  for (let i = 0; i < stages.length; i++) {
+    if (stages[i].review) continue;
+    const problems = validate(stages[i]);
+    if (Object.keys(problems).length) {
+      step = i;
+      errors = problems;
+      banner = 'Some fields cannot be saved.';
+      say('Opened ' + stages[i].label + ' because a field there needs attention.');
+      render();
+      return;
+    }
+  }
+  screen = 'link';
+  linkMode = 'thanks';
+  banner = '';
+  say('Application received.');
+  render();
+}
+
+function showServerError() {
+  screen = 'create';
+  if (!values.email) values = { ...SAMPLE, email: 'arun@' };
+  errors = { email: 'Enter a valid email address.' };
+  banner = 'Some fields cannot be saved.';
+  const stages = visibleStages();
+  step = Math.max(0, stages.findIndex((s) => (s.fields || []).includes('email')));
+  say('Opened Contact because Email needs attention.');
+  render();
+}
+
+function fieldControl(key) {
+  const spec = FIELDS[key];
+  const value = values[key] || '';
+  const id = 'f-' + key;
+  if (spec.type === 'select') {
+    const opts = ['<option value="">' + spec.placeholder + '</option>']
+      .concat(spec.options.map((o) => '<option' + (o === value ? ' selected' : '') + '>' + o + '</option>'))
+      .join('');
+    return '<select id="' + id + '" data-key="' + key + '">' + opts + '</select>';
+  }
+  if (spec.type === 'check') {
+    return '<label class="check"><input data-key="' + key + '" type="checkbox"' + (value === 'Yes' ? ' checked' : '') + ' /> Ticked</label>';
+  }
+  if (spec.type === 'area') {
+    return '<input id="' + id + '" data-key="' + key + '" placeholder="' + spec.placeholder + '" value="' + esc(value) + '" />';
+  }
+  const type = spec.type === 'email' ? 'email' : spec.type === 'date' ? 'date' : 'text';
+  return '<input id="' + id + '" data-key="' + key + '" type="' + type + '" placeholder="' + (spec.placeholder || '') + '" value="' + esc(value) + '" />';
+}
+
+function fieldBlock(key) {
+  const spec = FIELDS[key];
+  const bad = errors[key];
+  const star = REQUIRED.has(key) ? ' <em class="req">*</em>' : '';
+  return '<label class="fld' + (bad ? ' bad' : '') + '"><span>' + spec.label + star + '</span>'
+    + fieldControl(key)
+    + (spec.help ? '<small class="help">' + spec.help + '</small>' : '')
+    + (bad ? '<small class="err">' + bad + '</small>' : '')
+    + '</label>';
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function shown(key) {
+  const value = values[key];
+  if (!value) return '—';
+  if (key === 'dateOfBirth') return '12 Mar 1990';
+  return value;
+}
+
+function progress(stages, index, pin) {
+  const bars = stages.map((_, i) => '<i class="' + (i < index ? 'done' : i === index ? 'on' : '') + '"></i>').join('');
+  const stage = stages[index];
+  const tag = stage.proposed ? ' <span class="pin p">4</span>' : stage.example ? ' <span class="pin p">3</span>' : (pin && index === 0 ? ' <span class="pin">1</span>' : '');
+  const extra = stage.example ? '<p class="note">Shown only because they answered Yes. The server ignores these answers if they later change it to No.</p>' : '';
+  return '<div class="progress"><h2>' + stage.label + tag + '</h2><span>Step ' + (index + 1) + ' of ' + stages.length + '</span></div><div class="track">' + bars + '</div>' + extra;
+}
+
+function publicChrome(inner) {
+  return '<div class="device' + (phone ? ' phone' : '') + '"><header class="band"><div class="band-in"><p class="org">Nabarun · Stage</p></div></header><main class="main">' + inner + '</main></div>';
+}
+
+function formCard(mode) {
+  const stages = visibleStages();
+  if (step >= stages.length) step = stages.length - 1;
+  const stage = stages[step];
+  const last = step === stages.length - 1;
+  const primary = stage.review || last ? (mode === 'edit' ? 'Save' : 'Submit') : 'Next';
+  const head = mode === 'edit'
+    ? '<p class="meta">MREQ/2026-27/00042 · Submitted</p>'
+    : '';
+  const body = stage.review ? reviewBody(stages) : (stage.fields || []).map(fieldBlock).join('');
+  const back = step > 0 ? '<button class="btn" type="button" data-act="back">Back</button>' : '';
+  const alert = banner ? '<p class="banner err" role="alert">' + banner + '</p>' : '';
+  return '<section class="card"><h1 class="title">Membership request</h1>' + head + alert
+    + progress(stages, step, true) + body
+    + '<div class="actions">' + back + '<button class="btn primary" type="button" data-act="next">' + primary + ' <span class="pin">2</span></button></div></section>';
+}
+
+function reviewBody(stages) {
+  const rows = stages.filter((s) => !s.review).map((s) => {
+    const lines = (s.fields || []).map((key) => '<div class="row"><dt>' + FIELDS[key].label + '</dt><dd>' + esc(shown(key)) + '</dd><button class="jump" type="button" data-jump="' + s.key + '">Change</button></div>').join('');
+    return '<p class="group">' + s.label + (s.example ? ' <span class="pin p">3</span>' : '') + '</p><div class="dl">' + lines + '</div>';
+  }).join('');
+  return '<p class="help" style="margin-bottom:10px">Check the answers, then submit once. Nothing is saved until then.</p><div class="review">' + rows + '</div>';
+}
+
+function thanksCard() {
+  return '<section class="card"><h1 class="title">Membership request</h1>'
+    + '<p class="banner ok" role="status">Thank you for applying. We have emailed you the request number. We will review your application and write to you.</p>'
+    + '<p class="foot">Keep this link. It is the only way back to your application. <span class="pin">5</span></p>'
+    + '<a class="link" href="#link">https://stage.example/f/k7Qm2pL9xR4n</a>'
+    + '<div class="actions"><button class="btn" type="button" data-act="open-link">Open the link</button></div></section>';
+}
+
+function viewCard() {
+  const stages = stageOrder.filter((k) => k !== 'previous' || values.formerMember === 'Yes').map((k) => STAGE_META[k]);
+  const groups = stages.map((s) => {
+    const rows = s.fields.map((key) => '<div class="row"><dt>' + FIELDS[key].label + '</dt><dd>' + esc(shown(key)) + '</dd></div>').join('');
+    return '<p class="group">' + s.label + '</p><div class="dl">' + rows + '</div>';
+  }).join('');
+  return '<section class="card"><h1 class="title">MREQ/2026-27/00042</h1><p class="meta">Submitted</p>'
+    + groups
+    + '<div class="actions"><button class="btn primary" type="button" data-act="start-edit">Edit <span class="pin g">6</span></button></div>'
+    + '<p class="help">Delete stays hidden. This record type does not turn on public delete.</p></section>';
+}
+
+function flatCard() {
+  const keys = ['title','firstName','lastName','gender','dateOfBirth','email','phone','addressLine1','addressLine2','addressLine3','city','pincode','district','state','country','formerMember','preferredDonation'];
+  return publicChrome('<section class="card"><h1 class="title">Membership request</h1><p class="meta">What an applicant sees when the record type has no stages.</p>'
+    + keys.map(fieldBlock).join('')
+    + '<div class="actions"><button class="btn primary" type="button">Submit</button></div></section>');
+}
+
+function staffMock() {
+  const stage = STAFF[staffStep];
+  const last = staffStep === STAFF.length - 1;
+  const bars = STAFF.map((_, i) => '<i class="' + (i < staffStep ? 'done' : i === staffStep ? 'on' : '') + '"></i>').join('');
+  return '<div class="app"><div class="app-bar"><b>Membership requests</b><span class="meta" style="margin:0">MREQ/2026-27/00042</span></div>'
+    + '<div class="dim"><div class="sheet" role="dialog" aria-label="Edit membership request">'
+    + '<div class="sheet-h"><h2>Edit membership request</h2></div>'
+    + '<div class="sheet-b"><div class="progress"><h2>' + stage.label + ' <span class="pin g">7</span></h2><span>Step ' + (staffStep + 1) + ' of ' + STAFF.length + '</span></div>'
+    + '<div class="track">' + bars + '</div>'
+    + stage.fields.map(fieldBlock).join('')
+    + '</div><div class="sheet-f">'
+    + '<button class="btn" type="button">Cancel</button>'
+    + (staffStep > 0 ? '<button class="btn" type="button" data-act="staff-back">Back</button>' : '')
+    + '<button class="btn primary" type="button" data-act="staff-next">' + (last ? 'Save' : 'Next') + '</button>'
+    + '</div></div></div></div>';
+}
+
+function moveField(key, target) {
+  for (const stage of Object.keys(placed)) placed[stage] = placed[stage].filter((k) => k !== key);
+  if (target !== 'pool') placed[target] = placed[target].concat(key);
+  render();
+}
+
+function builderMock() {
+  const stageKeys = stageOrder;
+  const options = stageKeys.map((k) => '<option value="' + k + '">' + STAGE_META[k].label + '</option>').join('') + '<option value="pool">Not on a stage</option>';
+  const cards = stageKeys.map((key, index) => {
+    const chips = placed[key].map((field) => chip(field, key, options)).join('') || '<p class="why">No fields on this stage. A stage needs at least one.</p>';
+    const when = key === 'previous'
+      ? '<div class="when"><label for="when">Show this stage when</label><input id="when" type="text" value="' + esc(whenText) + '" data-act="when" /></div>'
+      : '';
+    const up = index > 0 ? '<button class="tiny" type="button" data-act="up" data-stage="' + key + '">Up</button>' : '';
+    const down = index < stageKeys.length - 1 ? '<button class="tiny" type="button" data-act="down" data-stage="' + key + '">Down</button>' : '';
+    return '<section class="stage"><div class="head"><b>' + STAGE_META[key].label + (key === 'previous' ? ' <span class="pin p">3</span>' : '') + '</b><span>' + up + down + '</span></div>' + chips + when + '</section>';
+  }).join('');
+  const poolKeys = Object.keys(FIELDS).filter((k) => !['designation','feeApplies','notes'].includes(k) && !stageKeys.some((s) => placed[s].includes(k)));
+  const missing = [...REQUIRED].filter((k) => poolKeys.includes(k) || !stageKeys.some((s) => placed[s].includes(k)));
+  const pool = poolKeys.map((field) => chip(field, 'pool', options)).join('') || '<p class="why">Every public field is on a stage.</p>';
+  const missingNote = missing.length ? '<p class="banner err">' + FIELDS[missing[0]].label + ' is required, so it has to sit on a stage.</p>' : '';
+  const editExtra = sameStages ? '' : '<section class="pool"><b>Edit stages</b><p class="why">Off, so the applicant’s edit link gets its own stage list (<code>public.editStages</code>). Default is on: edit uses the same stages.</p></section>';
+  return '<div class="builder"><p class="crumbs">Builder · Membership request · Public</p><h2>Stages <span class="pin g">8</span></h2>'
+    + '<p class="why">Drag is the real builder. Here, the menu on a field moves it. A field can sit on one stage only.</p>'
+    + '<label class="check" style="margin:10px 0"><input type="checkbox" data-act="same"' + (sameStages ? ' checked' : '') + ' /> Applicants edit with the same stages</label>'
+    + '<div class="stages">' + cards + '</div>'
+    + '<section class="pool"><b>Not on a stage</b> ' + missingNote + pool + '</section>'
+    + editExtra
+    + '<section class="blocked"><b>Cannot be public</b><div class="chip"><span>PAN</span><span class="why">' + BLOCKED[0].why + '</span></div><div class="chip"><span>Person (login)</span><span class="why">' + BLOCKED[1].why + '</span></div>'
+    + '<p class="why" style="margin-top:8px">Designation, the fee tick and internal notes stay on the staff edit stages. They are not offered here.</p></section></div>';
+}
+
+function chip(field, current, options) {
+  const star = REQUIRED.has(field) ? ' <em class="star">*</em>' : '';
+  const opts = options.replace('value="' + current + '"', 'value="' + current + '" selected');
+  return '<div class="chip"><span>' + FIELDS[field].label + star + '</span><select data-move="' + field + '" aria-label="Stage for ' + FIELDS[field].label + '">' + opts + '</select></div>';
+}
+
+const NOTES = {
+  create: `
+    <h3>Public create</h3>
+    <ol>
+      <li><b>Stage heading and “Step X of N”</b> <span class="sw new"></span>. N leaves out a stage whose <code>visibleWhen</code> is false, and updates while the person is still on an earlier stage.</li>
+      <li><b>Back and Next</b> <span class="sw new"></span>. Next checks required fields on this stage only. The last action submits every stage in one request. There is no saved draft.</li>
+      <li><b>Conditional stage</b> <span class="sw new"></span>. Choose Yes for “ever been a member”. Previous membership appears before Review. The server drops those answers if the person goes back and chooses No.</li>
+      <li><b>Review</b> <span class="sw opt"></span>. Optional last stage. Turn it off with the checkbox above. Change jumps back to that stage and keeps what was typed.</li>
+    </ol>
+    <h3>Try</h3>
+    <ul>
+      <li>Press Next on Personal with empty fields.</li>
+      <li>Fill Personal, then Contact, then set former member to Yes.</li>
+      <li><button class="tiny" type="button" id="server">Show a server error on Email</button> — the form opens Contact, not stage 1.</li>
+    </ul>`,
+  link: `
+    <h3>Applicant’s link</h3>
+    <ol start="5">
+      <li><b>The secret link</b> <span class="sw old"></span>. Issued after submit when public view is on, same as today. The address is not a place to store stage values.</li>
+      <li><b>Edit</b> <span class="sw new"></span>. Same stages as create, opened at stage 1, answers filled in. One Save at the end, with the version the page loaded. A stale version shows the conflict banner and does not write.</li>
+    </ol>
+    <p>The read-only page groups answers under the stage names. Delete is absent unless <code>public.delete</code> is on. Membership request leaves it off.</p>
+    <div class="seg" style="margin-top:8px">
+      <button type="button" data-link="thanks">After submit</button>
+      <button type="button" data-link="view">Read only</button>
+      <button type="button" data-link="edit">Edit</button>
+      <button type="button" data-link="conflict">Version conflict</button>
+    </div>`,
+  staff: `
+    <h3>Staff edit, same shape as create</h3>
+    <ol start="7">
+      <li><b>Edit sheet</b> <span class="sw chg"></span>. Staff create already uses <code>CfFormStepper</code>. Edit does not. This sheet is that stepper, fed by <code>listView.edit.steps</code> instead of <code>create.steps</code>.</li>
+    </ol>
+    <p>These stages are not the public ones. Designation, the fee tick and internal notes appear here and never on the public form. Rules that already hide or lock a field (<code>visibleWhen</code>, <code>editableWhen</code>, permissions) still apply inside a stage.</p>
+    <p>Use Next. The last stage says Save. Cancel closes the sheet without writing.</p>`,
+  builder: `
+    <h3>Builder</h3>
+    <ol start="8">
+      <li><b>Stages on the record type</b> <span class="sw new"></span>. Add, rename, reorder and remove stages. Each public field is on one stage. <code>public.fields</code> stays the allow-list and must match the fields on the stages.</li>
+    </ol>
+    <ul>
+      <li>Move Date of birth to “Not on a stage”. The stage list is then invalid, because a required field has to be placed.</li>
+      <li>Previous membership is the example of <code>visibleWhen</code>. It may mention only fields from earlier stages.</li>
+      <li>Untick “Applicants edit with the same stages” to see the extra list. The recommended default is one shared list.</li>
+      <li>Staff edit stages are edited on the list view, beside the create stages that already exist. Not on this screen.</li>
+    </ul>`,
+  flat: `
+    <h3>No stages</h3>
+    <p>A record type with <code>public.fields</code> and no <code>public.steps</code> stays one page, one Submit button, for create and for the edit link. Existing forms and existing links keep working. No migration.</p>
+    <p>The server still accepts only the public fields. Sensitive, person, file and signature fields stay off the form.</p>`,
+};
+
+function render() {
+  $('layout').classList.toggle('wide', screen === 'builder');
+  const screens = $('screens');
+  screens.innerHTML = SCREENS.map(([id, label]) => '<button type="button" data-screen="' + id + '" aria-pressed="' + (screen === id) + '">' + label + '</button>').join('');
+
+  let mock = '';
+  if (screen === 'create') mock = publicChrome(formCard('create'));
+  else if (screen === 'link' && linkMode === 'thanks') mock = publicChrome(thanksCard());
+  else if (screen === 'link' && linkMode === 'view') mock = publicChrome(viewCard());
+  else if (screen === 'link' && linkMode === 'edit') mock = publicChrome(formCard('edit'));
+  else if (screen === 'link' && linkMode === 'conflict') {
+    banner = 'Someone saved this application since you opened it. Reload the link, then save again.';
+    mock = publicChrome(formCard('edit'));
+  } else if (screen === 'staff') mock = staffMock();
+  else if (screen === 'builder') mock = builderMock();
+  else mock = flatCard();
+
+  $('mock').innerHTML = mock;
+  $('notes').innerHTML = NOTES[screen];
+  const linkSeg = $('notes').querySelectorAll('[data-link]');
+  linkSeg.forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.link === linkMode)); });
+  const server = $('server');
+  if (server) server.addEventListener('click', showServerError);
+}
+
+document.body.addEventListener('click', (event) => {
+  const t = event.target.closest('button');
+  if (!t) return;
+  if (t.dataset.screen) setScreen(t.dataset.screen);
+  else if (t.dataset.act === 'next') {
+    const stages = visibleStages();
+    const last = step === stages.length - 1;
+    if (last || stages[step].review) {
+      if (screen === 'link') {
+        banner = '';
+        linkMode = 'view';
+        say('Saved.');
+        render();
+      } else submit();
+    } else go(1);
+  } else if (t.dataset.act === 'back') go(-1);
+  else if (t.dataset.act === 'staff-next') {
+    if (staffStep < STAFF.length - 1) staffStep += 1;
+    else say('Saved by staff.');
+    render();
+  } else if (t.dataset.act === 'staff-back') { staffStep = Math.max(0, staffStep - 1); render(); }
+  else if (t.dataset.act === 'open-link') { linkMode = 'view'; render(); }
+  else if (t.dataset.act === 'start-edit') { linkMode = 'edit'; step = 0; errors = {}; banner = ''; render(); }
+  else if (t.dataset.link) { linkMode = t.dataset.link; step = 0; errors = {}; banner = ''; values = { ...SAMPLE }; render(); }
+  else if (t.dataset.jump) {
+    const stages = visibleStages();
+    const index = stages.findIndex((s) => s.key === t.dataset.jump);
+    if (index >= 0) { step = index; say(stages[index].label); render(); }
+  } else if (t.dataset.act === 'up' || t.dataset.act === 'down') {
+    const i = stageOrder.indexOf(t.dataset.stage);
+    const j = t.dataset.act === 'up' ? i - 1 : i + 1;
+    if (j >= 0 && j < stageOrder.length) {
+      const next = stageOrder.slice();
+      const moved = next.splice(i, 1)[0];
+      next.splice(j, 0, moved);
+      stageOrder = next;
+      render();
+    }
+  }
+});
+
+document.body.addEventListener('change', (event) => {
+  const el = event.target;
+  if (el.id === 'phone') { phone = el.checked; render(); return; }
+  if (el.id === 'review') { reviewOn = el.checked; render(); return; }
+  if (el.dataset.key) onField(el.dataset.key, el.type === 'checkbox' ? (el.checked ? 'Yes' : '') : el.value);
+  else if (el.dataset.move) moveField(el.dataset.move, el.value);
+  else if (el.dataset.act === 'same') { sameStages = el.checked; render(); }
+  else if (el.dataset.act === 'when') { whenText = el.value; }
+});
+
+document.body.addEventListener('input', (event) => {
+  const el = event.target;
+  if (el.dataset.key && el.tagName === 'INPUT' && el.type !== 'checkbox') onField(el.dataset.key, el.value);
+  else if (el.dataset.act === 'when') whenText = el.value;
+});
+
+$('phone').addEventListener('change', () => { phone = $('phone').checked; render(); });
+$('review').addEventListener('change', () => { reviewOn = $('review').checked; render(); });
+
+render();
+</script>
+</body>
+</html>

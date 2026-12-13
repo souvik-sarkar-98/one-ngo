@@ -14,6 +14,11 @@
       "addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country",
       "formerMember", "preferredDonation"
     ],
+    "steps": [
+      { "key": "personal", "label": "About you", "fields": ["title", "firstName", "lastName", "gender", "dateOfBirth"] },
+      { "key": "contact", "label": "Contact and address", "fields": ["email", "phone", "addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country"] },
+      { "key": "membership", "label": "Membership", "fields": ["formerMember", "preferredDonation"] }
+    ],
     "thanks": "Thank you for applying. We have emailed you the request number. We will review your application and write to you."
   },
   "fields": [

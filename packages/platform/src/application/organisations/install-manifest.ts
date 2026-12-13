@@ -10,7 +10,7 @@ interface ManifestIcon {
   purpose?: string;
 }
 
-/** The OneNGO mark, used when the organisation has no logo the browser can install. */
+/** The product icons (the OneNGO monogram), used when the organisation has no logo the browser can install. */
 const DEFAULT_ICONS: ManifestIcon[] = [
   { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
   { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -23,8 +23,9 @@ const ICON_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 // Changes whenever the generated icon format changes, forcing Chromium to
 // discard a previously generated icon for the same logo version. Revision 3
 // draws WebP logos and the OneNGO mark instead of the shared heart. Revision 4
-// adds 256 and 384 sizes and a separate full-bleed maskable icon.
-const INSTALL_ICON_REVISION = 4;
+// adds 256 and 384 sizes and a separate full-bleed maskable icon. Revision 5
+// removes the drawn OneNGO mark, so an organisation with no logo has no org icon.
+const INSTALL_ICON_REVISION = 5;
 
 /** What the install page knows about an organisation. Private profile fields stay out. */
 export interface InstallManifestInput {

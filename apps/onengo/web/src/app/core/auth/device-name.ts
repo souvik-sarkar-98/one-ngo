@@ -14,8 +14,39 @@ export function deviceName(userAgent: string, touchPoints = 0): string {
   return 'This device';
 }
 
-/** The name of the device this browser is running on. Never throws. */
-export function currentDeviceName(): string {
+/** The part of the User-Agent Client Hints API this file reads. Chromium only; other browsers lack it. */
+interface ClientHints {
+  platform?: string;
+  model?: string;
+}
+
+interface NavigatorWithHints {
+  userAgentData?: {
+    getHighEntropyValues?: (hints: string[]) => Promise<ClientHints>;
+  };
+}
+
+/**
+ * The exact model when the browser reports it. Only Android Chrome does, for
+ * example "Pixel 8"; iPhone, Mac and Windows never expose a model to a web page.
+ */
+export function modelName(hints: ClientHints): string | undefined {
+  const model = hints.model?.trim();
+  return hints.platform === 'Android' && model ? model : undefined;
+}
+
+/**
+ * The name of the device this browser is running on: the exact model where the
+ * browser reports it, otherwise the general name from the User-Agent. Never throws.
+ */
+export async function currentDeviceName(): Promise<string> {
   if (typeof navigator === 'undefined') return 'This device';
-  return deviceName(navigator.userAgent ?? '', navigator.maxTouchPoints ?? 0);
+  const general = deviceName(navigator.userAgent ?? '', navigator.maxTouchPoints ?? 0);
+  try {
+    const data = (navigator as Navigator & NavigatorWithHints).userAgentData;
+    if (!data?.getHighEntropyValues) return general;
+    return modelName(await data.getHighEntropyValues(['model', 'platform'])) ?? general;
+  } catch {
+    return general;
+  }
 }

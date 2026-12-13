@@ -19,6 +19,17 @@ export type FieldType =
 
 export type FileKind = 'image' | 'pdf' | 'document' | 'spreadsheet';
 
+/** Where a choice field's options come from when they are looked up: seconds cached on the server default to 86400, 0 means none. */
+export type ChoicesLookup = { searchable?: boolean; cacheSeconds?: number } & (
+  | { source: 'connector'; connector: string; inputs: string[]; itemsPath?: string; value: string; label: string }
+  | { source: 'dataFeed'; feed: string; filters?: Record<string, string>; value: string; label: string }
+);
+
+export interface FieldOptionsAnswer {
+  options: { value: string; label: string }[];
+  unavailable?: string;
+}
+
 export interface FieldDef {
   key: string;
   label: string;
@@ -28,6 +39,10 @@ export interface FieldDef {
   requiredWhen?: string;
   /** `visibleWhen` offers the option only while it holds for the record being filled in. */
   choices?: { value: string; label: string; visibleWhen?: string }[];
+  /** A choice field's options from a server lookup (an HTTP connector or a data feed) instead of a fixed list. Not combined with choices or choicesFrom. */
+  choicesLookup?: ChoicesLookup;
+  /** A choice field's options from the organisation's accounts. */
+  choicesFrom?: 'moneyAccounts' | 'upiAccounts';
   referenceType?: string;
   min?: number;
   max?: number;
@@ -130,7 +145,13 @@ export interface ListViewDef {
     presets?: { param: string; field: string }[];
     chips?: string[];
   };
-  edit?: { fields?: string[]; chips?: string[]; columns?: FormColumns; fullWidth?: string[] };
+  edit?: {
+    fields?: string[];
+    steps?: { key: string; label: string; fields: string[]; visibleWhen?: string }[];
+    chips?: string[];
+    columns?: FormColumns;
+    fullWidth?: string[];
+  };
 }
 
 export interface FieldFilter {
@@ -344,6 +365,8 @@ export interface Me {
     moneyTransfer?: boolean;
     /** `ledger:read`: the trial balance. */
     ledger?: boolean;
+    /** `ledger:periods:manage`: open, close and reopen financial years. */
+    fiscalYears?: boolean;
     /** `people:read`: the read-only directory. */
     peopleDirectory?: boolean;
     /** `members:manage`. */

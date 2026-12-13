@@ -531,16 +531,18 @@ export class OrganisationService {
     return { file: row, body: await this.files.read(found.tenantId, row) };
   }
 
-  /** A square PNG for the home screen. No logo, or one that cannot be drawn, is the OneNGO mark. */
+  /** A square PNG of the organisation's logo for the home screen. No logo, or one that cannot be drawn, has no icon: 404. */
   async installIcon(rawCode: string, size: number, purpose: string = 'any'): Promise<Buffer> {
     if (!isInstallIconSize(size) || !isInstallIconPurpose(purpose)) throw notFound(UNAVAILABLE);
     const found = await this.activeByCode(rawCode);
     if (!found) throw notFound(UNAVAILABLE);
     const row = await this.transactions.withTenant(found.tenantId, (tx) => this.store.logoFile(tx, null));
-    if (!row) return squareInstallIcon(Buffer.alloc(0), '', size, purpose);
+    if (!row) throw notFound(UNAVAILABLE);
     const chunks: Buffer[] = [];
     for await (const chunk of await this.files.read(found.tenantId, row)) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    return squareInstallIcon(Buffer.concat(chunks), row.mime, size, purpose);
+    const png = await squareInstallIcon(Buffer.concat(chunks), row.mime, size, purpose);
+    if (!png) throw notFound(UNAVAILABLE);
+    return png;
   }
 
   // --------------------------------------------------------------- internals

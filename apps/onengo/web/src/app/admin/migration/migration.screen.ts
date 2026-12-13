@@ -439,11 +439,6 @@ import { MigrationStore } from './migration-store';
                                 <span class="migration__hint" [id]="'link-' + src.id">{{ l.refusal | t }}</span>
                               }
                             </span>
-                            @if (l.linked && g.key !== store.peopleGroup) {
-                              <button type="button" class="migration__link migration__file-link" [attr.aria-expanded]="isOpen(src.id)" [attr.aria-controls]="'file-fields-' + src.id" (click)="toggleFile(src.id)">
-                                {{ 'ui.admin.migration.group.moreOptions' | t }}
-                              </button>
-                            }
                           </label>
                           @if (l.linked && g.key === store.peopleGroup && !store.peopleReady(src.id)) {
                             <div class="migration__strip">
@@ -452,7 +447,7 @@ import { MigrationStore } from './migration-store';
                           }
                           @if (l.linked && g.key !== store.peopleGroup) {
                             @let tg = store.targetIn(src.id);
-                            @if (tg && isOpen(src.id)) {
+                            @if (tg) {
                               <div class="migration__strip" [id]="'file-fields-' + src.id">
                                 <label class="migration__field">
                                   <span>{{ 'ui.admin.migration.oldId' | t }}</span>
@@ -1160,21 +1155,6 @@ export class MigrationScreen {
   /** Attachments are being dragged over their drop area. */
   readonly overFiles = signal(false);
   readonly separators = ROLE_SEPARATORS.map((value, i) => ({ value, key: ['semicolon', 'comma', 'bar'][i]! }));
-
-  /** The files whose old-id, date and status settings are shown, by file id. */
-  readonly openFiles = signal<ReadonlySet<string>>(new Set());
-
-  isOpen(id: string): boolean {
-    return this.openFiles().has(id);
-  }
-
-  toggleFile(id: string): void {
-    this.openFiles.update((s) => {
-      const next = new Set(s);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
 
   /** The files no group holds, by name, for the notice that they are left out. */
   ungroupedNames(): string {

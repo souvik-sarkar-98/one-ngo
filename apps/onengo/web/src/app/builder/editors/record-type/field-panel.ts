@@ -2,6 +2,15 @@ import { Component, computed, inject } from '@angular/core';
 import {
   FIELD_TYPES,
   FILE_KINDS,
+  OPTIONS_SOURCES,
+  addChoicesFilter,
+  optionsSourceOf,
+  patchChoicesLookup,
+  removeChoicesFilter,
+  setChoicesFilter,
+  setOptionsSource,
+  toggleChoicesInput,
+  type OptionsSource,
   canBeUnique,
   canChangePermission,
   copyCandidates,
@@ -119,6 +128,89 @@ import { Btn, LoadingState } from '@onengo/web-kit';
           @case ('choices') {
             <section class="rt-sec">
               <h4 class="rt-sec__title">{{ 'ui.builder.schema.prop.choices' | t }}</h4>
+              @if (f.type === 'choice') {
+                <div class="field">
+                  <label for="fp-options-source">{{ 'ui.builder.recordType.optionsSource' | t }}</label>
+                  <select id="fp-options-source" (change)="setSource(text($event))">
+                    @for (s of optionsSources; track s) { <option [value]="s" [selected]="s === source()">{{ 'ui.builder.recordType.optionsSource.' + s | t }}</option> }
+                  </select>
+                </div>
+              }
+              @if (f.choicesLookup; as l) {
+                @if (l.source === 'connector') {
+                  <div class="field">
+                    <label for="fp-options-connector">{{ 'ui.builder.recordType.lookupConnector' | t }}</label>
+                    @if (connectorOptions().length) {
+                      <select id="fp-options-connector" (change)="lookup({ connector: text($event) })">
+                        <option value="" disabled [selected]="!l.connector">{{ 'ui.placeholder.selectConnector' | t }}</option>
+                        @for (c of connectorOptions(); track c) { <option [value]="c" [selected]="c === l.connector">{{ c }}</option> }
+                      </select>
+                    } @else {
+                      <input [placeholder]="'ui.placeholder.enterConnector' | t" id="fp-options-connector" class="rt-code" [value]="l.connector" (input)="lookup({ connector: text($event) })" />
+                    }
+                    <div class="help">{{ 'ui.builder.recordType.lookupConnectorHint' | t }}</div>
+                  </div>
+                  <h4 class="rt-sec__title">{{ 'ui.builder.recordType.lookupInputs' | t }}</h4>
+                  @for (o of store.fields(); track o.key) {
+                    @if (o.key !== f.key) {
+                      <label class="rt-switch"><input type="checkbox" [checked]="l.inputs.includes(o.key)" (change)="toggleInput(o.key, checked($event))" /> {{ o.label || o.key }}</label>
+                    }
+                  }
+                  <div class="help">{{ 'ui.builder.recordType.optionsInputsHint' | t }}</div>
+                  <div class="field">
+                    <label for="fp-options-path">{{ 'ui.builder.recordType.optionsItemsPath' | t }}</label>
+                    <input id="fp-options-path" class="rt-code" [value]="l.itemsPath ?? ''" (change)="lookup({ itemsPath: text($event).trim() })" />
+                    <div class="help">{{ 'ui.builder.recordType.optionsItemsPathHint' | t }}</div>
+                  </div>
+                } @else {
+                  <div class="field">
+                    <label for="fp-options-feed">{{ 'ui.builder.recordType.optionsFeed' | t }}</label>
+                    @if (feedOptions().length) {
+                      <select id="fp-options-feed" (change)="lookup({ feed: text($event) })">
+                        <option value="" disabled [selected]="!l.feed">{{ 'ui.builder.recordType.optionsSelectFeed' | t }}</option>
+                        @for (d of feedOptions(); track d) { <option [value]="d" [selected]="d === l.feed">{{ d }}</option> }
+                      </select>
+                    } @else {
+                      <input id="fp-options-feed" class="rt-code" [value]="l.feed" (input)="lookup({ feed: text($event) })" />
+                    }
+                    <div class="help">{{ 'ui.builder.recordType.optionsFeedHint' | t }}</div>
+                  </div>
+                  <h4 class="rt-sec__title">{{ 'ui.builder.recordType.optionsFilters' | t }}</h4>
+                  @for (r of filterRows(); track r.feedField + '|' + $index) {
+                    <div class="rt-choice">
+                      <input [placeholder]="'ui.builder.recordType.optionsFeedField' | t" class="rt-code" [attr.aria-label]="'ui.builder.recordType.optionsFeedField' | t" [value]="r.feedField" (change)="filter(r.feedField, { feedField: text($event).trim(), recordField: r.recordField })" />
+                      <select [attr.aria-label]="'ui.builder.recordType.optionsRecordField' | t" (change)="filter(r.feedField, { feedField: r.feedField, recordField: text($event) })">
+                        @for (o of store.fields(); track o.key) {
+                          @if (o.key !== f.key) { <option [value]="o.key" [selected]="o.key === r.recordField">{{ o.label || o.key }}</option> }
+                        }
+                      </select>
+                      <button appBtn="danger" size="sm" type="button" [attr.aria-label]="'ui.common.remove' | t" (click)="removeFilter(r.feedField)">✕</button>
+                    </div>
+                  }
+                  <button appBtn size="sm" type="button" (click)="addFilter()">{{ 'ui.builder.recordType.optionsAddFilter' | t }}</button>
+                  <div class="help">{{ 'ui.builder.recordType.optionsFiltersHint' | t }}</div>
+                }
+                <div class="rt-pair">
+                  <div class="field">
+                    <label for="fp-options-value">{{ 'ui.builder.recordType.optionsValue' | t }}</label>
+                    <input id="fp-options-value" class="rt-code" [value]="l.value" (change)="lookup({ value: text($event).trim() })" />
+                  </div>
+                  <div class="field">
+                    <label for="fp-options-label">{{ 'ui.builder.recordType.optionsLabel' | t }}</label>
+                    <input id="fp-options-label" class="rt-code" [value]="l.label" (change)="lookup({ label: text($event).trim() })" />
+                  </div>
+                </div>
+                <div class="help">{{ 'ui.builder.recordType.optionsValueLabelHint' | t }}</div>
+                <label class="rt-switch"><input type="checkbox" [checked]="!!l.searchable" (change)="lookup({ searchable: checked($event) })" /> {{ 'ui.builder.recordType.optionsSearchable' | t }}</label>
+                <div class="field">
+                  <label for="fp-options-cache">{{ 'ui.builder.recordType.optionsCache' | t }}</label>
+                  <input id="fp-options-cache" type="number" min="0" step="1" placeholder="86400" [value]="l.cacheSeconds ?? ''" (change)="lookup({ cacheSeconds: num($event) })" />
+                  <div class="help">{{ 'ui.builder.recordType.optionsCacheHint' | t }}</div>
+                </div>
+              } @else if (source() === 'moneyAccounts') {
+                <p class="help">{{ 'ui.builder.recordType.optionsMoneyHint' | t }}</p>
+              }
+              @if (source() === 'static') {
               @for (c of f.choices ?? []; track $index; let i = $index; let first = $first; let last = $last) {
                 <div class="rt-choice">
                   <input [placeholder]="'ui.placeholder.enterValue' | t" class="rt-code" [attr.aria-label]="'ui.builder.schema.prop.value' | t" [value]="c.value" (change)="setChoice(i, { value: text($event) })" />
@@ -129,6 +221,7 @@ import { Btn, LoadingState } from '@onengo/web-kit';
                 </div>
               }
               <button appBtn size="sm" type="button" (click)="addChoice()">{{ 'ui.builder.recordType.addChoice' | t }}</button>
+              }
             </section>
           }
           @case ('reference') {
@@ -321,7 +414,30 @@ export class FieldPanel {
   readonly hasPattern = hasPattern;
   readonly canChangePermission = canChangePermission;
 
+  readonly optionsSources = OPTIONS_SOURCES;
   readonly field = this.store.selected;
+  readonly source = computed(() => {
+    const f = this.field();
+    return f ? optionsSourceOf(f) : 'static';
+  });
+  /** The http connectors, and the one this field names when it is not among them. */
+  readonly connectorOptions = computed(() => {
+    const known = this.store.httpConnectors();
+    const l = this.field()?.choicesLookup;
+    const current = l?.source === 'connector' ? l.connector : '';
+    return known.length && current && !known.includes(current) ? [...known, current] : known;
+  });
+  /** The data feeds, and the one this field names when it is not among them. */
+  readonly feedOptions = computed(() => {
+    const known = this.store.dataFeeds();
+    const l = this.field()?.choicesLookup;
+    const current = l?.source === 'dataFeed' ? l.feed : '';
+    return known.length && current && !known.includes(current) ? [...known, current] : known;
+  });
+  readonly filterRows = computed(() => {
+    const l = this.field()?.choicesLookup;
+    return l?.source === 'dataFeed' ? Object.entries(l.filters ?? {}).map(([feedField, recordField]) => ({ feedField, recordField })) : [];
+  });
   readonly fixed = computed(() => this.store.fixedKeys().has(this.field()?.key ?? ''));
   readonly derived = computed(() => !!(this.field()?.calculated || this.field()?.rollup));
   readonly sections = computed(() => {
@@ -431,6 +547,36 @@ export class FieldPanel {
   accept(kind: FileKind): void {
     const key = this.key();
     this.store.edit((b) => toggleAccept(b, key, kind));
+  }
+
+  setSource(source: string): void {
+    const key = this.key();
+    this.store.edit((b) => setOptionsSource(b, key, source as OptionsSource));
+  }
+
+  lookup(patch: Parameters<typeof patchChoicesLookup>[2]): void {
+    const key = this.key();
+    this.store.edit((b) => patchChoicesLookup(b, key, patch));
+  }
+
+  toggleInput(field: string, on: boolean): void {
+    const key = this.key();
+    this.store.edit((b) => toggleChoicesInput(b, key, field, on));
+  }
+
+  addFilter(): void {
+    const key = this.key();
+    this.store.edit((b) => addChoicesFilter(b, key));
+  }
+
+  filter(feedField: string, next: { feedField: string; recordField: string }): void {
+    const key = this.key();
+    this.store.edit((b) => setChoicesFilter(b, key, feedField, next));
+  }
+
+  removeFilter(feedField: string): void {
+    const key = this.key();
+    this.store.edit((b) => removeChoicesFilter(b, key, feedField));
   }
 
   setChoice(i: number, patch: Partial<{ value: string; label: string }>): void {

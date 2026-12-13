@@ -5,6 +5,7 @@ import { TranslatePipe } from '../../services/i18n';
 import { Session } from '../../services/session';
 import { CfForm } from '../../ui/cf-form';
 import { ScreenHeading } from '../../ui/screen-heading';
+import { FinancialYearsPanel } from './financial-years-panel';
 import { SettingsStore } from './settings-store';
 
 /** The title of each tab, from the keys the cards used. */
@@ -24,7 +25,7 @@ const TAB_TITLE: Record<SettingsTab, string> = {
  */
 @Component({
   selector: 'app-admin-settings',
-  imports: [LoadingState, Btn, CfForm, ScreenHeading, TranslatePipe, PageFrame],
+  imports: [LoadingState, Btn, CfForm, ScreenHeading, TranslatePipe, PageFrame, FinancialYearsPanel],
   providers: [SettingsStore],
   styleUrl: '../admin.css',
   template: `
@@ -94,6 +95,7 @@ const TAB_TITLE: Record<SettingsTab, string> = {
               } @else {
                 <cf-form [fields]="store.finance()" [values]="store.values()" [errors]="store.errors()" idPrefix="org-books" (valuesChange)="store.values.set($event)" />
               }
+              <app-financial-years-panel />
             }
             @case ('signIn') {
               <p>{{ 'ui.admin.settings.signInIntro' | t }}</p>

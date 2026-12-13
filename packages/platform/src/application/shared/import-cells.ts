@@ -111,7 +111,7 @@ export function parseCell(f: FieldDef, raw: string): { value: unknown } | { erro
     }
     case 'choice': {
       // The accounts are checked when the record is saved.
-      if (f.choicesFrom) return { value: s };
+      if (f.choicesFrom || f.choicesLookup) return { value: s };
       const v = choice(s);
       return v === undefined ? { error: `is not one of the choices (${(f.choices ?? []).map((c) => c.label).join(', ')})` } : { value: v };
     }

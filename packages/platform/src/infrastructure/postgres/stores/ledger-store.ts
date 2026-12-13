@@ -1,8 +1,9 @@
 import { sql } from 'kysely';
 import { writeAudit } from './audit-store.js';
-import type { FiscalYearSettings, LedgerStore } from '../../../domain/ledger/ports/ledger-store.js';
+import type { FiscalYearSettings, JournalLine, LedgerStore } from '../../../domain/ledger/ports/ledger-store.js';
 import type { Tx } from '../../../domain/ports/transaction.js';
 import type { PostgresSequenceStore } from './sequence-store.js';
+import { ledgerStatementPage } from './ledger-statement.js';
 import { executorOf, pg } from '../tx.js';
 
 const TENANT = sql<string>`app_tenant()`;
@@ -63,6 +64,15 @@ export const pgLedgerStore = (sequences: PostgresSequenceStore): LedgerStore => 
 
   period(tx, key) {
     return pg(tx).selectFrom('fiscal_period').select(['id', 'status']).where('tenant_id', '=', TENANT).where('key', '=', key).executeTakeFirst();
+  },
+
+  periods(tx) {
+    return pg(tx)
+      .selectFrom('fiscal_period')
+      .select(['key', sql<string>`starts_on::text`.as('startsOn'), sql<string>`ends_on::text`.as('endsOn'), 'status'])
+      .where('tenant_id', '=', TENANT)
+      .orderBy('starts_on', 'desc')
+      .execute();
   },
 
   async lockMoneyBalances(tx, accountIds) {
@@ -195,4 +205,70 @@ export const pgLedgerStore = (sequences: PostgresSequenceStore): LedgerStore => 
        group by a.code, a.name, a.type, a.active, m.key
        order by a.code`.execute(pg(tx));
     return rows.map((r) => ({ code: r.code, name: r.name, type: r.type, active: r.active, moneyKey: r.money_key, debit: r.debit, credit: r.credit, priorDebit: r.prior_debit, priorCredit: r.prior_credit }));
-  },});
+  },
+
+  async journal(tx, range, page) {
+    const db = pg(tx);
+    const { rows: head } = await sql<{ count: string }>`
+      select count(*)::text as count from journal_entry e
+       where e.tenant_id = app_tenant() and e.entry_date between ${range.from}::date and ${range.to}::date`.execute(db);
+    const { rows: entries } = await sql<{
+      id: string;
+      date: string;
+      memo: string | null;
+      status: string;
+      is_reversal: boolean;
+      record_id: string | null;
+      record_type: string | null;
+      record_number: string | null;
+      total: string;
+    }>`
+      select e.id, to_char(e.entry_date, 'YYYY-MM-DD') as date, e.memo, e.status, e.reverses_entry_id is not null as is_reversal,
+             r.id as record_id, r.type_key as record_type, r.number as record_number,
+             coalesce((select sum(l.debit) from journal_line l where l.entry_id = e.id), 0)::numeric(14, 2)::text as total
+        from journal_entry e
+        left join record r on r.id = e.source_record_id
+       where e.tenant_id = app_tenant() and e.entry_date between ${range.from}::date and ${range.to}::date
+       order by e.entry_date, e.created_at, e.id
+       limit ${page.limit} offset ${page.offset}`.execute(db);
+    const ids = entries.map((e) => e.id);
+    const lines = ids.length
+      ? (
+          await sql<{ entry_id: string; code: string; name: string; debit: string; credit: string; fund: string | null }>`
+            select l.entry_id, a.code, a.name, l.debit::numeric(14, 2)::text as debit, l.credit::numeric(14, 2)::text as credit, l.fund
+              from journal_line l
+              join ledger_account a on a.id = l.account_id
+             where l.tenant_id = app_tenant() and l.entry_id = any(${ids}::uuid[])
+             order by l.entry_id, (l.debit = 0), l.id`.execute(db)
+        ).rows
+      : [];
+    const byEntry = new Map<string, JournalLine[]>();
+    for (const l of lines) {
+      const list = byEntry.get(l.entry_id) ?? [];
+      list.push({ code: l.code, name: l.name, debit: l.debit, credit: l.credit, fund: l.fund });
+      byEntry.set(l.entry_id, list);
+    }
+    return {
+      count: Number(head[0]!.count),
+      entries: entries.map((e) => ({
+        id: e.id,
+        date: e.date,
+        memo: e.memo,
+        reversed: e.status === 'reversed',
+        reverses: e.is_reversal,
+        sourceRecordId: e.record_id,
+        sourceRecordType: e.record_type,
+        sourceRecordNumber: e.record_number,
+        total: e.total,
+        lines: byEntry.get(e.id) ?? [],
+      })),
+    };
+  },
+
+  async accountStatement(tx, code, range, page) {
+    const account = await pg(tx).selectFrom('ledger_account').select(['code', 'name', 'type', 'active']).where('tenant_id', '=', TENANT).where('code', '=', code).executeTakeFirst();
+    if (!account) return undefined;
+    const statement = await ledgerStatementPage(tx, sql<string>`(select id from ledger_account where tenant_id = app_tenant() and code = ${code})`, range, page);
+    return { account, statement };
+  },
+});

@@ -118,7 +118,7 @@ import { Btn, ConfirmDialog } from '@onengo/web-kit';
       @let r = rec.snapshot();
       @if (r) {
         <app-list-detail-sheet
-          [open]="!!r.record && !state.create && !step() && !action() && !sharing()"
+          [open]="!!r.record && !state.create && !step() && !action() && !sharing() && !editStepping()"
           [mode]="state.panel.kind === 'edit' && actions()?.edit ? 'edit' : 'view'"
           [title]="r.record ? recordTitle(spec, r.record) : ('ui.common.details' | t)"
           [sections]="sections()"
@@ -284,6 +284,29 @@ import { Btn, ConfirmDialog } from '@onengo/web-kit';
           </app-mobile-form-sheet>
         }
 
+        @if (editStepping()) {
+          <app-list-create-stepper-sheet
+            [open]="true"
+            [title]="r.record ? recordTitle(spec, r.record) : ('ui.common.edit' | t)"
+            [saving]="r.busy"
+            [completeLabel]="'ui.common.save' | t"
+            [stepLabel]="spec.editSteps[r.editStep]!.label"
+            [stepIndex]="editStepPosition()"
+            [stepCount]="shownEditSteps().length"
+            [columns]="layout().columns"
+            [fullWidth]="layout().fullWidth"
+            [fields]="formFields()"
+            [values]="r.values"
+            [errors]="r.errors"
+            [error]="r.error"
+            [problems]="r.general"
+            (valuesChange)="setValues($event)"
+            (dismissed)="store.intents.setPanel({ kind: 'view' })"
+            (back)="editBack()"
+            (next)="editNext()">
+          </app-list-create-stepper-sheet>
+        }
+
         @if (state.create) {
           @if (spec.createSteps.length) {
             <app-list-create-stepper-sheet
@@ -382,11 +405,16 @@ export class RecordPanel {
   readonly shownSteps = computed(() => (this.rec.snapshot() ? this.rec.session.shownCreateSteps() : []));
   /** Where the open create step sits among the shown ones, from 0. */
   readonly shownStepPosition = computed(() => Math.max(0, this.shownSteps().indexOf(this.store.state()?.createStep ?? 0)));
+  /** The edit form is open on a list view that gives it steps. */
+  readonly editStepping = computed(() => this.store.state()?.panel.kind === 'edit' && !!this.actions()?.edit && !!this.store.spec()?.editSteps.length && !!this.rec.snapshot()?.record);
+  readonly shownEditSteps = computed(() => (this.rec.snapshot() ? this.rec.session.shownEditSteps() : []));
+  readonly editStepPosition = computed(() => Math.max(0, this.shownEditSteps().indexOf(this.rec.snapshot()?.editStep ?? 0)));
   readonly formFields = computed(() =>
     this.models().map((m): CfFieldDef => {
       const p = this.rec.session.picker(m);
       const session = this.rec.session;
-      return p ? { ...cfField(m), picker: { ...p, choose: (o) => void session.choose(m.key, o), clear: () => void session.choose(m.key, null) } } : cfField(m);
+      const base = m.dynamic && !m.dynamic.searchable ? { ...cfField(m), ...(m.optionsError ? { retry: () => session.retryOptions(m.key) } : {}) } : cfField(m);
+      return p ? { ...base, picker: { ...p, choose: (o) => void session.choose(m.key, o), clear: () => void session.choose(m.key, null) } } : base;
     }),
   );
 
@@ -508,6 +536,20 @@ export class RecordPanel {
     const before = this.shownSteps().filter((i) => i < s.createStep).at(-1);
     if (before === undefined) this.store.intents.closeCreate();
     else this.store.intents.setCreateStep(before);
+  }
+
+  editBack(): void {
+    const at = this.rec.snapshot()?.editStep ?? 0;
+    const before = this.shownEditSteps().filter((i) => i < at).at(-1);
+    if (before === undefined) this.store.intents.setPanel({ kind: 'view' });
+    else this.rec.session.goEditStep(before);
+  }
+
+  editNext(): void {
+    const at = this.rec.snapshot()?.editStep ?? 0;
+    const after = this.shownEditSteps().find((i) => i > at);
+    if (after === undefined) void this.rec.session.saveEditSteps();
+    else if (this.rec.session.check(this.models())) this.rec.session.goEditStep(after);
   }
 
   createNext(): void {

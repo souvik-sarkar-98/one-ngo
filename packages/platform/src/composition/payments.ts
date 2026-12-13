@@ -4,6 +4,7 @@ import { PgFileCatalog } from '../infrastructure/postgres/stores/file-catalog.js
 import { PgFileLinks } from '../infrastructure/postgres/stores/file-link-store.js';
 import { BankReconciliationService } from '../domain/accounts/bank-reconciliation-service.js';
 import { MoneyAccountService } from '../domain/accounts/money-account-service.js';
+import { FiscalPeriodService } from '../domain/ledger/fiscal-period-service.js';
 import { PaymentService } from '../domain/payments/payment-service.js';
 import { paymentSecrets } from '../infrastructure/crypto/payment-secrets.js';
 import { CashfreeProvider, RazorpayProvider } from '../infrastructure/payments/providers.js';
@@ -23,6 +24,7 @@ export function wirePayments(base: Base, { definitions }: Definitions, { secretK
   );
   return {
     moneyAccounts: new MoneyAccountService(tm, pgMoneyAccountStore, ledger, evidence),
+    fiscalPeriods: new FiscalPeriodService(tm, ledger),
     bankReconciliation: new BankReconciliationService(tm, pgBankReconciliationStore, pgMoneyAccountStore, ledger),
     payments: new PaymentService(tm, pgPaymentStore, owner.tenants, records, new PublishedPaymentTerms(definitions), paymentSecrets(secretKeys), options.paymentProviders ?? [new RazorpayProvider(), new CashfreeProvider()]),
   };

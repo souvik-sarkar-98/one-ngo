@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogueItem } from '../../../../../../apps/onengo/web/src/app/core/models';
 import { catalogueParams, frameTab, nextSort, parseCatalogueAddress, parseEditorAddress, selectionParams, tabParams, type EditorTab } from '../../../../../../apps/onengo/web/src/app/core/builder/address';
-import { builderHome, catalogueHint, homeRowReadOnly, catalogueRow, duplicateBody, filterCatalogue, kindChips, kindPageCopy, newDefinitionBody, rowActions, withHomePage } from '../../../../../../apps/onengo/web/src/app/core/builder/catalogue';
+import { builderHome, catalogueHint, homeRowReadOnly, catalogueRow, duplicateBody, filterCatalogue, flowAddress, kindChips, kindPageCopy, newDefinitionBody, rowActions, withHomePage } from '../../../../../../apps/onengo/web/src/app/core/builder/catalogue';
 import { localChangeLines } from '../../../../../../apps/onengo/web/src/app/core/builder/changes';
 import { builderTrail, selectionLabel } from '../../../../../../apps/onengo/web/src/app/core/builder/crumbs';
 import { humanise, summarySections } from '../../../../../../apps/onengo/web/src/app/core/builder/summary';
@@ -115,9 +115,10 @@ describe('Builder catalogue', () => {
 
   it('opens the home as grouped rows, and a kind as its own page', () => {
     const home = builderHome();
-    expect(home.map((group) => group.id)).toEqual(['data', 'process', 'templates', 'money', 'look', 'access', 'advanced']);
-    expect(home[0]?.rows.map((row) => row.href)).toEqual(['/builder?kind=recordType', '/builder?kind=listView', '/builder?kind=recordGroup', '/builder?kind=dataFeed']);
-    expect(home[0]?.rows[1]).toMatchObject({ labelKey: 'ui.builder.home.lists', hintKey: 'ui.builder.home.hint.listView' });
+    expect(home.map((group) => group.id)).toEqual(['overview', 'data', 'process', 'templates', 'money', 'look', 'access', 'advanced']);
+    expect(home[0]?.rows.map((row) => row.href)).toEqual(['/builder/flow']);
+    expect(home[1]?.rows.map((row) => row.href)).toEqual(['/builder?kind=recordType', '/builder?kind=listView', '/builder?kind=recordGroup', '/builder?kind=dataFeed']);
+    expect(home[1]?.rows[1]).toMatchObject({ labelKey: 'ui.builder.home.lists', hintKey: 'ui.builder.home.hint.listView' });
     const look = home.find((group) => group.id === 'look');
     expect(look?.rows.map((row) => row.href)).toEqual(['/builder/theme', '/builder/layout', '/builder?kind=page', '/builder/translations']);
     expect(home.find((group) => group.id === 'access')?.rows[0]?.href).toBe('/builder/access');
@@ -176,6 +177,16 @@ describe('Builder catalogue', () => {
     expect(draft.actions.map((a) => a.id)).toEqual(['open', 'history', 'duplicate', 'deleteDraft']);
     expect(rowActions(ITEMS[2]!, false).map((a) => a.id)).toEqual(['open', 'history']);
     expect(catalogueRow(ITEMS[0]!, true).title).toBe('donation');
+  });
+
+  it('offers Show in flow map on the kinds the flow map draws, and only when asked', () => {
+    const ids = (i: CatalogueItem) => rowActions(i, true, false, true).map((a) => a.id);
+    expect(ids(ITEMS[1]!).slice(0, 2)).toEqual(['open', 'showInFlow']);
+    expect(ids(item('theme', 'organisation'))).not.toContain('showInFlow');
+    expect(ids(item('recordType', 'donation', { owner: 'base', moduleKey: 'donations', publishedVersion: null, disabled: true }))).not.toContain('showInFlow');
+    expect(ids(withHomePage([])[0]!)).toEqual(['open']);
+    expect(rowActions(ITEMS[1]!, true).map((a) => a.id)).not.toContain('showInFlow');
+    expect(flowAddress('recordType', 'donation')).toBe('/builder/flow?focus=recordType%3Adonation');
   });
 
   it('lets a module definition be turned off, and a turned-off one only be turned on', () => {

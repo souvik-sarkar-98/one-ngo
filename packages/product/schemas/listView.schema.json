@@ -171,6 +171,21 @@
       "x-order": 16,
       "properties": {
         "fields": { "type": "array", "items": { "type": "string" }, "description": "Fields that can be edited, in order", "x-ref": "field" },
+        "steps": {
+          "type": "array",
+          "description": "Pages of the edit form, in order. Use either fields or steps",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "label", "fields"],
+            "properties": {
+              "key": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9_]{0,40}$", "description": "Stable name of the step" },
+              "label": { "type": "string", "description": "Step heading" },
+              "fields": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Fields on this step, in order", "x-ref": "field" },
+              "visibleWhen": { "type": "string", "description": "Expression on the record; when false the step is skipped", "x-expression": { "recordType": "/recordType" } }
+            }
+          }
+        },
         "columns": { "enum": [1, 2, 3], "description": "Columns on wide screens (1 on phones); default 1" },
         "fullWidth": { "type": "array", "uniqueItems": true, "items": { "type": "string" }, "description": "Fields that take a whole row, whatever the column count", "x-ref": "field" },
         "chips": { "type": "array", "items": { "type": "string" }, "description": "Edit is offered only on these chips" }

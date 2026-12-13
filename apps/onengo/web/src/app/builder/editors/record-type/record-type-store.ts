@@ -68,6 +68,8 @@ export class RecordTypeStore {
   readonly selectedLookup = signal<string | null>(null);
   /** Keys of the organisation's http connectors, once loaded; empty when they cannot be read here. */
   readonly httpConnectors = signal<string[]>([]);
+  /** Keys of the organisation's data feeds, for a choice field that takes its options from one. */
+  readonly dataFeeds = signal<string[]>([]);
   /** Field keys of the published version: they cannot change any more. */
   readonly fixedKeys = computed(() => {
     const fields = this.builder.state()?.detail?.published?.body['fields'];
@@ -99,7 +101,10 @@ export class RecordTypeStore {
   constructor() {
     this.gateway
       .catalogue()
-      .then((items) => this.recordTypes.set(items.filter((i) => i.kind === 'recordType').map((i) => ({ key: i.key, label: i.label || i.key }))))
+      .then((items) => {
+        this.recordTypes.set(items.filter((i) => i.kind === 'recordType').map((i) => ({ key: i.key, label: i.label || i.key })));
+        this.dataFeeds.set(items.filter((i) => i.kind === 'dataFeed').map((i) => i.key));
+      })
       .catch(() => undefined);
     effect(() => {
       const n = this.body()?.numbering;
@@ -115,7 +120,7 @@ export class RecordTypeStore {
       const key = this.key();
       untracked(() => {
         if (page === 'usedBy' && key) void this.loadUsages(key);
-        if (page === 'lookups' && !this.connectorsLoaded) void this.loadConnectors();
+        if ((page === 'lookups' || page === 'fields') && !this.connectorsLoaded) void this.loadConnectors();
       });
     });
     effect(() => {

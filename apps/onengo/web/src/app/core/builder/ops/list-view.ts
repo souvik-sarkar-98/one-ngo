@@ -347,7 +347,7 @@ function setEdit(b: ListViewDef, patch: Partial<NonNullable<ListViewDef['edit']>
   const edit = clean({ ...b.edit, ...patch });
   if (!edit.chips?.length) delete edit.chips;
   if (edit.columns === 1) delete edit.columns;
-  const fullWidth = keepFullWidth(edit.fullWidth, edit.fields ? new Set(edit.fields) : undefined);
+  const fullWidth = keepFullWidth(edit.fullWidth, edit.fields || edit.steps ? new Set(editFields({ ...b, edit })) : undefined);
   if (fullWidth) edit.fullWidth = fullWidth;
   else delete edit.fullWidth;
   return Object.keys(edit).length ? { ...b, edit } : without(b, 'edit');
@@ -478,7 +478,74 @@ export function removePreset(b: ListViewDef, index: number): ListViewDef {
 }
 
 export function setEditFields(b: ListViewDef, fields: readonly string[]): ListViewDef {
-  return setEdit(b, { fields: fields.length ? [...new Set(fields)] : undefined });
+  return setEdit(b, { steps: undefined, fields: fields.length ? [...new Set(fields)] : undefined });
+}
+
+const editStepsOf = (b: ListViewDef) => b.edit?.steps ?? [];
+
+export const editMode = (b: ListViewDef): CreateMode => (b.edit?.steps ? 'steps' : 'page');
+
+/** The fields on the edit form in order, from either form. */
+export const editFields = (b: ListViewDef): string[] => b.edit?.fields ?? b.edit?.steps?.flatMap((s) => s.fields) ?? [];
+
+/** As setCreateMode, for the edit form: steps start as one step holding the page's fields. */
+export function setEditMode(b: ListViewDef, mode: CreateMode, firstStepLabel = '', fallback: readonly string[] = []): ListViewDef {
+  if (editMode(b) === mode && (mode === 'steps' || b.edit?.fields)) return b;
+  const fields = b.edit?.fields || b.edit?.steps ? editFields(b) : [...fallback];
+  if (mode === 'page') return setEditFields(b, fields);
+  return setEdit(b, { fields: undefined, steps: [{ key: stepKey(firstStepLabel, []), label: firstStepLabel, fields }] });
+}
+
+export function addEditStep(b: ListViewDef, label = ''): ListViewDef {
+  const steps = editStepsOf(b);
+  return setEdit(b, { fields: undefined, steps: [...steps, { key: stepKey(label, steps.map((s) => s.key)), label, fields: [] }] });
+}
+
+export function setEditStepLabel(b: ListViewDef, index: number, label: string): ListViewDef {
+  const steps = editStepsOf(b);
+  const s = steps[index];
+  if (!s) return b;
+  const others = steps.filter((_, i) => i !== index).map((x) => x.key);
+  const follow = s.key === stepKey(s.label, others) || /^step\d*$/.test(s.key);
+  return setEdit(b, { steps: steps.map((x, i) => (i === index ? { ...x, key: follow ? stepKey(label, others) : s.key, label } : x)) });
+}
+
+/** Removes a step; its fields go to a neighbour so none are lost. The last step turns back into one page. */
+export function removeEditStep(b: ListViewDef, index: number): ListViewDef {
+  const steps = editStepsOf(b);
+  const gone = steps[index];
+  if (!gone) return b;
+  if (steps.length === 1) return setEditFields(b, gone.fields);
+  const into = index > 0 ? index - 1 : 1;
+  return setEdit(b, { steps: steps.map((s, i) => (i === into ? { ...s, fields: [...new Set([...s.fields, ...gone.fields])] } : s)).filter((_, i) => i !== index) });
+}
+
+export function moveEditStep(b: ListViewDef, from: number, to: number): ListViewDef {
+  return setEdit(b, { steps: moveItem(editStepsOf(b), from, to) });
+}
+
+/** Sets one step's fields in order; a field can be on one step only, so the others lose it. */
+export function setEditStepFields(b: ListViewDef, index: number, fields: readonly string[]): ListViewDef {
+  if (!editStepsOf(b)[index]) return b;
+  const on = [...new Set(fields)];
+  return setEdit(b, { steps: editStepsOf(b).map((s, i) => (i === index ? { ...s, fields: on } : { ...s, fields: s.fields.filter((f) => !on.includes(f)) })) });
+}
+
+/** Puts a field on edit step `to` at `position` (the end when left out), taking it off whichever step held it. */
+export function placeEditField(b: ListViewDef, field: string, to: number, position?: number): ListViewDef {
+  const steps = editStepsOf(b);
+  if (!steps[to]) return b;
+  const next = steps.map((s) => ({ ...s, fields: s.fields.filter((f) => f !== field) }));
+  const target = next[to]!.fields;
+  target.splice(Math.min(position ?? target.length, target.length), 0, field);
+  return setEdit(b, { steps: next });
+}
+
+/** The visibleWhen of one edit step; blank removes it. */
+export function setEditStepWhen(b: ListViewDef, index: number, when: string): ListViewDef {
+  const s = editStepsOf(b)[index];
+  if (!s) return b;
+  return setEdit(b, { steps: editStepsOf(b).map((x, i) => (i === index ? clean({ ...x, visibleWhen: when.trim() || undefined }) : x)) });
 }
 
 export function setEditChips(b: ListViewDef, chips: readonly string[]): ListViewDef {

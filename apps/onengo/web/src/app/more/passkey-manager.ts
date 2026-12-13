@@ -5,6 +5,7 @@ import { t } from '../core/i18n/i18n';
 import { ApiError } from '../services/api';
 import { I18n, TranslatePipe } from '../services/i18n';
 import { Passkeys, type PasskeyInfo } from '../services/passkeys';
+import { Session } from '../services/session';
 import { MobileFormSheet } from '../ui/form-panel';
 import { Btn, LoadingState } from '@onengo/web-kit';
 
@@ -77,6 +78,10 @@ import { Btn, LoadingState } from '@onengo/web-kit';
 
       @if (supported()) {
         <form (submit)="add($event)">
+          <div class="field">
+            <label for="passkey-name">{{ 'ui.passkeys.name' | t }}</label>
+            <input [placeholder]="'ui.passkeys.namePlaceholder' | t" id="passkey-name" name="passkeyName" type="text" maxlength="60" [value]="name()" (input)="editName(value($event))" />
+          </div>
           @if (twoStep()) {
             <div class="field">
               <label for="passkey-password">{{ 'ui.auth.password' | t }}</label>
@@ -101,6 +106,7 @@ import { Btn, LoadingState } from '@onengo/web-kit';
 export class PasskeyManager implements OnInit {
   private readonly passkeys = inject(Passkeys);
   private readonly i18n = inject(I18n);
+  private readonly session = inject(Session);
 
   /** Whether changes to sign-in need the password and an authenticator code. */
   readonly twoStep = input(false);
@@ -116,6 +122,9 @@ export class PasskeyManager implements OnInit {
   readonly info = signal('');
   readonly password = signal('');
   readonly code = signal('');
+  /** The name for the next passkey: the device's name until the person types their own. */
+  readonly name = signal('');
+  private nameEdited = false;
   /** Status on the Preferences row: nothing saved yet, or how many are saved. */
   readonly summary = computed(() => {
     const count = this.list().length;
@@ -125,6 +134,7 @@ export class PasskeyManager implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.supported.set(await passkeysSupported());
+    void this.suggestName();
     await this.load();
   }
 
@@ -132,13 +142,24 @@ export class PasskeyManager implements OnInit {
     return (e.target as HTMLInputElement).value;
   }
 
+  editName(text: string): void {
+    this.nameEdited = true;
+    this.name.set(text);
+  }
+
   async add(e: Event): Promise<void> {
     e.preventDefault();
     await this.run(async () => {
       const begun = await this.passkeys.begin(this.reauth());
       const response = await createPasskey(begun.options);
-      await this.passkeys.confirm(begun.challengeId, response, currentDeviceName());
+      // An empty name falls back to the device's name, so nothing has to be typed.
+      const name = this.name().trim() || (await currentDeviceName());
+      await this.passkeys.confirm(begun.challengeId, response, name);
+      this.nameEdited = false;
+      void this.suggestName();
       this.info.set(t('ui.passkeys.added'));
+      const tenant = this.session.me()?.tenant.key;
+      if (tenant) this.session.rememberPasskey(tenant);
       await this.load();
     });
   }
@@ -148,7 +169,16 @@ export class PasskeyManager implements OnInit {
       await this.passkeys.revoke(p.id, this.reauth());
       this.info.set(t('ui.passkeys.removed'));
       await this.load();
+      // With none left, the sign-in page stops starting a passkey on this device.
+      const tenant = this.session.me()?.tenant.key;
+      if (tenant && this.list().length === 0) this.session.forgetPasskey(tenant);
     });
+  }
+
+  /** Fills the name with the device's name, unless the person has already typed one. */
+  private async suggestName(): Promise<void> {
+    const suggested = await currentDeviceName();
+    if (!this.nameEdited) this.name.set(suggested);
   }
 
   private reauth() {

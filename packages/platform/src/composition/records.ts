@@ -1,4 +1,5 @@
 import type { ConnectorCalls } from '../application/connectors/connector-service.js';
+import { ChoiceOptionsService } from '../application/records/choice-options-service.js';
 import { ProfileService } from '../application/identity/profile-service.js';
 import { FieldFollow } from '../runtime/records/field-follow.js';
 import { LedgerService } from '../domain/ledger/ledger-service.js';
@@ -37,9 +38,12 @@ export function wireRecords(
   const { tm, sandbox } = base;
   const stores = postgresRecordStores(base.sequences);
   const lookups: RecordLookups = { lookup: (tenantId, key, binding) => connectors.lookup(tenantId, key, binding) };
-  const records = new RecordService(tm, stores, definitions, sandbox, finance.ledger, finance.receipts, sensitive, lookups);
+  // Data feeds are wired after records (see wireOperations, which binds them), so this starts with connectors only.
+  const choices = new ChoiceOptionsService(connectors);
+  const records = new RecordService(tm, stores, definitions, sandbox, finance.ledger, finance.receipts, sensitive, lookups, choices);
   return {
     records,
+    choices,
     profiles: new ProfileService(tm, postgresProfileStore, definitions),
     follow: new FieldFollow(tm, stores.records, definitions, sensitive),
     aggregates: new RecordAggregates(tm, records),

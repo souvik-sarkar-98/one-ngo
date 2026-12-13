@@ -42,6 +42,15 @@ const CONTROLS = new Set<CfFieldType>(['file', 'location', 'signature', 'richTex
       font-size: 0.875rem;
       color: var(--primary-700, #3730a3);
     }
+    button.cf-field-link {
+      margin: 0 0 0 0.5rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
     .cf-pills {
       display: flex;
       flex-wrap: wrap;
@@ -113,15 +122,26 @@ const CONTROLS = new Set<CfFieldType>(['file', 'location', 'signature', 'richTex
             }
           </label>
           <mat-form-field appearance="outline" class="cf-field" subscriptSizing="dynamic" [class.cf-field--invalid]="!!error()">
-            <mat-select [id]="fieldId()" [aria-label]="f.label" [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? errorId() : null" [ngModel]="textValue()" [disabled]="f.readOnly" [placeholder]="f.placeholder ?? ''" (ngModelChange)="emit($event)">
+            <mat-select [id]="fieldId()" [aria-label]="f.label" [attr.aria-invalid]="error() ? 'true' : null" [attr.aria-describedby]="error() ? errorId() : null" [ngModel]="textValue()" [disabled]="f.readOnly || !!f.loading" [placeholder]="f.loading ? ('ui.records.optionsLoading' | t) : (f.placeholder ?? '')" (ngModelChange)="emit($event)">
               @for (opt of f.options; track opt.key) {
                 <mat-option [value]="opt.key">{{ opt.label }}</mat-option>
+              }
+              @if (f.dynamic && !f.loading && !f.options.length) {
+                <mat-option disabled [value]="''">{{ 'ui.records.optionsEmpty' | t }}</mat-option>
               }
             </mat-select>
             @if (f.hint) {
               <mat-hint>{{ f.hint }}</mat-hint>
             }
           </mat-form-field>
+          @if (f.optionsError) {
+            <div class="cf-field-error mat-mdc-form-field-error" role="alert">
+              {{ f.optionsError }}
+              @if (f.retry) {
+                <button type="button" class="cf-field-link" (click)="f.retry()">{{ 'ui.records.optionsRetry' | t }}</button>
+              }
+            </div>
+          }
           @if (error()) {
             <div class="cf-field-error mat-mdc-form-field-error" role="alert" [id]="errorId()">{{ error() }}</div>
           }

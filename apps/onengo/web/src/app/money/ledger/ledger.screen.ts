@@ -1,0 +1,114 @@
+import { Component, effect, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Btn, PageFrame, LoadingState } from '@onengo/web-kit';
+import { ledgerSubtitle } from '../../core/money/general-ledger';
+import { TranslatePipe } from '../../services/i18n';
+import { DateInput } from '../../ui/date-input';
+import { ScreenHeading } from '../../ui/screen-heading';
+import { LedgerStore } from './ledger-store';
+
+/** The general ledger of one account (`/accounts/ledger/:code`): its entries between two days, with the balance after each. */
+@Component({
+  selector: 'app-general-ledger',
+  imports: [LoadingState, PageFrame, ScreenHeading, TranslatePipe, Btn, RouterLink, DateInput],
+  providers: [LedgerStore],
+  styleUrls: ['../../admin/admin.css', '../statement/statement.css'],
+  template: `
+    <app-page-frame>
+      <div class="admin__line admin__line--title">
+        <app-screen-heading class="admin__grow" [text]="store.view()?.account?.name ?? ('ui.money.ledger.title' | t)" />
+        <button appBtn="" type="button" class="admin__title-action" data-testid="ledger-csv" [disabled]="!store.view() || store.loading()" (click)="store.exportCsv()">
+          {{ 'ui.money.exportCsv' | t }}
+        </button>
+      </div>
+      @if (store.view(); as v) {
+        <p class="muted">{{ subtitle(v) }}</p>
+        @if (!v.account.active) {
+          <p class="notice" role="status">{{ 'ui.money.tb.closed' | t }}</p>
+        }
+      }
+      <p class="muted">{{ 'ui.money.ledger.intro' | t }}</p>
+
+      <form class="statement__range" (submit)="$event.preventDefault(); store.show()">
+        <label>
+          <span>{{ 'ui.money.fromDate' | t }}</span>
+          <app-date-input name="from" testId="ledger-from" [placeholder]="'ui.placeholder.selectStartDate' | t" [value]="store.from()" (valueChange)="store.from.set($event)" />
+        </label>
+        <label>
+          <span>{{ 'ui.money.toDate' | t }}</span>
+          <app-date-input name="to" testId="ledger-to" [placeholder]="'ui.placeholder.selectEndDate' | t" [value]="store.to()" (valueChange)="store.to.set($event)" />
+        </label>
+        <button appBtn="primary" type="submit" data-testid="ledger-show" [disabled]="store.loading()">{{ 'ui.money.show' | t }}</button>
+      </form>
+      @if (store.rangeError(); as problem) {
+        <p class="notice error" role="alert">{{ problem }}</p>
+      }
+      @if (store.error(); as err) {
+        <p class="notice error" role="alert">
+          {{ err }} <button appBtn="" type="button" (click)="store.show()">{{ 'ui.common.retry' | t }}</button>
+        </p>
+      }
+
+      @if (store.view()) {
+        <div class="statement__totals" data-testid="ledger-totals">
+          @for (x of store.totals(); track x.key) {
+            <div class="statement__total" [attr.data-testid]="'ledger-' + x.key">
+              <span>{{ x.label }}</span>
+              <b>{{ x.value }}</b>
+            </div>
+          }
+        </div>
+
+        <div class="statement__scroll" [attr.aria-busy]="store.loading()">
+          <table class="statement__table" data-testid="ledger-table">
+            <thead>
+              <tr>
+                <th>{{ 'ui.money.csv.date' | t }}</th>
+                <th>{{ 'ui.money.csv.details' | t }}</th>
+                <th class="statement__num">{{ 'ui.money.moneyIn' | t }}</th>
+                <th class="statement__num">{{ 'ui.money.moneyOut' | t }}</th>
+                <th class="statement__num">{{ 'ui.money.col.balance' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of store.rows(); track r.id) {
+                <tr [class.statement__reversed]="r.reversed" data-testid="ledger-row">
+                  <td>{{ r.date }}</td>
+                  <td>
+                    <span>{{ r.details }}</span>
+                    <small class="statement__kind">{{ r.kind }}@if (r.reversed) { · {{ 'ui.money.reversed' | t }} }</small>
+                    @if (r.link; as l) {
+                      <a class="statement__source" [routerLink]="['/records', l.type]" [queryParams]="{ id: l.id }">{{ r.reference ?? ('ui.money.openRecord' | t) }}</a>
+                    }
+                  </td>
+                  <td class="statement__num">{{ r.moneyIn }}</td>
+                  <td class="statement__num">{{ r.moneyOut }}</td>
+                  <td class="statement__num" [class.statement__negative]="r.negative">{{ r.balance }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="muted">{{ 'ui.money.noLines' | t }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (store.hasMore()) {
+          <button appBtn="" type="button" data-testid="ledger-more" [disabled]="store.loading()" (click)="store.more()">{{ 'ui.money.loadMore' | t }}</button>
+        }
+      } @else if (store.loading()) {
+        <app-loading-state showLabel [label]="'ui.common.loading' | t" />
+      }
+    </app-page-frame>
+  `,
+})
+export class GeneralLedgerScreen {
+  readonly store = inject(LedgerStore);
+  /** The ledger account's code, from the address. */
+  readonly code = input.required<string>();
+  readonly subtitle = ledgerSubtitle;
+
+  constructor() {
+    effect(() => this.store.code.set(this.code()));
+  }
+}

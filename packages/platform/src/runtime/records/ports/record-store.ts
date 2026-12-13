@@ -91,6 +91,8 @@ export interface ScriptSettings {
 export interface LedgerBalances {
   accounts: Record<string, string>;
   funds: Record<string, string>;
+  /** Display name of each account in `accounts`, from the chart of accounts. */
+  names: Record<string, string>;
 }
 
 /** A stored file a file or signature field may hold. */
@@ -195,8 +197,11 @@ export interface RecordStore {
 
   /** The settings scripts may read; never secrets or connector settings. */
   scriptSettings(tx: Tx): Promise<ScriptSettings>;
-  /** Posted balances of the accounts and funds up to and including `asOf`. */
-  ledgerBalances(tx: Tx, accounts: string[], funds: string[], asOf: string): Promise<LedgerBalances>;
+  /**
+   * Posted balances of the accounts and funds up to and including `asOf`. With `from`, the movement
+   * from that date up to and including `asOf` instead.
+   */
+  ledgerBalances(tx: Tx, accounts: string[], funds: string[], asOf: string, from?: string): Promise<LedgerBalances>;
   /** The permissions of the organisation's role, or undefined when it does not exist. */
   rolePermissions(tx: Tx, role: string): Promise<string[] | undefined>;
 }

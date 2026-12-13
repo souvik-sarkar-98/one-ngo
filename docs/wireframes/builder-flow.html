@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Builder Flow Engine - wireframe</title>
+<style>
+  /* Token names mirror apps/onengo/web/src/app/builder/builder.css */
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --line: #dde2e9; --brand: #2563eb; --fg: #1b2333; --muted: #667085;
+    --radius: 8px; --ok: #15803d; --warn: #b45309;
+    --k-record-type: #2563eb; --k-list-view: #0d9488; --k-page: #7c3aed; --k-workflow: #d97706;
+    --k-signatories: #db2777; --k-role: #64748b; --k-access: #475569; --k-module: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  h1, h2, h3 { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .muted { color: var(--muted); }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  .doc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .doc-head h1 { font-size: 1.25rem; }
+  .pill { font-size: .72rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
+  .sec-title { margin: 22px 0 8px; font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 12px; }
+  .btn:hover { background: color-mix(in srgb, var(--brand) 6%, var(--card)); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover { background: color-mix(in srgb, var(--brand) 88%, #000); }
+  .btn.small { padding: 3px 9px; font-size: .82rem; }
+  .btn.danger { color: #b42318; border-color: #f0b8b2; }
+  .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--brand) 12%, var(--card)); border-color: var(--brand); color: var(--brand); }
+
+  /* annotations */
+  .anno { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #e11d48; color: #fff; font-size: 11px; font-weight: 700; margin-right: 6px; vertical-align: middle; flex: none; }
+  body.no-anno .anno { display: none; }
+  .anno-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; font-size: .85rem; }
+  .anno-strip code { background: #eef1f6; padding: 0 4px; border-radius: 3px; }
+
+  /* ---------- Part A: catalogue mock ---------- */
+  .mock { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; max-width: 760px; }
+  .builder-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+  .builder-head h1 { font-size: 1.4rem; }
+  .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: var(--card); padding: 5px 14px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--brand); color: #fff; }
+  .caption { margin: 16px 2px 6px; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .dir { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); }
+  .dir li { display: flex; justify-content: space-between; padding: 10px 14px; }
+  .dir li + li { border-top: 1px solid var(--line); }
+  .dir .flowrow { background: color-mix(in srgb, var(--brand) 7%, var(--card)); }
+
+  /* ---------- Part B: flow screen ---------- */
+  .flow { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; height: 720px; position: relative; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--card); }
+  .toolbar .group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .toolbar .sep { width: 1px; align-self: stretch; background: var(--line); }
+  .search { position: relative; }
+  .search input { width: 230px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(16,24,40,.14); margin-top: 3px; max-height: 220px; overflow: auto; display: none; }
+  .search-results button { display: flex; width: 100%; gap: 8px; align-items: center; border: 0; background: none; padding: 6px 10px; text-align: left; }
+  .search-results button:hover { background: #f1f4f9; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 10px; font-size: .82rem; }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .chip[aria-pressed="false"] { opacity: .5; background: #f3f4f6; }
+  .chip[aria-pressed="false"] i { background: #b5bcc8; }
+  .chip.ctx { border-style: dashed; }
+  .zoom-label { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  .body { flex: 1; display: flex; min-height: 0; position: relative; }
+  .viewport { flex: 1; position: relative; overflow: hidden; cursor: grab; background-color: #fbfcfe;
+    background-image: radial-gradient(#cfd5df 1px, transparent 1px); background-size: 24px 24px; user-select: none; }
+  .viewport.panning { cursor: grabbing; }
+  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  svg.edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+  svg.edges path.hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+  svg.edges path.line { fill: none; stroke: #94a0b4; stroke-width: 2; pointer-events: none; }
+  svg.edges g.edge:hover path.line { stroke: var(--brand); }
+  svg.edges g.edge.sel path.line { stroke: var(--brand); stroke-width: 3; }
+  svg.edges g.edge.dim { opacity: .12; }
+  svg.edges g.edge.ctx path.line { stroke-dasharray: 5 4; }
+  svg.edges path.rubber { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-dasharray: 6 5; }
+  svg.edges text { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: #fbfcfe; stroke-width: 4px; text-anchor: middle; pointer-events: none; }
+
+  .node { position: absolute; width: 196px; height: 72px; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: var(--radius);
+    box-shadow: 0 1px 3px rgba(16,24,40,.1); padding: 8px 12px 6px 10px; cursor: move; transition: opacity .15s; }
+  .node:hover { box-shadow: 0 4px 12px rgba(16,24,40,.16); }
+  .node.sel { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .node.dim { opacity: .22; }
+  .node.found { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  .node .top { display: flex; align-items: center; gap: 6px; }
+  .kbadge { font-size: .62rem; font-weight: 700; letter-spacing: .03em; color: #fff; background: var(--c); border-radius: 4px; padding: 1px 5px; }
+  .node .state { margin-left: auto; font-size: .66rem; border-radius: 999px; padding: 0 7px; border: 1px solid; }
+  .state.published { color: var(--ok); border-color: #b7e0c4; background: #f0faf3; }
+  .state.draft { color: var(--warn); border-color: #f1d2a2; background: #fff8ec; }
+  .node .label { font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .key { font-size: .74rem; color: var(--muted); font-family: ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .unpub { position: absolute; right: 10px; bottom: 5px; font-size: .62rem; color: var(--warn); }
+  .port { position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--card); border: 2px solid #8793a8; z-index: 2; }
+  .port.in { left: -12px; }
+  .port.out { right: -9px; cursor: crosshair; }
+  .port.out:hover { border-color: var(--brand); background: #dbe7ff; transform: scale(1.2); }
+  .viewport.wiring .node.valid .port.in { border-color: #16a34a; background: #bbf7d0; box-shadow: 0 0 0 5px rgba(22,163,74,.25); transform: scale(1.25); }
+  .viewport.wiring .node.valid { outline: 2px dashed #16a34a; outline-offset: 3px; }
+  .viewport.wiring .node.invalid { opacity: .25; }
+  .viewport.wiring .node.source { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  .overlay { position: absolute; z-index: 10; background: color-mix(in srgb, var(--card) 94%, transparent); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 8px rgba(16,24,40,.08); }
+  .legend { left: 10px; bottom: 10px; padding: 8px 10px; font-size: .78rem; display: grid; grid-template-columns: repeat(2, auto); gap: 3px 14px; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+  .minimap { right: 10px; bottom: 10px; width: 190px; height: 118px; padding: 0; overflow: hidden; cursor: pointer; }
+  .minimap svg { width: 100%; height: 100%; display: block; }
+  .hint { top: 10px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: .85rem; display: none; background: #eef4ff; border-color: var(--brand); color: var(--brand); }
+  .viewport.wiring ~ .hint, .hint.on { display: block; }
+  .focus-bar { top: 10px; left: 10px; padding: 5px 10px; font-size: .82rem; display: none; align-items: center; gap: 8px; }
+  .focus-bar.on { display: flex; }
+  .toast { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1b2333; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: .85rem; z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 80%; }
+  .toast.on { opacity: 1; }
+
+  /* inspector */
+  .inspector { width: 320px; border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; flex: none; }
+  .inspector.closed { display: none; }
+  .insp-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .insp-head h3 { font-size: 1rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .insp-body { padding: 12px; overflow: auto; flex: 1; }
+  .insp-body dl { display: grid; grid-template-columns: 82px 1fr; gap: 4px 8px; margin: 0 0 14px; }
+  .insp-body dt { color: var(--muted); }
+  .insp-body dd { margin: 0; word-break: break-all; }
+  .insp-body h4 { margin: 14px 0 6px; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .links { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+  .links li + li { border-top: 1px solid var(--line); }
+  .links button { display: flex; width: 100%; align-items: center; gap: 6px; border: 0; background: none; padding: 6px 8px; text-align: left; }
+  .links button:hover { background: #f1f4f9; }
+  .links .empty { padding: 6px 8px; color: var(--muted); font-style: italic; }
+  .actions { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .actions .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .empty-insp { padding: 24px 16px; color: var(--muted); text-align: center; }
+  .callout { border: 1px solid #f1d2a2; background: #fff8ec; color: var(--warn); border-radius: 6px; padding: 6px 10px; margin-bottom: 12px; font-size: .82rem; }
+
+  /* ---------- navigation map + app frame ---------- */
+  .navmap { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 8px; }
+  .nm-box { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
+  .nm-box.hl { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 7%, var(--card)); }
+  .nm-box code { font-size: .78rem; color: var(--brand); }
+  .nm-box span { font-size: .76rem; color: var(--muted); }
+  .nm-arrow { align-self: center; text-align: center; font-size: .74rem; color: var(--muted); line-height: 1.2; }
+  .nm-arrow.back { color: #b45309; }
+  .navmap.sub { margin-top: 4px; }
+  .appframe { border: 1px solid #c3cad6; border-radius: 10px; overflow: hidden; background: #f7f8fb; box-shadow: 0 6px 22px rgba(16,24,40,.1); }
+  .urlbar { display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: #e9edf3; border-bottom: 1px solid var(--line); }
+  .urlbar .dots { display: inline-flex; gap: 5px; } .urlbar .dots i { width: 10px; height: 10px; border-radius: 50%; background: #c3cad6; }
+  .urlbar code { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 14px; font-size: .82rem; min-width: 320px; }
+  .gold { height: 4px; background: #d79a00; }
+  .crumb { background: #fff; padding: 7px 14px; font-size: .82rem; font-weight: 600; border-bottom: 1px solid var(--line); }
+  .screens { background: linear-gradient(180deg, #f3f5fb, #fbf8f1); }
+  .screen { display: none; }
+  .screen.on { display: block; }
+  .page { max-width: 960px; margin: 0 auto; padding: 18px 20px 24px; }
+  .flowhead { padding-bottom: 6px; max-width: none; }
+  .screen#s-flow .flow { margin: 0 12px 12px; height: 640px; }
+  .builder-back { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 1.1rem; }
+  .builder-back:hover { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+  .dir a { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px; color: inherit; text-decoration: none; }
+  .dir a:hover { background: color-mix(in srgb, var(--brand) 6%, var(--card)); }
+  .dir { background: var(--card); }
+  .dir li { padding: 0; display: block; }
+  .dir .lbl { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .dir .lbl .muted { font-size: .8rem; }
+  .caption .newtag { margin-left: 8px; font-size: .62rem; background: #e11d48; color: #fff; border-radius: 4px; padding: 1px 6px; letter-spacing: .03em; }
+  .caption { display: flex; align-items: center; }
+  h2.caption { margin: 16px 2px 6px; font-size: .75rem; }
+  .tbl { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .tr { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr 1.2fr; gap: 8px; padding: 10px 14px; align-items: center; }
+  .tr + .tr { border-top: 1px solid var(--line); }
+  .tr.th { color: var(--muted); font-size: .78rem; font-weight: 600; background: #fafbfd; }
+  .state { font-size: .72rem; border-radius: 999px; padding: 0 8px; border: 1px solid; width: fit-content; }
+  .rowmenu { display: flex; align-items: center; }
+
+  .notes { margin-top: 10px; font-size: .85rem; color: var(--muted); }
+  .notes b { color: var(--fg); }
+
+  @media (max-width: 800px) {
+    .inspector { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 55%; border-left: 0; border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(16,24,40,.18); z-index: 20; }
+    .minimap, .legend { display: none; }
+    .search input { width: 160px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="doc-head">
+    <h1>Builder Flow Engine - wireframe</h1>
+    <span class="pill">static mock data</span>
+    <span class="pill">routes: /builder, /builder/flow, /builder/:kind/:key</span>
+    <span class="spacer"></span>
+    <button class="btn small" id="annoToggle" aria-pressed="true">Annotations</button>
+  </div>
+  <p class="muted" style="margin:0 0 6px">Everything below is interactive: drag the background to pan, wheel to zoom, drag node cards, click nodes and edges, drag from a right-hand port to wire a link.</p>
+
+  <!-- ===== Part A ===== -->
+  <div class="sec-title">A. Navigation map - how a user reaches the Flow map from the current Builder</div>
+  <div class="navmap">
+    <div class="nm-box"><b>Builder home</b><code>/builder</code><span>existing screen + new "Overview" group</span></div>
+    <div class="nm-arrow">Flow map row<br>&rarr;</div>
+    <div class="nm-box hl"><b>Flow map</b><code>/builder/flow</code><span>NEW: BuilderFlowScreen</span></div>
+    <div class="nm-arrow">Open in Editor<br>&rarr;</div>
+    <div class="nm-box"><b>Editor</b><code>/builder/:kind/:key</code><span>existing EditorFrame</span></div>
+    <div class="nm-arrow back">&larr; back<br>returns to the map</div>
+    <div class="nm-box hl"><b>Flow map</b><code>/builder/flow?focus=kind:key</code><span>same node centred and selected</span></div>
+  </div>
+  <div class="navmap sub">
+    <div class="nm-box"><b>Builder home</b><code>/builder</code></div>
+    <div class="nm-arrow">Record types<br>&rarr;</div>
+    <div class="nm-box"><b>Kind list</b><code>/builder?kind=recordType</code><span>existing</span></div>
+    <div class="nm-arrow">row menu: Show in flow map<br>&rarr;</div>
+    <div class="nm-box hl"><b>Flow map</b><code>/builder/flow?focus=recordType:invoice</code></div>
+  </div>
+  <p class="notes">Everything in section B is a clickable prototype of those routes. Start on the Builder home below: click <b>Flow map</b> in the new Overview group, click a node, then <b>Open in Editor</b>, then the back arrow.</p>
+
+  <!-- ===== Part B ===== -->
+  <div class="sec-title" id="partB">B. Clickable prototype (the Builder home is a copy of today's screen)</div>
+  <div class="appframe">
+    <div class="urlbar"><span class="dots"><i></i><i></i><i></i></span><code id="url">/builder</code><span class="spacer"></span>
+      <button class="btn small" id="restart">Restart</button></div>
+    <div class="gold"></div>
+    <div class="crumb" id="crumb">Builder</div>
+    <div class="screens">
+
+      <!-- Screen 1: Builder home (existing) -->
+      <section class="screen page on" id="s-home">
+        <header class="builder-head"><button class="builder-back" aria-label="Back">&larr;</button><h1>Builder</h1></header>
+        <p class="muted" style="margin:0 0 6px">Create and change how the organisation works. Changes are saved as drafts and take effect when published.</p>
+
+        <h2 class="caption new-mark"><span class="anno">1</span>Overview <span class="newtag">NEW GROUP</span></h2>
+        <ul class="dir">
+          <li class="flowrow"><a href="#" data-go="flow"><span class="lbl"><strong>Flow map</strong><span class="muted">How records, lists, pages, workflows and sign-offs link together</span></span><span>&rsaquo;</span></a></li>
+        </ul>
+
+        <h2 class="caption">Data</h2>
+        <ul class="dir">
+          <li><a href="#" data-go="kind"><span class="lbl"><strong>Record types</strong><span class="muted">The records the organisation keeps</span></span><span>&rsaquo;</span></a></li>
+          <li><a href="#"><span class="lbl"><strong>Lists</strong><span class="muted">How each record type is browsed</span></span><span>&rsaquo;</span></a></li>
+          <li><a href="#"><span class="lbl"><strong>Record groups</strong><span class="muted">Related records shown together</span></span><span>&rsaquo;</span></a></li>
+          <li><a href="#"><span class="lbl"><strong>Data feeds</strong><span class="muted">A published read a public site can call with an API key</span></span><span>&rsaquo;</span></a></li>
+        </ul>
+
+        <h2 class="caption">Process</h2>
+        <ul class="dir">
+          <li><a href="#"><span class="lbl"><strong>Workflows</strong><span class="muted">The steps a record moves through</span></span><span>&rsaquo;</span></a></li>
+          <li><a href="#"><span class="lbl"><strong>Actions</strong><span class="muted">What a person can do to a record</span></span><span>&rsaquo;</span></a></li>
+          <li><a href="#"><span class="lbl"><strong>Automations</strong><span class="muted">What happens on its own</span></span><span>&rsaquo;</span></a></li>
+        </ul>
+        <p class="muted" style="margin:10px 2px">... Templates, Money, Look, Access and Advanced groups stay unchanged ...</p>
+      </section>
+
+      <!-- Screen 2: kind list (existing) -->
+      <section class="screen page" id="s-kind">
+        <header class="builder-head"><button class="builder-back" data-go="home" aria-label="Back">&larr;</button><h1>Record types</h1><span class="spacer"></span>
+          <button class="btn primary">New record type</button></header>
+        <p class="muted" style="margin:0 0 10px">The records the organisation keeps.</p>
+        <div class="tbl">
+          <div class="tr th"><span>Name</span><span>Kind</span><span>Key</span><span>State</span><span></span></div>
+          <div class="tr"><span>Invoice</span><span>recordType</span><span>invoice</span><span class="state published">published</span>
+            <span class="rowmenu"><span class="anno">2</span><button class="btn small" data-go="flow" data-focus="rt-invoice">Show in flow map</button></span></div>
+          <div class="tr"><span>Customer</span><span>recordType</span><span>customer</span><span class="state published">published</span><span class="rowmenu"><button class="btn small" data-go="flow" data-focus="rt-customer">Show in flow map</button></span></div>
+          <div class="tr"><span>Order</span><span>recordType</span><span>order</span><span class="state draft">draft</span><span class="rowmenu"><button class="btn small" data-go="flow" data-focus="rt-order">Show in flow map</button></span></div>
+        </div>
+      </section>
+
+      <!-- Screen 3: Flow map (new) -->
+      <section class="screen" id="s-flow">
+        <div class="page flowhead">
+          <header class="builder-head"><span class="anno">3</span><button class="builder-back" data-go="home" aria-label="Back to Builder">&larr;</button><h1>Flow map</h1>
+            <span class="spacer"></span>
+            <button class="btn small" data-go="home">Catalogue</button></header>
+          <p class="muted" style="margin:0 0 8px">See how records, lists, pages, workflows and sign-offs link together. Drag to arrange; wiring a link saves a draft.</p>
+        </div>
+  <div class="flow" id="flow">
+    <div class="toolbar">
+      <div class="group">
+        <strong>Flow map</strong>
+      </div>
+      <div class="sep"></div>
+      <div class="group search"><span class="anno">4</span>
+        <input id="search" type="search" placeholder="Search label or key..." autocomplete="off" />
+        <div class="search-results" id="results"></div>
+      </div>
+      <div class="sep"></div>
+      <div class="group" id="chips"><span class="anno">5</span></div>
+      <div class="sep"></div>
+      <div class="group"><span class="anno">6</span>
+        <button class="btn small" id="orphans" aria-pressed="false">Show orphaned only</button>
+        <button class="btn small" id="reset">Reset layout</button>
+      </div>
+      <div class="sep"></div>
+      <div class="group"><span class="anno">7</span>
+        <button class="btn small" id="zout" aria-label="Zoom out">&minus;</button>
+        <span class="zoom-label" id="zlabel">100%</span>
+        <button class="btn small" id="zin" aria-label="Zoom in">+</button>
+        <button class="btn small" id="fit">Fit</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="viewport" id="vp">
+        <div class="world" id="world">
+          <svg class="edges" id="edges">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a0b4"/></marker>
+              <marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
+            </defs>
+            <g id="edgeLayer"></g>
+            <path class="rubber" id="rubber" d="" style="display:none" marker-end="url(#arrowSel)"/>
+          </svg>
+          <div id="nodeLayer"></div>
+        </div>
+
+        <div class="overlay focus-bar" id="focusBar"><span id="focusText"></span><button class="btn small" id="focusClear">Clear focus</button></div>
+        <div class="overlay hint" id="hint"><span class="anno">10</span>Release on a highlighted node to link &middot; Esc to cancel</div>
+        <div class="overlay legend" id="legend"><span class="anno" style="position:absolute;left:-8px;top:-8px">9</span></div>
+        <div class="overlay minimap" id="minimap" title="Mini-map"><span class="anno" style="position:absolute;left:4px;top:4px;z-index:2">9</span><svg id="mm"></svg></div>
+        <div class="toast" id="toast"></div>
+      </div>
+
+      <aside class="inspector closed" id="inspector" aria-label="Inspector">
+        <div class="insp-head"><span class="anno">8</span><h3 id="inspTitle">Inspector</h3><button class="btn small" id="inspClose" aria-label="Close">&times;</button></div>
+        <div class="insp-body" id="inspBody"></div>
+      </aside>
+    </div>
+  </div>
+      </section>
+
+      <!-- Screen 4: editor (existing EditorFrame) -->
+      <section class="screen page" id="s-editor">
+        <header class="builder-head"><button class="builder-back" id="edBack" aria-label="Back">&larr;</button><h1 id="edTitle">Invoice</h1><span class="pill" id="edState">published</span><span class="spacer"></span>
+          <button class="btn">Save draft</button><button class="btn primary">Publish</button></header>
+        <p class="muted" style="margin:0 0 10px">Existing editor (<code>EditorFrame</code>). Back returns to where you came from: the Flow map with this node still selected.</p>
+        <div class="tbl" style="padding:14px;color:var(--muted)">Editor content placeholder (fields, rules, used-by ...)</div>
+      </section>
+    </div>
+  </div>
+  <p class="notes"><b>Tip:</b> the context kinds (role, access, module) are hidden by default; toggle the dashed chips to show them. Positions persist in <code>localStorage</code> (<code>ngo.builder.flow.layout.demo</code> in this mock).</p>
+
+  <div class="sec-title">Annotation map - wireframe region to Angular piece</div>
+  <div class="anno-strip">
+    <div><span class="anno">1</span>New "Overview" group with a Flow map row - <code>builder.catalogue.ts</code> <code>builderHome()</code>, route <code>/builder/flow</code></div>
+    <div><span class="anno">2</span>"Show in flow map" row action on kind lists - <code>catalogue.screen.ts</code> -> <code>/builder/flow?focus=kind:key</code></div>
+    <div><span class="anno">3</span>Flow map header, same pattern as other Builder screens - <code>BuilderFlowScreen</code></div>
+    <div><span class="anno">4</span>Search and pan-to-node - signal <code>query</code></div>
+    <div><span class="anno">5</span>Kind filter chips - signal <code>visibleKinds</code></div>
+    <div><span class="anno">6</span>Orphan filter and Reset layout - <code>builder-flow-graph.ts</code></div>
+    <div><span class="anno">7</span>Zoom controls and Fit - signal <code>view {x,y,k}</code></div>
+    <div><span class="anno">8</span>Side inspector (node and edge views) - links to <code>/builder/:kind/:key</code> (EditorFrame)</div>
+    <div><span class="anno">9</span>Legend and mini-map - presentation only</div>
+    <div><span class="anno">10</span>Wiring mode - validation + <code>BuilderGateway.saveDraft</code></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const W = 196, H = 72;
+  const KINDS = {
+    'record-type': { code: 'RT', ctx: false },
+    'workflow':    { code: 'WF', ctx: false },
+    'signatories': { code: 'SG', ctx: false },
+    'list-view':   { code: 'LV', ctx: false },
+    'page':        { code: 'PG', ctx: false },
+    'role':        { code: 'RL', ctx: true },
+    'access':      { code: 'AC', ctx: true },
+    'module':      { code: 'MD', ctx: true },
+  };
+  // Compatible output kind -> allowed target kinds (and edge label)
+  const LINKS = {
+    'record-type>list-view': 'list target',
+    'record-type>page': 'bound record type',
+    'record-type>workflow': 'workflow attached',
+    'workflow>signatories': 'signatory rules',
+    'page>page': 'navigates to',
+    'module>record-type': 'module owns',
+    'role>workflow': 'role may act',
+    'access>record-type': 'access grants',
+  };
+  const COL = { rt: 40, wf: 330, sg: 620, out: 910 };
+
+  const seed = () => ([
+    n('rt-invoice',  'record-type', 'Invoice',  'invoice',  'published', COL.rt, 40),
+    n('rt-customer', 'record-type', 'Customer', 'customer', 'published', COL.rt, 250),
+    n('rt-order',    'record-type', 'Order',    'order',    'draft',     COL.rt, 460),
+    n('wf-inv',      'workflow', 'Invoice approval',  'invoice-approval',  'published', COL.wf, 40),
+    n('wf-ord',      'workflow', 'Order fulfilment',  'order-fulfilment',  'draft',     COL.wf, 460),
+    n('sg-inv',      'signatories', 'Invoice sign-off', 'invoice-signoff', 'published', COL.sg, 40),
+    n('lv-inv',      'list-view', 'Invoices',   'invoice-list',     'published', COL.out, 20),
+    n('pg-inv',      'page', 'Invoice form',    'invoice-form',     'published', COL.out, 120),
+    n('lv-cus',      'list-view', 'Customers',  'customer-list',    'published', COL.out, 220),
+    n('pg-cus',      'page', 'Customer profile','customer-profile', 'draft',     COL.out, 320),
+    n('lv-ord',      'list-view', 'Orders',     'order-list',       'published', COL.out, 420),
+    n('pg-ord',      'page', 'Order dashboard', 'order-dashboard',  'published', COL.out, 520),
+    n('lv-old',      'list-view', 'Legacy report', 'legacy-report', 'published', COL.out, 640),
+    n('md-fin',      'module', 'Finance',   'finance',   'published', COL.rt, 640),
+    n('rl-apr',      'role',   'Approver',  'approver',  'published', COL.wf, 640),
+  ]);
+  function n(id, kind, label, key, state, x, y) { return { id, kind, label, key, state, x, y, x0: x, y0: y, unpub: false }; }
+  const seedEdges = () => ([
+    e('rt-invoice','wf-inv'), e('rt-order','wf-ord'), e('wf-inv','sg-inv'),
+    e('rt-invoice','lv-inv'), e('rt-invoice','pg-inv'),
+    e('rt-customer','lv-cus'), e('rt-customer','pg-cus'),
+    e('rt-order','lv-ord'), e('rt-order','pg-ord'),
+    e('pg-cus','pg-inv'), e('pg-ord','pg-cus'),
+    e('md-fin','rt-invoice'), e('rl-apr','wf-inv'),
+  ]);
+  let eid = 0;
+  function e(from, to) { return { id: 'e' + (++eid), from, to }; }
+
+  const $ = (id) => document.getElementById(id);
+  const vp = $('vp'), world = $('world'), nodeLayer = $('nodeLayer'), edgeLayer = $('edgeLayer'), rubber = $('rubber');
+  const STORE = 'ngo.builder.flow.layout.demo';
+
+  let nodes = seed(), edges = seedEdges();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+    nodes.forEach((nd) => { if (saved[nd.id]) { nd.x = saved[nd.id].x; nd.y = saved[nd.id].y; } });
+  } catch (_) {}
+
+  const visibleKinds = Object.fromEntries(Object.keys(KINDS).map((k) => [k, !KINDS[k].ctx]));
+  let orphanOnly = false, selected = null /* {type,id} */, focusId = null, found = null, wiring = null;
+  let view = { x: 20, y: 20, k: 0.8 };
+  const byId = (id) => nodes.find((x) => x.id === id);
+  const kindLabel = (k) => k;
+  const deg = (id) => edges.filter((x) => x.from === id || x.to === id).length;
+  const isVisible = (nd) => visibleKinds[nd.kind] && (!orphanOnly || deg(nd.id) === 0);
+  const edgeLabel = (ed) => LINKS[byId(ed.from).kind + '>' + byId(ed.to).kind] || 'link';
+  const edgeVisible = (ed) => isVisible(byId(ed.from)) && isVisible(byId(ed.to)) && !orphanOnly;
+  const neighbors = (id) => new Set([id, ...edges.filter((x) => x.from === id).map((x) => x.to), ...edges.filter((x) => x.to === id).map((x) => x.from)]);
+
+  /* ---------- toolbar chips + legend ---------- */
+  Object.keys(KINDS).forEach((k) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (KINDS[k].ctx ? ' ctx' : '');
+    b.style.setProperty('--c', `var(--k-${k})`);
+    b.setAttribute('aria-pressed', String(visibleKinds[k]));
+    b.innerHTML = `<i></i>${k}`;
+    b.onclick = () => { visibleKinds[k] = !visibleKinds[k]; b.setAttribute('aria-pressed', String(visibleKinds[k])); refresh(); };
+    $('chips').appendChild(b);
+    const l = document.createElement('span');
+    l.style.setProperty('--c', `var(--k-${k})`);
+    l.innerHTML = `<i></i>${k}${KINDS[k].ctx ? ' (ctx)' : ''}`;
+    $('legend').appendChild(l);
+  });
+
+  /* ---------- rendering ---------- */
+  function buildNodes() {
+    nodeLayer.innerHTML = '';
+    nodes.forEach((nd) => {
+      const d = document.createElement('div');
+      d.className = 'node'; d.dataset.id = nd.id;
+      d.style.setProperty('--c', `var(--k-${nd.kind})`);
+      d.innerHTML = `
+        <span class="port in" data-port="in" title="Input"></span>
+        <div class="top"><span class="kbadge">${KINDS[nd.kind].code}</span><span class="muted" style="font-size:.72rem">${nd.kind}</span>
+          <span class="state ${nd.state}">${nd.state}</span></div>
+        <div class="label">${nd.label}</div>
+        <div class="key">${nd.key}</div>
+        <span class="unpub" style="display:none">&#9679; unpublished</span>
+        <span class="port out" data-port="out" title="Drag to link"></span>`;
+      nodeLayer.appendChild(d);
+    });
+    place();
+  }
+  function place() {
+    nodes.forEach((nd) => {
+      const d = nodeLayer.querySelector(`[data-id="${nd.id}"]`);
+      d.style.left = nd.x + 'px'; d.style.top = nd.y + 'px';
+    });
+  }
+  const portOut = (nd) => [nd.x + W, nd.y + H / 2];
+  const portIn = (nd) => [nd.x, nd.y + H / 2];
+  const curve = (a, b) => { const dx = Math.max(50, Math.abs(b[0] - a[0]) / 2); return `M${a[0]} ${a[1]} C${a[0] + dx} ${a[1]},${b[0] - dx} ${b[1]},${b[0]} ${b[1]}`; };
+
+  function drawEdges() {
+    const focusSet = focusId ? neighbors(focusId) : null;
+    edgeLayer.innerHTML = '';
+    edges.filter(edgeVisible).forEach((ed) => {
+      const a = byId(ed.from), b = byId(ed.to);
+      const p = curve(portOut(a), portIn(b));
+      const sel = selected && selected.type === 'edge' && selected.id === ed.id;
+      const dim = focusSet && !(focusSet.has(ed.from) && focusSet.has(ed.to));
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'edge' + (sel ? ' sel' : '') + (dim ? ' dim' : '') + (KINDS[a.kind].ctx ? ' ctx' : ''));
+      const mx = (a.x + W + b.x) / 2, my = (a.y + b.y) / 2 + H / 2;
+      g.innerHTML = `<path class="hit" d="${p}"></path><path class="line" d="${p}" marker-end="url(#${sel ? 'arrowSel' : 'arrow'})"></path>` + (sel ? `<text x="${mx}" y="${my - 8}">${edgeLabel(ed)}</text>` : '');
+      g.querySelector('.hit').addEventListener('click', (ev) => { ev.stopPropagation(); select({ type: 'edge', id: ed.id }); });
+      edgeLayer.appendChild(g);
+    });
+    drawMinimap();
+  }
+
+  function applyStates() {
+    const focusSet = focusId ? neighbors(focusId) : null;
+    nodes.forEach((nd) => {
+      const d = nodeLayer.querySelector(`[data-id="${nd.id}"]`);
+      d.style.display = isVisible(nd) ? '' : 'none';
+      d.classList.toggle('sel', !!selected && selected.type === 'node' && selected.id === nd.id);
+      d.classList.toggle('dim', !!focusSet && !focusSet.has(nd.id));
+      d.classList.toggle('found', found === nd.id);
+      d.classList.toggle('source', !!wiring && wiring.from === nd.id);
+      d.classList.toggle('valid', !!wiring && validTarget(wiring.from, nd.id));
+      d.classList.toggle('invalid', !!wiring && wiring.from !== nd.id && !validTarget(wiring.from, nd.id));
+      d.querySelector('.state').className = 'state ' + nd.state;
+      d.querySelector('.state').textContent = nd.state;
+      d.querySelector('.unpub').style.display = nd.unpub ? '' : 'none';
+    });
+    vp.classList.toggle('wiring', !!wiring);
+    $('focusBar').classList.toggle('on', !!focusId);
+    if (focusId) $('focusText').textContent = 'Focused on ' + byId(focusId).label;
+  }
+  function applyView() {
+    world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`;
+    vp.style.backgroundSize = `${24 * view.k}px ${24 * view.k}px`;
+    vp.style.backgroundPosition = `${view.x}px ${view.y}px`;
+    $('zlabel').textContent = Math.round(view.k * 100) + '%';
+    drawMinimap();
+  }
+  function refresh() { applyStates(); drawEdges(); renderInspector(); }
+
+  /* ---------- validation ---------- */
+  function validTarget(fromId, toId) {
+    if (fromId === toId) return false;
+    const a = byId(fromId), b = byId(toId);
+    if (!LINKS[a.kind + '>' + b.kind]) return false;
+    if (!isVisible(b)) return false;
+    return !edges.some((x) => x.from === fromId && x.to === toId);
+  }
+
+  /* ---------- pan / zoom / drag / wire ---------- */
+  const toWorld = (cx, cy) => { const r = vp.getBoundingClientRect(); return [(cx - r.left - view.x) / view.k, (cy - r.top - view.y) / view.k]; };
+  let drag = null;
+  vp.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0) return;
+    const out = ev.target.closest('.port.out');
+    const nodeEl = ev.target.closest('.node');
+    if (out && nodeEl) {
+      wiring = { from: nodeEl.dataset.id };
+      const a = byId(wiring.from);
+      rubber.style.display = '';
+      const [wx, wy] = toWorld(ev.clientX, ev.clientY);
+      rubber.setAttribute('d', curve(portOut(a), [wx, wy]));
+      applyStates(); $('hint').classList.add('on');
+      ev.preventDefault(); return;
+    }
+    if (nodeEl) {
+      const nd = byId(nodeEl.dataset.id);
+      drag = { type: 'node', nd, sx: ev.clientX, sy: ev.clientY, ox: nd.x, oy: nd.y, moved: false };
+    } else if (!ev.target.closest('.overlay')) {
+      drag = { type: 'pan', sx: ev.clientX, sy: ev.clientY, ox: view.x, oy: view.y, moved: false };
+      vp.classList.add('panning');
+    }
+  });
+  window.addEventListener('mousemove', (ev) => {
+    if (wiring) {
+      const [wx, wy] = toWorld(ev.clientX, ev.clientY);
+      rubber.setAttribute('d', curve(portOut(byId(wiring.from)), [wx, wy]));
+      return;
+    }
+    if (!drag) return;
+    const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    if (!drag.moved) return;
+    if (drag.type === 'pan') { view.x = drag.ox + dx; view.y = drag.oy + dy; applyView(); }
+    else { drag.nd.x = Math.round(drag.ox + dx / view.k); drag.nd.y = Math.round(drag.oy + dy / view.k); place(); drawEdges(); }
+  });
+  window.addEventListener('mouseup', (ev) => {
+    if (wiring) {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const t = el && el.closest('.node.valid');
+      if (t) connect(wiring.from, t.dataset.id);
+      cancelWiring(); return;
+    }
+    if (!drag) return;
+    const d = drag; drag = null; vp.classList.remove('panning');
+    if (d.type === 'node') {
+      if (d.moved) saveLayout(); else select({ type: 'node', id: d.nd.id });
+    } else if (!d.moved) select(null);
+  });
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { cancelWiring(); } });
+  function cancelWiring() { wiring = null; rubber.style.display = 'none'; $('hint').classList.remove('on'); applyStates(); }
+
+  vp.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const r = vp.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    zoomAt(mx, my, ev.deltaY < 0 ? 1.1 : 1 / 1.1);
+  }, { passive: false });
+  function zoomAt(mx, my, f) {
+    const k = Math.min(2.5, Math.max(0.2, view.k * f));
+    const wx = (mx - view.x) / view.k, wy = (my - view.y) / view.k;
+    view.k = k; view.x = mx - wx * k; view.y = my - wy * k; applyView();
+  }
+  $('zin').onclick = () => zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, 1.2);
+  $('zout').onclick = () => zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, 1 / 1.2);
+  function bounds() {
+    const v = nodes.filter(isVisible);
+    if (!v.length) return null;
+    const x1 = Math.min(...v.map((q) => q.x)), y1 = Math.min(...v.map((q) => q.y));
+    const x2 = Math.max(...v.map((q) => q.x + W)), y2 = Math.max(...v.map((q) => q.y + H));
+    return { x1, y1, x2, y2 };
+  }
+  function fit() {
+    const b = bounds(); if (!b) return;
+    const pad = 40, vw = vp.clientWidth, vh = vp.clientHeight;
+    const k = Math.min(1.2, (vw - pad * 2) / (b.x2 - b.x1), (vh - pad * 2) / (b.y2 - b.y1));
+    view.k = k; view.x = (vw - (b.x2 - b.x1) * k) / 2 - b.x1 * k; view.y = (vh - (b.y2 - b.y1) * k) / 2 - b.y1 * k; applyView();
+  }
+  $('fit').onclick = fit;
+  function panTo(nd) {
+    view.x = vp.clientWidth / 2 - (nd.x + W / 2) * view.k;
+    view.y = vp.clientHeight / 2 - (nd.y + H / 2) * view.k; applyView();
+  }
+  function saveLayout() {
+    const o = {}; nodes.forEach((q) => (o[q.id] = { x: q.x, y: q.y }));
+    try { localStorage.setItem(STORE, JSON.stringify(o)); } catch (_) {}
+  }
+  $('reset').onclick = () => { nodes.forEach((q) => { q.x = q.x0; q.y = q.y0; }); try { localStorage.removeItem(STORE); } catch (_) {} place(); drawEdges(); fit(); toast('Layout reset to auto-layout'); };
+
+  /* ---------- minimap ---------- */
+  function drawMinimap() {
+    const svg = $('mm'); const b = bounds();
+    if (!b) { svg.innerHTML = ''; return; }
+    const pad = 30, vw = vp.clientWidth / view.k, vh = vp.clientHeight / view.k, vx = -view.x / view.k, vy = -view.y / view.k;
+    const x1 = Math.min(b.x1, vx) - pad, y1 = Math.min(b.y1, vy) - pad, x2 = Math.max(b.x2, vx + vw) + pad, y2 = Math.max(b.y2, vy + vh) + pad;
+    svg.setAttribute('viewBox', `${x1} ${y1} ${x2 - x1} ${y2 - y1}`);
+    svg.dataset.vb = [x1, y1, x2 - x1, y2 - y1].join(',');
+    svg.innerHTML = nodes.filter(isVisible).map((q) => `<rect x="${q.x}" y="${q.y}" width="${W}" height="${H}" rx="8" fill="var(--k-${q.kind})" opacity=".75"/>`).join('')
+      + `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="rgba(37,99,235,.08)" stroke="#2563eb" stroke-width="${(x2 - x1) / 190 * 1.5}"/>`;
+  }
+  $('minimap').addEventListener('mousedown', (ev) => {
+    ev.stopPropagation();
+    const svg = $('mm'); if (!svg.dataset.vb) return;
+    const [x, y, w, h] = svg.dataset.vb.split(',').map(Number);
+    const r = svg.getBoundingClientRect();
+    const sc = Math.min(r.width / w, r.height / h);
+    const wx = x + (ev.clientX - r.left - (r.width - w * sc) / 2) / sc, wy = y + (ev.clientY - r.top - (r.height - h * sc) / 2) / sc;
+    view.x = vp.clientWidth / 2 - wx * view.k; view.y = vp.clientHeight / 2 - wy * view.k; applyView();
+  });
+
+  /* ---------- search ---------- */
+  const input = $('search'), results = $('results');
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase(); found = null;
+    if (!q) { results.style.display = 'none'; applyStates(); return; }
+    const m = nodes.filter((nd) => nd.label.toLowerCase().includes(q) || nd.key.toLowerCase().includes(q));
+    results.innerHTML = m.length ? m.map((nd) => `<button data-id="${nd.id}"><span class="kbadge" style="--c:var(--k-${nd.kind});background:var(--k-${nd.kind})">${KINDS[nd.kind].code}</span>${nd.label}<span class="muted" style="margin-left:auto">${nd.key}</span></button>`).join('') : '<div class="links"><div class="empty">No matches</div></div>';
+    results.style.display = 'block';
+  });
+  results.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const nd = byId(b.dataset.id);
+    if (!visibleKinds[nd.kind]) { visibleKinds[nd.kind] = true; [...$('chips').children].forEach((c) => c.tagName === 'BUTTON' && c.textContent.trim() === nd.kind && c.setAttribute('aria-pressed', 'true')); }
+    found = nd.id; results.style.display = 'none'; refresh(); panTo(nd); select({ type: 'node', id: nd.id });
+  });
+  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { const f = results.querySelector('button'); if (f) f.click(); } });
+  document.addEventListener('click', (ev) => { if (!ev.target.closest('.search')) results.style.display = 'none'; });
+
+  $('orphans').onclick = (ev) => { orphanOnly = !orphanOnly; ev.currentTarget.setAttribute('aria-pressed', String(orphanOnly)); refresh(); fit(); };
+  $('annoToggle').onclick = (ev) => { const on = ev.currentTarget.getAttribute('aria-pressed') !== 'true'; ev.currentTarget.setAttribute('aria-pressed', String(on)); document.body.classList.toggle('no-anno', !on); };
+  $('focusClear').onclick = () => { focusId = null; refresh(); };
+
+  /* ---------- inspector ---------- */
+  function select(sel) { selected = sel; refresh(); if (sel) $('inspector').classList.remove('closed'); }
+  $('inspClose').onclick = () => { selected = null; $('inspector').classList.add('closed'); refresh(); };
+
+  function renderInspector() {
+    const box = $('inspBody'), insp = $('inspector');
+    if (!selected) { $('inspTitle').textContent = 'Inspector'; box.innerHTML = '<div class="empty-insp">Select a node or an edge to inspect it.</div>'; return; }
+    if (selected.type === 'edge') return renderEdge(box);
+    const nd = byId(selected.id);
+    const inc = edges.filter((x) => x.to === nd.id), out = edges.filter((x) => x.from === nd.id);
+    $('inspTitle').textContent = nd.label;
+    const li = (ed, other) => { const o = byId(other); return `<li><button data-edge="${ed.id}"><span class="kbadge" style="background:var(--k-${o.kind})">${KINDS[o.kind].code}</span>${o.label}<span class="muted" style="margin-left:auto">${edgeLabel(ed)}</span></button></li>`; };
+    const targets = Object.keys(LINKS).filter((k) => k.startsWith(nd.kind + '>')).map((k) => k.split('>')[1]);
+    box.innerHTML = `
+      ${nd.unpub ? '<div class="callout">Unpublished changes - a link was changed and saved as a draft.</div>' : ''}
+      <dl>
+        <dt>Kind</dt><dd><span class="kbadge" style="background:var(--k-${nd.kind})">${KINDS[nd.kind].code}</span> ${kindLabel(nd.kind)}</dd>
+        <dt>Key</dt><dd><code>${nd.key}</code></dd>
+        <dt>State</dt><dd><span class="state ${nd.state}" style="border:1px solid;border-radius:999px;padding:0 8px">${nd.state}</span></dd>
+        <dt>Links</dt><dd>${inc.length} in &middot; ${out.length} out ${deg(nd.id) === 0 ? '<span class="pill">orphan</span>' : ''}</dd>
+      </dl>
+      <h4>Incoming (${inc.length})</h4>
+      <ul class="links">${inc.length ? inc.map((x) => li(x, x.from)).join('') : '<li class="empty">None</li>'}</ul>
+      <h4>Outgoing (${out.length})</h4>
+      <ul class="links">${out.length ? out.map((x) => li(x, x.to)).join('') : '<li class="empty">None</li>'}</ul>
+      <div class="actions">
+        <button class="btn primary" id="aOpen">Open in Editor</button>
+        <div class="row">
+          <button class="btn" id="aFocus" aria-pressed="${focusId === nd.id}">Focus Connected</button>
+          ${targets.length ? '<button class="btn" id="aAdd">Add Linked...</button>' : ''}
+        </div>
+        <div class="row" id="addRow" style="display:none">${targets.map((t) => `<button class="btn small" data-new="${t}">+ ${t}</button>`).join('')}</div>
+      </div>`;
+    box.querySelectorAll('[data-edge]').forEach((b) => (b.onclick = () => select({ type: 'edge', id: b.dataset.edge })));
+    $('aOpen').onclick = () => go('editor', { node: nd });
+    $('aFocus').onclick = () => { focusId = focusId === nd.id ? null : nd.id; refresh(); };
+    const add = $('aAdd'); if (add) add.onclick = () => { const r = $('addRow'); r.style.display = r.style.display === 'none' ? 'flex' : 'none'; };
+    box.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => addLinked(nd, b.dataset.new)));
+  }
+
+  function renderEdge(box) {
+    const ed = edges.find((x) => x.id === selected.id); if (!ed) { selected = null; return renderInspector(); }
+    const a = byId(ed.from), b = byId(ed.to);
+    $('inspTitle').textContent = 'Link';
+    box.innerHTML = `
+      <dl>
+        <dt>Relationship</dt><dd><strong>${edgeLabel(ed)}</strong></dd>
+        <dt>From</dt><dd><button class="btn small" data-n="${a.id}"><span class="kbadge" style="background:var(--k-${a.kind})">${KINDS[a.kind].code}</span> ${a.label}</button></dd>
+        <dt>To</dt><dd><button class="btn small" data-n="${b.id}"><span class="kbadge" style="background:var(--k-${b.kind})">${KINDS[b.kind].code}</span> ${b.label}</button></dd>
+        <dt>Saved in</dt><dd>${b.kind} <code>${b.key}</code> draft body</dd>
+      </dl>
+      <div class="actions"><button class="btn danger" id="aRemove">Remove Link</button>
+      <span class="muted" style="font-size:.8rem">Removing patches the target definition and saves it as a draft via BuilderGateway.saveDraft.</span></div>`;
+    box.querySelectorAll('[data-n]').forEach((x) => (x.onclick = () => select({ type: 'node', id: x.dataset.n })));
+    $('aRemove').onclick = () => {
+      edges = edges.filter((x) => x.id !== ed.id);
+      markDraft(b); selected = null; refresh(); toast(`Link removed. ${b.label} saved as draft (saveDraft).`);
+    };
+  }
+
+  /* ---------- mutations (mock of BuilderGateway.saveDraft) ---------- */
+  function markDraft(nd) { nd.state = 'draft'; nd.unpub = true; }
+  function connect(from, to) {
+    edges.push(e(from, to)); const t = byId(to); markDraft(t);
+    refresh(); toast(`Linked ${byId(from).label} -> ${t.label}. ${t.label} saved as draft (saveDraft).`);
+  }
+  function addLinked(src, kind) {
+    const x = { workflow: COL.wf, signatories: COL.sg }[kind] ?? COL.out;
+    const col = nodes.filter((q) => q.x === x);
+    const y = (col.length ? Math.max(...col.map((q) => q.y)) : 0) + 100;
+    const key = 'new-' + kind + '-' + (nodes.length + 1);
+    const nd = n('n' + (nodes.length + 1), kind, 'New ' + kind, key, 'draft', x, y); nd.unpub = true;
+    nodes.push(nd);
+    // pre-wired: source -> new node
+    const edge = e(src.id, nd.id); edges.push(edge);
+    visibleKinds[kind] = true;
+    buildNodes(); refresh(); panTo(nd); select({ type: 'node', id: nd.id });
+    toast(`Created ${kind} draft, linked from ${src.label}.`);
+  }
+
+  let toastT;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800); }
+
+  /* ---------- screen navigation (prototype of the real routes) ---------- */
+  const camel = (k) => k.replace(/-(\w)/g, (_, c) => c.toUpperCase());
+  const SCREENS = ['home', 'kind', 'flow', 'editor'];
+  let editing = null;
+  function go(name, opt = {}) {
+    SCREENS.forEach((s) => $('s-' + s).classList.toggle('on', s === name));
+    const nd = opt.focus ? byId(opt.focus) : opt.node || null;
+    let url = '/builder', crumb = 'Builder';
+    if (name === 'kind') { url = '/builder?kind=recordType'; crumb = 'Builder \u203A Record types'; }
+    if (name === 'flow') { url = '/builder/flow' + (opt.focus ? `?focus=${camel(nd.kind)}:${nd.key}` : ''); crumb = 'Builder \u203A Flow map'; }
+    if (name === 'editor') { editing = nd; url = `/builder/${camel(nd.kind)}/${nd.key}`; crumb = 'Builder \u203A ' + nd.label; $('edTitle').textContent = nd.label; $('edState').textContent = nd.state; }
+    $('url').textContent = url; $('crumb').textContent = crumb;
+    if (name === 'flow') {
+      if (opt.focus) { found = nd.id; selected = { type: 'node', id: nd.id }; $('inspector').classList.remove('closed'); refresh(); }
+      requestAnimationFrame(() => { if (opt.focus) { view.k = 0.9; panTo(nd); } else fit(); });
+    }
+    window.scrollTo({ top: document.getElementById('partB').offsetTop - 8, behavior: 'smooth' });
+  }
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a[href="#"]'); if (a) ev.preventDefault();
+    const g = ev.target.closest('[data-go]');
+    if (g) go(g.dataset.go, g.dataset.focus ? { focus: g.dataset.focus } : {});
+  });
+  $('edBack').onclick = () => go('flow', { focus: editing.id });
+  $('restart').onclick = () => go('home');
+
+  /* ---------- init ---------- */
+  buildNodes(); refresh(); applyView(); setTimeout(fit, 0);
+  window.addEventListener('resize', drawMinimap);
+})();
+</script>
+</body>
+</html>

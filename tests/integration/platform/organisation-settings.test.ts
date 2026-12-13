@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { OrganisationView } from '../../../packages/platform/src/application/organisations/organisation-service.js';
@@ -12,13 +13,27 @@ let app: FastifyInstance;
 
 const member: Actor = { id: 'member-1', roles: [], permissions: [] };
 
+/** A valid 1×1 RGBA PNG, so an install icon can be drawn from it. The pixel changes with the seed. */
 function png(seed = 0): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'ascii');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(1, 0);
   ihdr.writeUInt32BE(1, 4);
   ihdr.writeUInt8(8, 8);
   ihdr.writeUInt8(6, 9);
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from([0, 0, 0, 13]), Buffer.from('IHDR'), ihdr, Buffer.alloc(4), Buffer.alloc(8, seed)]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(Buffer.from([0, seed, 0x80, 0x40, 0xff]))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -371,12 +386,12 @@ describe('organisation-specific sign-in', () => {
       theme_color: '#1f5f8b',
       background_color: '#f5f7fa',
       icons: [
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/192?')}&i=4`, sizes: '192x192', type: 'image/png', purpose: 'any' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/256?')}&i=4`, sizes: '256x256', type: 'image/png', purpose: 'any' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/384?')}&i=4`, sizes: '384x384', type: 'image/png', purpose: 'any' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=4`, sizes: '512x512', type: 'image/png', purpose: 'any' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=4&p=maskable`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/180?')}&i=4`, sizes: '180x180', type: 'image/png' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/192?')}&i=5`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/256?')}&i=5`, sizes: '256x256', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/384?')}&i=5`, sizes: '384x384', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=5`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/512?')}&i=5&p=maskable`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: `${(body.logoUrl as string).replace('/logo?', '/icon/180?')}&i=5`, sizes: '180x180', type: 'image/png' },
       ],
     });
     const logo = await anonymous(body.logoUrl as string);

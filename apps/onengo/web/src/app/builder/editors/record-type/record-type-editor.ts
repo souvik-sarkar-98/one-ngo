@@ -11,6 +11,7 @@ import { WorkflowSetStore } from '../workflow/workflow-set-store';
 import { WorkflowsList } from '../workflow/workflows-list';
 import { FieldPanel } from './field-panel';
 import { LookupsTab } from './lookups-tab';
+import { PublicStagesEditor } from './public-stages-editor';
 import { RecordTypeStore, type RecordTypePage } from './record-type-store';
 import { RulesTab } from './rules-tab';
 import { UsedByTab } from './used-by-tab';
@@ -18,7 +19,7 @@ import { UsedByTab } from './used-by-tab';
 /** The Visual tab of a record type: general settings and numbering, the fields table with its field panel, rules, lookups, its workflows, and what uses it. */
 @Component({
   selector: 'app-record-type-editor',
-  imports: [TranslatePipe, ChipFilterBar, EditableTable, FieldPanel, RulesTab, LookupsTab, UsedByTab, WorkflowsList],
+  imports: [TranslatePipe, ChipFilterBar, EditableTable, FieldPanel, PublicStagesEditor, RulesTab, LookupsTab, UsedByTab, WorkflowsList],
   providers: [RecordTypeStore, WorkflowSetStore],
   styleUrl: './record-type.css',
   template: `
@@ -70,9 +71,12 @@ import { UsedByTab } from './used-by-tab';
                 @for (op of publicOps; track op) {
                   <label class="rt-switch"><input type="checkbox" role="switch" [checked]="!!flag(op)" (change)="publicFlag(op, checked($event))" /> {{ ('ui.builder.recordType.public' + opLabel(op)) | t }}</label>
                 }
-                @for (f of entryFields(); track f.key) {
-                  <label class="rt-switch"><input type="checkbox" [checked]="publicOf().fields?.includes(f.key)" (change)="togglePublicField(f.key, checked($event))" /> {{ f.label || f.key }}</label>
+                @if (!publicOf().steps?.length) {
+                  @for (f of entryFields(); track f.key) {
+                    <label class="rt-switch"><input type="checkbox" [checked]="publicOf().fields?.includes(f.key)" (change)="togglePublicField(f.key, checked($event))" /> {{ f.label || f.key }}</label>
+                  }
                 }
+                @if (flag('create')) { <app-public-stages-editor /> }
                 <div class="field">
                   <label for="rt-thanks">{{ 'ui.builder.recordType.publicThanks' | t }}</label>
                   <input [placeholder]="'ui.placeholder.enterThankYouMessage' | t" id="rt-thanks" [value]="publicOf().thanks ?? ''" (input)="publicThanks(text($event))" />

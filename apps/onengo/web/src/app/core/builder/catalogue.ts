@@ -81,6 +81,11 @@ const kindHome = (kind: DefinitionKind, labelKey = `ui.builder.kinds.${kind}`): 
 export function builderHome(): BuilderHomeGroup[] {
   return [
     {
+      id: 'overview',
+      labelKey: 'ui.builder.sections.overview',
+      rows: [{ id: 'flow', labelKey: 'ui.builder.home.flow', hintKey: 'ui.builder.home.hint.flow', href: '/builder/flow' }],
+    },
+    {
       id: 'data',
       labelKey: 'ui.builder.sections.data',
       rows: [kindHome('recordType'), kindHome('listView', 'ui.builder.home.lists'), kindHome('recordGroup'), kindHome('dataFeed')],
@@ -224,7 +229,13 @@ export function filterCatalogue(items: CatalogueItem[], a: CatalogueAddress): Ca
   return [...kept].sort((x, y) => dir * cmp(x, y));
 }
 
-export type CatalogueAction = 'open' | 'history' | 'duplicate' | 'revert' | 'deleteDraft' | 'delete' | 'disable' | 'enable';
+export type CatalogueAction = 'open' | 'showInFlow' | 'history' | 'duplicate' | 'revert' | 'deleteDraft' | 'delete' | 'disable' | 'enable';
+
+/** The kinds the flow map draws as nodes; their rows offer "Show in flow map". */
+export const FLOW_KINDS: readonly DefinitionKind[] = ['recordType', 'listView', 'automation', 'page', 'workflow', 'action', 'report', 'receiptRule'];
+
+/** The flow map's address for one definition, so the map opens centred on it. */
+export const flowAddress = (kind: DefinitionKind, key: string): string => `/builder/flow?focus=${encodeURIComponent(`${kind}:${key}`)}`;
 
 /**
  * Kinds anyone who can publish may delete. An administrator (`config:delete`) may delete every
@@ -251,10 +262,11 @@ export const canTurnOff = (item: Pick<CatalogueItem, 'owner' | 'moduleKey'>): bo
  * A publisher may delete a page, template, report or list. An administrator may delete any
  * organisation-owned definition. A definition from a module can be turned off, and a turned-off one only turned on again.
  */
-export function rowActions(item: CatalogueItem, canPublish: boolean, canDeleteAny = false): { id: CatalogueAction; label: string }[] {
+export function rowActions(item: CatalogueItem, canPublish: boolean, canDeleteAny = false, withFlow = false): { id: CatalogueAction; label: string }[] {
   const out: { id: CatalogueAction; label: string }[] = [{ id: 'open', label: t('ui.builder.catalogue.open') }];
   // Unsaved Home has no history, and nothing to copy or delete; opening it starts it.
   if (isUnstartedHome(item)) return out;
+  if (withFlow && !item.disabled && FLOW_KINDS.includes(item.kind)) out.push({ id: 'showInFlow', label: t('ui.builder.catalogue.showInFlow') });
   if (item.disabled) {
     if (canPublish) out.push({ id: 'enable', label: t('ui.builder.catalogue.turnOn') });
     return out;
@@ -274,7 +286,7 @@ export function rowActions(item: CatalogueItem, canPublish: boolean, canDeleteAn
 export const rowId = (item: Pick<CatalogueItem, 'kind' | 'key'>): string => `${item.kind}/${item.key}`;
 
 /** One definition as the catalogue's table and cards draw it. */
-export function catalogueRow(item: CatalogueItem, canPublish: boolean, canDeleteAny = false): RowView {
+export function catalogueRow(item: CatalogueItem, canPublish: boolean, canDeleteAny = false, withFlow = false): RowView {
   const state = stateLabel(item);
   return {
     id: rowId(item),
@@ -289,7 +301,7 @@ export function catalogueRow(item: CatalogueItem, canPublish: boolean, canDelete
       { key: 'from', label: t('ui.builder.catalogue.from'), value: originLabel(item) },
       { key: 'state', label: t('ui.builder.catalogue.state'), value: state },
     ],
-    actions: rowActions(item, canPublish, canDeleteAny),
+    actions: rowActions(item, canPublish, canDeleteAny, withFlow),
   };
 }
 

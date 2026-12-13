@@ -56,6 +56,7 @@ const MONEY: [string, string][] = [
   ['money:transfer', 'Move money between accounts (API only)'],
   ['money:reconcile', 'Import bank statements, match them to the books and sign off (API only)'],
   ['ledger:read', 'See the trial balance'],
+  ['ledger:periods:manage', 'Open, close and reopen financial years'],
 ];
 
 const SETUP: [string, string][] = [

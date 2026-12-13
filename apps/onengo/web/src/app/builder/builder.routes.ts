@@ -10,6 +10,7 @@ export const BUILDER_ROUTES: Routes = [
   },
   { path: 'theme', loadComponent: () => import('../admin/theme/theme.screen').then((m) => m.ThemeScreen) },
   { path: 'layout', loadComponent: () => import('../admin/layout/layout.screen').then((m) => m.LayoutScreen) },
+  { path: 'flow', loadComponent: () => import('./builder-flow.screen').then((m) => m.BuilderFlowScreen) },
   { path: 'access', loadComponent: () => import('./access/access.screen').then((m) => m.AccessScreen) },
   { path: 'modules', loadComponent: () => import('./modules/modules.screen').then((m) => m.ModulesScreen) },
   { path: 'translations', loadComponent: () => import('./editors/translations/translations.screen').then((m) => m.TranslationsScreen) },

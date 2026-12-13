@@ -7,6 +7,7 @@ import type { TransactionManager, Tx } from '../../domain/ports/transaction.js';
 import type { DefinitionReader } from '../../runtime/definitions/ports/definition-reader.js';
 import type { FieldDef, PublicAccessDef, RecordTypeDef } from '../../runtime/definitions/types.js';
 import type { RecordService } from '../../runtime/records/record-service.js';
+import { compileExpression } from '../../runtime/expressions/expression.js';
 import type { PublicFormLinkStore } from './ports/public-form-link-store.js';
 import type { SignInTheme } from '../organisations/organisation-service.js';
 
@@ -37,6 +38,15 @@ export interface PublicFormView {
   label: string;
   thanks: string | null;
   fields: PublicField[];
+  /** Stages of the form. Absent means one page. */
+  steps?: PublicStage[];
+}
+
+export interface PublicStage {
+  key: string;
+  label: string;
+  fields: string[];
+  visibleWhen?: string;
 }
 
 export interface CatalogueItem {
@@ -65,6 +75,7 @@ export interface PublicSubmission {
   edit: boolean;
   delete: boolean;
   fields: PublicField[];
+  steps?: PublicStage[];
   /** Values the form can send back. A reference is the catalogue record's id. Omitted when edit is off. */
   values?: Record<string, unknown>;
   display: Record<string, string>;
@@ -90,7 +101,7 @@ export class PublicFormService {
   async form(code: string, typeKey: string): Promise<PublicFormView> {
     const home = await this.home(code);
     const type = await this.openType(home.tenantId, typeKey, 'create');
-    return { organisation: home.displayName, theme: home.theme, label: type.label, thanks: type.public?.thanks ?? null, fields: this.formFields(type) };
+    return { organisation: home.displayName, theme: home.theme, label: type.label, thanks: type.public?.thanks ?? null, fields: this.formFields(type), ...stagesOf(type) };
   }
 
   async catalogue(code: string, typeKey: string, q = ''): Promise<CataloguePage> {
@@ -274,7 +285,7 @@ export class PublicFormService {
     }
     if (issues.length) throw validationFailed('Some fields cannot be saved.', issues);
     void currentId;
-    return data;
+    return skipStages(type, data);
   }
 
   private async catalogueHit(tenantId: string, field: FieldDef, id: string): Promise<boolean> {
@@ -320,6 +331,7 @@ export class PublicFormService {
       edit: !!pub.edit,
       delete: !!pub.delete,
       fields,
+      ...stagesOf(type),
       ...(pub.edit ? { values } : {}),
       display,
     };
@@ -337,6 +349,31 @@ export class PublicFormService {
       .filter(Boolean)
       .join(' · ');
   }
+}
+
+function stagesOf(type: RecordTypeDef): { steps?: PublicStage[] } {
+  const steps = type.public?.steps;
+  return steps?.length ? { steps: steps.map((s) => ({ key: s.key, label: s.label, fields: [...s.fields], ...(s.visibleWhen ? { visibleWhen: s.visibleWhen } : {}) })) } : {};
+}
+
+/**
+ * Drops the values of fields that sit only on stages whose visibleWhen is false, stage by stage in order.
+ * A stage with visibleWhen holds no required field (checked when the definition is published), so a skipped
+ * stage never leaves a required field empty.
+ */
+function skipStages(type: RecordTypeDef, data: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...data };
+  for (const stage of type.public?.steps ?? []) {
+    if (!stage.visibleWhen) continue;
+    let shown = true;
+    try {
+      shown = compileExpression(stage.visibleWhen).test({ record: out, status: null, previous: {}, previousStatus: null, user: { id: PUBLIC_ACTOR.id, roles: [] } });
+    } catch {
+      shown = true;
+    }
+    if (!shown) for (const key of stage.fields) delete out[key];
+  }
+  return out;
 }
 
 function publicField(field: FieldDef): PublicField {

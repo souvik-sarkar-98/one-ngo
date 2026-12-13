@@ -35,6 +35,9 @@ export type GroupKey = (typeof GROUPS)[number];
 
 const isGroup = (type: string): type is GroupKey => (GROUPS as readonly string[]).includes(type);
 
+/** The heading of a kind of account: its plain name when we know it, otherwise the kind itself. */
+export const kindTitle = (type: string): string => (isGroup(type) ? t(`ui.money.tb.group.${type}`) : type);
+
 const money = (v: string): string => (Number(v) === 0 ? '' : formatMoney(Number(v)));
 
 export interface TrialRow {
@@ -42,6 +45,8 @@ export interface TrialRow {
   name: string;
   moneyKey: string | null;
   inactive: boolean;
+  /** The code opens the account's general ledger. The surplus carried from earlier years is not an account in the books, so it does not. */
+  ledger: boolean;
   debit: string;
   credit: string;
 }
@@ -59,7 +64,7 @@ export function groupRows(rows: TrialBalanceLine[]): TrialGroup[] {
   return order
     .map((key) => ({
       key,
-      title: isGroup(key) ? t(`ui.money.tb.group.${key}`) : key,
+      title: kindTitle(key),
       hint: isGroup(key) ? t(`ui.money.tb.groupHint.${key}`) : '',
       rows: rows
         .filter((r) => r.type === key)
@@ -69,6 +74,7 @@ export function groupRows(rows: TrialBalanceLine[]): TrialGroup[] {
             name: r.code === 'SURPLUS_BF' ? t('ui.money.tb.surplusBf') : r.name,
             moneyKey: r.moneyKey,
             inactive: !r.active,
+            ledger: r.code !== 'SURPLUS_BF',
             debit: money(r.debit),
             credit: money(r.credit),
           }),

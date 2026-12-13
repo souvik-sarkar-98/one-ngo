@@ -21,7 +21,7 @@ export type { DraftRequest, ExtensionPatchRequest, RollbackRequest } from './def
 export type { FieldIssue, ErrorResponse } from './errors.js';
 export type { RazorpayCredentialsRequest, CashfreeCredentialsRequest, GatewaySummary } from './gateways.js';
 export type { AddMemberRequest, MemberRolesRequest } from './members.js';
-export type { OpenAccountRequest, TransferRequest, CreatePaymentRequest, ConfirmPaymentRequest, StatementMatchRequest } from './money.js';
+export type { OpenAccountRequest, TransferRequest, CreatePaymentRequest, ConfirmPaymentRequest, StatementMatchRequest, OpenFiscalYearRequest, ReopenFiscalYearRequest } from './money.js';
 export type { OrganisationProfileRequest, RegistrationRequest } from './organisation.js';
 export type {
   CreateRecordRequest,
@@ -31,6 +31,8 @@ export type {
   FieldFilterRequest,
   RecordQueryRequest,
   AggregateRequestBody,
+  FieldOptionsRequest,
+  FieldOptionsResponse,
   BulkOperationRequest,
   BulkRequest,
   RestoreRecordRequest,

@@ -1,0 +1,30 @@
+{
+  "key": "statutory-books",
+  "version": "0.2.2",
+  "label": "Statutory books",
+  "description": "Statements built from the ledger: the balance sheet as on a date, which checks that assets equal funds plus the accumulated surplus, and income and expenditure for a period.",
+  "engine": "1.0.0",
+  "dependsOn": [
+    "members",
+    "donations",
+    "earnings",
+    "expenses"
+  ],
+  "definitions": [
+    "balanceSheet.report.json",
+    "balanceSheet.template.json",
+    "incomeExpenditure.report.json",
+    "incomeExpenditure.template.json"
+  ],
+  "setup": {
+    "roles": [
+      {
+        "key": "statutory-viewer",
+        "label": "Statutory accounts",
+        "permissions": [
+          "report:balanceSheet:run"
+        ]
+      }
+    ]
+  }
+}

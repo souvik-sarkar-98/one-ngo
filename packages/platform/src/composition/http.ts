@@ -14,6 +14,7 @@ import { RecordReceipts } from '../application/records/http-api.js';
 import {
   AggregateRecords,
   CreateRecord,
+  FieldOptions,
   GetDefinition,
   GetRecord,
   ListRecords,
@@ -69,7 +70,7 @@ export function httpDeps(
   { receipts }: Finance,
   messaging: Messaging,
   id: Identity,
-  { moneyAccounts, bankReconciliation, payments }: Payments,
+  { moneyAccounts, bankReconciliation, payments, fiscalPeriods }: Payments,
   jobsWiring: Jobs,
   { files, owners, imports, exports }: Files,
   { approvals, shares, actions, bulk, printView, receiptLinks, publicForms, dataFeeds }: Operations,
@@ -116,6 +117,7 @@ export function httpDeps(
       listRecords: new ListRecords(records),
       queryRecords: new QueryRecords(records),
       aggregateRecords: new AggregateRecords(runtime, aggregates),
+      fieldOptions: new FieldOptions(records),
       recordBin: new RecordBin(records),
       shares,
       bulk,
@@ -141,7 +143,7 @@ export function httpDeps(
       rollback: new RollbackDefinition(definitions),
       support: wireBuilderSupport(base, defs, recs, messaging, id, jobsWiring),
     },
-    payments: { moneyAccounts, bankReconciliation, payments, requestPayment: new RequestPayment(actions), confirmPayment: new ConfirmPaymentManually(payments) },
+    payments: { moneyAccounts, bankReconciliation, payments, fiscalPeriods, requestPayment: new RequestPayment(actions), confirmPayment: new ConfirmPaymentManually(payments) },
     admin: {
       roles,
       access,

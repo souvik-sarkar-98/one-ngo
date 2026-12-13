@@ -58,6 +58,26 @@ export interface FieldModel {
   typedName?: true;
   /** Person fields that look people up by email: where Add a person opens, with the email and name filled in. */
   addPersonHref?: string;
+  /** Choice fields whose options are looked up on the server: whether typing searches, and the record fields a change of reloads them. */
+  dynamic?: { searchable: boolean; inputs: string[] };
+  /** Dynamic options are being fetched. */
+  loading?: boolean;
+  /** Why the options could not be fetched. */
+  optionsError?: string;
+}
+
+/** What a form holds of one dynamic field's options: being fetched, the list, or why there is none. */
+export interface OptionState {
+  loading: boolean;
+  options: { value: string; label: string }[];
+  error?: string;
+}
+
+/** The record fields whose change reloads a dynamic field's options: a connector's inputs, or the record fields a feed's filters read. */
+export function lookupInputs(f: Pick<FieldDef, 'choicesLookup'>): string[] {
+  const l = f.choicesLookup;
+  if (!l) return [];
+  return [...new Set(l.source === 'connector' ? l.inputs : Object.values(l.filters ?? {}))];
 }
 
 /**
@@ -124,6 +144,8 @@ export interface FieldOptions {
   readOnly?: boolean;
   /** The status the record is in before this save. A conditional requirement is asked only on the move that makes it hold. */
   from?: string | null;
+  /** Fetched options of fields that look them up, by field key. A field with none yet shows only the value it holds. */
+  dynamic?: Record<string, OptionState>;
 }
 
 /**
@@ -145,8 +167,9 @@ export function fieldModels(
     const f = type.fields.find((x) => x.key === key);
     if (!f || (isComputed(f) && !opts.calculated) || !conditionHolds(f.visibleWhen, record, status, viewer)) continue;
     const connector = filledBy.get(f.key);
-    const base = model(f, !!opts.readOnly || isComputed(f) || !!f.follow || connector !== undefined || !conditionHolds(f.editableWhen, record, status, viewer), type.key, offered(f, record, status, viewer));
-    const m = base.required || isComputed(f) || !requiredNow(f, record, status, opts.from ?? null, viewer) ? base : { ...base, required: true };
+    const base = model(f, !!opts.readOnly || isComputed(f) || !!f.follow || connector !== undefined || !conditionHolds(f.editableWhen, record, status, viewer), type.key, offered(f, record, status, viewer, opts.dynamic?.[f.key]));
+    const m0 = base.required || isComputed(f) || !requiredNow(f, record, status, opts.from ?? null, viewer) ? base : { ...base, required: true };
+    const m = f.choicesLookup ? { ...m0, dynamic: { searchable: !!f.choicesLookup.searchable, inputs: lookupInputs(f) }, ...dynamicState(opts.dynamic?.[f.key]) } : m0;
     const href = m.readOnly ? undefined : addPersonHref(f, record);
     const shown = href ? { ...m, addPersonHref: href } : m;
     out.push(connector === undefined ? shown : { ...shown, help: [f.help, t('ui.records.lookupFilled', { connector })].filter(Boolean).join(' ') });
@@ -162,9 +185,17 @@ function requiredNow(f: FieldDef, record: Record<string, unknown>, status: strin
   return !!f.requiredWhen && conditionHolds(f.requiredWhen, record, status, viewer) && !conditionHolds(f.requiredWhen, record, from, viewer);
 }
 
+function dynamicState(s: OptionState | undefined): Pick<FieldModel, 'loading' | 'optionsError'> {
+  return { ...(s?.loading ? { loading: true } : {}), ...(s?.error && !s.loading ? { optionsError: s.error } : {}) };
+}
+
 /** The options a choice field offers for the record: those without a condition, or whose condition holds. The option the record holds stays, so it never shows blank. */
-function offered(f: FieldDef, record: Record<string, unknown>, status: string | null, viewer: Viewer): { value: string; label: string }[] {
+function offered(f: FieldDef, record: Record<string, unknown>, status: string | null, viewer: Viewer, state?: OptionState): { value: string; label: string }[] {
   const held = record[f.key];
+  if (f.choicesLookup) {
+    const fetched = state?.options ?? [];
+    return typeof held === 'string' && held && !fetched.some((o) => o.value === held) ? [...fetched, { value: held, label: held }] : fetched;
+  }
   return (f.choices ?? [])
     .filter((c) => !c.visibleWhen || c.value === held || conditionHolds(c.visibleWhen, record, status, viewer))
     .map(({ value, label }) => ({ value, label }));

@@ -42,6 +42,8 @@ export class CurrentPerson {
         moneyReconcile: can(ctx.actor, 'money:reconcile'),
         moneyTransfer: can(ctx.actor, 'money:transfer'),
         ledger: can(ctx.actor, 'ledger:read'),
+        /** `ledger:periods:manage`: open, close and reopen financial years. */
+        fiscalYears: can(ctx.actor, 'ledger:periods:manage'),
         peopleDirectory: can(ctx.actor, 'people:read'),
         people: can(ctx.actor, 'members:manage'),
         roles: can(ctx.actor, 'admin:roles'),

@@ -15,7 +15,7 @@ import pg from 'pg';
 import { ensureLocalPostgres } from './local-postgres.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const seedOrder = ['demo', 'harbour', 'riverbank', 'operator'];
+const seedOrder = ['demo', 'harbour', 'riverbank', 'operator', 'finance'];
 const operatorEmail = 'operator.full@onengo.local';
 const cloudVars = ['GAE_SERVICE', 'K_SERVICE', 'GOOGLE_CLOUD_PROJECT', 'FUNCTION_TARGET', 'WEBSITE_SITE_NAME'];
 const dbName = /^[a-z_][a-z0-9_]{0,62}$/;

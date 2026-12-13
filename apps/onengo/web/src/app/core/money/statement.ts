@@ -76,7 +76,8 @@ export function lineDetails(line: StatementLine): string {
   return line.memo?.trim() || line.sourceRecordNumber || lineKindLabel(line.kind);
 }
 
-const amountText = (v: string): string => (Number(v) === 0 ? '' : formatMoney(Number(v)));
+/** A money amount as the tables draw it: blank where there is none. */
+export const amountText = (v: string): string => (Number(v) === 0 ? '' : formatMoney(Number(v)));
 
 /** A line as the table draws it: money in and out are blank where there is none, and the balance may be negative. */
 export function statementRow(line: StatementLine) {
@@ -106,16 +107,36 @@ export function statementTotals(view: Pick<StatementView, 'opening' | 'totalIn' 
   ];
 }
 
-/** The statement as a CSV: raw decimals, not formatted money, so a spreadsheet can add them up. */
-export function statementCsv(view: StatementView, lines: StatementLine[]): string {
+/** The head of an account's ledger: which account, the days, and the four figures. Shared by a statement and the general ledger. */
+export interface AccountLedgerHead {
+  name: string;
+  code: string;
+  from: string;
+  to: string;
+  opening: string;
+  totalIn: string;
+  totalOut: string;
+  closing: string;
+}
+
+/** An account's ledger lines as a CSV: raw decimals, not formatted money, so a spreadsheet can add them up. */
+export function accountCsv(head: AccountLedgerHead, lines: StatementLine[]): string {
   const rows: CsvCell[][] = [
-    [view.account.name, view.account.ledgerCode, `${view.from} to ${view.to}`],
+    [head.name, head.code, `${head.from} to ${head.to}`],
     [t('ui.money.csv.date'), t('ui.money.csv.details'), t('ui.money.csv.type'), t('ui.money.csv.reference'), t('ui.money.moneyIn'), t('ui.money.moneyOut'), t('ui.money.col.balance')],
-    ['', t('ui.money.opening'), '', '', '', '', view.opening],
+    ['', t('ui.money.opening'), '', '', '', '', head.opening],
     ...lines.map((l) => [l.date, lineDetails(l) + (l.reversed ? ` (${t('ui.money.reversed')})` : ''), lineKindLabel(l.kind), l.sourceRecordNumber ?? '', l.debit, l.credit, l.balance]),
-    ['', t('ui.money.closing'), '', '', view.totalIn, view.totalOut, view.closing],
+    ['', t('ui.money.closing'), '', '', head.totalIn, head.totalOut, head.closing],
   ];
   return csvOf(rows);
+}
+
+/** The statement as a CSV. */
+export function statementCsv(view: StatementView, lines: StatementLine[]): string {
+  return accountCsv(
+    { name: view.account.name, code: view.account.ledgerCode, from: view.from, to: view.to, opening: view.opening, totalIn: view.totalIn, totalOut: view.totalOut, closing: view.closing },
+    lines,
+  );
 }
 
 export const statementFileName = (view: Pick<StatementView, 'account' | 'from' | 'to'>): string => `statement-${view.account.key}-${view.from}-to-${view.to}.csv`;

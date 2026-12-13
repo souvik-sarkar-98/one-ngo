@@ -1,4 +1,4 @@
-import type { ListViewDef, RecordQueryBody, RecordView, RuntimeRecordType, RuntimeWorkflow } from '../../models';
+import type { FieldOptionsAnswer, ListViewDef, RecordQueryBody, RecordView, RuntimeRecordType, RuntimeWorkflow } from '../../models';
 import type { RecordsGateway } from './gateway';
 
 /** Shared fixtures for the records tests. */
@@ -90,6 +90,7 @@ export function fakeGateway(total = 41) {
   const calls: Call[] = [];
   let release: (() => void) | null = null;
   let hold = false;
+  let optionsHandler: ((field: string, record: Record<string, unknown>, q?: string) => Promise<FieldOptionsAnswer>) | undefined;
   const gateway: RecordsGateway = {
     query: async (t, body: RecordQueryBody) => {
       calls.push({ op: 'query', args: [t, body] });
@@ -132,8 +133,17 @@ export function fakeGateway(total = 41) {
     },
     publicLink: async () => null,
     revokePublicLink: async () => undefined,
+    fieldOptions: async (t, field, rec, q, recordId) => {
+      calls.push({ op: 'fieldOptions', args: [t, field, rec, q, recordId] });
+      if (optionsHandler) return optionsHandler(field, rec, q);
+      return { options: [{ value: 'a', label: 'Option A' }, { value: 'b', label: 'Option B' }] };
+    },
   };
   return {
+    /** Replaces how ieldOptions answers; it may reject, or wait, to test errors and stale answers. */
+    onFieldOptions: (fn: typeof optionsHandler) => {
+      optionsHandler = fn;
+    },
     gateway,
     calls,
     /** Makes queries wait until `resume` is called. */

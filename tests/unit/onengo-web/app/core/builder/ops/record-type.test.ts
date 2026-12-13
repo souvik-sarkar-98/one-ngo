@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addChoicesFilter,
+  patchChoicesLookup,
+  removeChoicesFilter,
+  renameKey,
+  setChoicesFilter,
+  setOptionsSource,
+  toggleChoicesInput,
+  optionsSourceOf,
   addField,
   addRule,
   allows,
@@ -250,5 +258,81 @@ describe('record type: still-used notice', () => {
 
   it('is empty when nothing uses the field', () => {
     expect(usesSummary([])).toBe('');
+  });
+});
+
+describe('record type: where a choice field gets its options', () => {
+  const withChoice = (): RecordTypeDef => ({
+    ...donation(),
+    fields: [...donation().fields, { key: 'branch', label: 'Branch', type: 'choice', choices: [{ value: 'a', label: 'A' }] }],
+  });
+  const lookupOf = (b: RecordTypeDef) => field(b, 'branch').choicesLookup;
+
+  it('switches source and clears what the other sources set', () => {
+    const connector = setOptionsSource(withChoice(), 'branch', 'connector');
+    expect(optionsSourceOf(field(connector, 'branch'))).toBe('connector');
+    expect(field(connector, 'branch').choices).toBeUndefined();
+    expect(lookupOf(connector)).toEqual({ source: 'connector', connector: '', inputs: [], value: '', label: '' });
+
+    const feed = setOptionsSource(patchChoicesLookup(connector, 'branch', { searchable: true, cacheSeconds: 60 }), 'branch', 'dataFeed');
+    expect(lookupOf(feed)).toEqual({ source: 'dataFeed', feed: '', value: '', label: '', searchable: true, cacheSeconds: 60 });
+
+    const money = setOptionsSource(feed, 'branch', 'moneyAccounts');
+    expect(field(money, 'branch')).toMatchObject({ choicesFrom: 'moneyAccounts' });
+    expect(field(money, 'branch').choicesLookup).toBeUndefined();
+
+    const back = setOptionsSource(money, 'branch', 'static');
+    expect(field(back, 'branch').choices?.length).toBeGreaterThan(0);
+    expect(field(back, 'branch').choicesFrom).toBeUndefined();
+    expect(setOptionsSource(withChoice(), 'donorName', 'connector')).toEqual(withChoice());
+  });
+
+  it('patches only what belongs to the source and drops defaults', () => {
+    const c = setOptionsSource(withChoice(), 'branch', 'connector');
+    const patched = patchChoicesLookup(c, 'branch', { connector: 'geo', itemsPath: 'data.items', value: 'id', label: 'name', feed: 'ignored' });
+    expect(lookupOf(patched)).toEqual({ source: 'connector', connector: 'geo', inputs: [], itemsPath: 'data.items', value: 'id', label: 'name' });
+    expect(lookupOf(patchChoicesLookup(patched, 'branch', { itemsPath: '', searchable: false, cacheSeconds: undefined }))).not.toHaveProperty('itemsPath');
+    expect(lookupOf(patchChoicesLookup(patched, 'branch', { cacheSeconds: 0 }))).toHaveProperty('cacheSeconds', 0);
+  });
+
+  it('chooses the connector inputs in field order, never the field itself', () => {
+    let b = setOptionsSource(withChoice(), 'branch', 'connector');
+    b = toggleChoicesInput(b, 'branch', 'fee', true);
+    b = toggleChoicesInput(b, 'branch', 'amount', true);
+    b = toggleChoicesInput(b, 'branch', 'branch', true);
+    expect(lookupOf(b)).toMatchObject({ inputs: ['amount', 'fee'] });
+    expect(lookupOf(toggleChoicesInput(b, 'branch', 'amount', false))).toMatchObject({ inputs: ['fee'] });
+  });
+
+  it('adds, changes and removes feed filters', () => {
+    let b = setOptionsSource(withChoice(), 'branch', 'dataFeed');
+    b = addChoicesFilter(b, 'branch');
+    expect(lookupOf(b)).toMatchObject({ filters: { '': 'donor' } });
+    expect(addChoicesFilter(b, 'branch')).toEqual(b);
+    b = setChoicesFilter(b, 'branch', '', { feedField: 'region', recordField: 'amount' });
+    expect(lookupOf(b)).toMatchObject({ filters: { region: 'amount' } });
+    b = removeChoicesFilter(b, 'branch', 'region');
+    expect(lookupOf(b)).not.toHaveProperty('filters');
+  });
+
+  it('describes the source in the field summary', () => {
+    const connector = setOptionsSource(withChoice(), 'branch', 'connector');
+    expect(typeSummary(field(connector, 'branch'))).toMatch(/Connector/);
+    expect(typeSummary(field(patchChoicesLookup(connector, 'branch', { connector: 'geo' }), 'branch'))).toContain('geo');
+    expect(typeSummary(field(withChoice(), 'branch'))).toContain('1');
+  });
+
+  it('stops using a removed field as an input or filter, and follows a renamed one', () => {
+    let b = setOptionsSource(withChoice(), 'branch', 'connector');
+    b = toggleChoicesInput(b, 'branch', 'fee', true);
+    b = toggleChoicesInput(b, 'branch', 'amount', true);
+    expect(lookupOf(removeField(b, 'fee'))).toMatchObject({ inputs: ['amount'] });
+    expect(lookupOf(renameKey(b, 'fee', 'charge'))).toMatchObject({ inputs: ['amount', 'charge'] });
+
+    let f = setOptionsSource(withChoice(), 'branch', 'dataFeed');
+    f = addChoicesFilter(f, 'branch');
+    f = setChoicesFilter(f, 'branch', '', { feedField: 'region', recordField: 'fee' });
+    expect(lookupOf(renameKey(f, 'fee', 'charge'))).toMatchObject({ filters: { region: 'charge' } });
+    expect(lookupOf(removeField(f, 'fee'))).not.toHaveProperty('filters');
   });
 });

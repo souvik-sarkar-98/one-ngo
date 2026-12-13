@@ -15,6 +15,7 @@ import type {
   DefinitionBodies,
   TemplateDef,
   DefinitionKind,
+  ChoicesLookup,
   FieldDef,
   ListViewDef,
   PageDef,
@@ -202,9 +203,10 @@ function checkRecordType(def: RecordTypeDef, issues: FieldIssue[], lookup: Defin
   def.fields.forEach((f, i) => {
     if (seen.has(f.key)) issues.push({ path: `/fields/${i}/key`, message: `duplicate field '${f.key}'` });
     seen.add(f.key);
-    if ((f.type === 'choice' || f.type === 'multiChoice') && !f.choices?.length && !f.choicesFrom) {
+    if ((f.type === 'choice' || f.type === 'multiChoice') && !f.choices?.length && !f.choicesFrom && !f.choicesLookup) {
       issues.push({ path: `/fields/${i}/choices`, message: 'choice fields need at least one choice' });
     }
+    checkChoicesLookup(def, f, i, issues, lookup);
     if (f.choicesFrom !== undefined) {
       if (f.type !== 'choice') issues.push({ path: `/fields/${i}/choicesFrom`, message: 'only choice fields can take their choices from money accounts' });
       else if (f.choices?.length) issues.push({ path: `/fields/${i}/choices`, message: 'a field that takes its choices from money accounts has no list of its own' });
@@ -300,6 +302,45 @@ function checkGenerated(def: RecordTypeDef, f: FieldDef, i: number, issues: Fiel
 
 const PUBLIC_VALUE_TYPES = new Set(['text', 'longText', 'number', 'money', 'date', 'boolean', 'choice', 'multiChoice', 'email', 'phone', 'location', 'richText']);
 
+/** The record fields whose values decide a dynamic choice's options. */
+function choicesLookupFields(c: ChoicesLookup): string[] {
+  return c.source === 'connector' ? c.inputs : Object.values(c.filters ?? {});
+}
+
+/** The options of a choice field fetched from a lookup connector or a data feed: one source, a real connector or feed, real input fields. */
+function checkChoicesLookup(def: RecordTypeDef, f: FieldDef, i: number, issues: FieldIssue[], lookup: DefinitionLookup): void {
+  const c = f.choicesLookup;
+  if (c === undefined) return;
+  const at = `/fields/${i}/choicesLookup`;
+  if (f.type !== 'choice') issues.push({ path: at, message: 'only choice fields can take their options from a lookup' });
+  if (f.choices?.length) issues.push({ path: `/fields/${i}/choices`, message: 'a field that takes its options from a lookup has no list of its own' });
+  if (f.choicesFrom !== undefined) issues.push({ path: `/fields/${i}/choicesFrom`, message: 'a field takes its options from money accounts or from a lookup, not both' });
+  if (f.calculated || f.rollup || f.follow || f.copyFrom || f.generated) {
+    issues.push({ path: at, message: 'a field that is calculated, a rollup, followed, copied or generated cannot take its options from a lookup' });
+  }
+  const fields = new Map(def.fields.map((g) => [g.key, g]));
+  const needField = (path: string, key: string) => {
+    if (key === f.key) issues.push({ path, message: 'a field cannot decide its own options' });
+    else if (!fields.has(key)) issues.push({ path, message: `unknown field '${key}'` });
+  };
+  if (c.source === 'connector') {
+    const problem = c.connector ? connectorProblem(lookup, c.connector, ['lookup']) : 'choose a connector';
+    if (problem) issues.push({ path: `${at}/connector`, message: problem });
+    c.inputs.forEach((k, j) => needField(`${at}/inputs/${j}`, k));
+    return;
+  }
+  if (c.source !== 'dataFeed') {
+    issues.push({ path: `${at}/source`, message: "must be 'connector' or 'dataFeed'" });
+    return;
+  }
+  const feed = c.feed ? lookup.definition('dataFeed', c.feed) : undefined;
+  if (!feed) issues.push({ path: `${at}/feed`, message: `data feed '${c.feed ?? ''}' is not published` });
+  for (const [feedField, recordField] of Object.entries(c.filters ?? {})) {
+    needField(`${at}/filters/${feedField}`, recordField);
+    if (feed && !feed.allowFilters?.includes(feedField)) issues.push({ path: `${at}/filters/${feedField}`, message: `data feed '${feed.key}' does not allow filtering by '${feedField}'` });
+  }
+}
+
 /** Why a field cannot be shown or accepted on a public form, or undefined when it can. */
 function publicFieldProblem(def: RecordTypeDef, key: string, displayOnly: boolean): string | undefined {
   const f = def.fields.find((field) => field.key === key);
@@ -311,7 +352,38 @@ function publicFieldProblem(def: RecordTypeDef, key: string, displayOnly: boolea
   if (!displayOnly && (f.calculated || f.rollup || f.follow || f.generated)) return `'${key}' is filled automatically and cannot be entered`;
   if (!displayOnly && f.editPermission) return `'${key}' can only be changed by someone with a permission`;
   if (!displayOnly && def.lookups?.some((lookup) => lookup.inputs.includes(key))) return `'${key}' is sent to a lookup and cannot be entered by a visitor`;
+  if (!displayOnly && f.choicesLookup) return `'${key}' takes its options from a lookup, which a public form cannot offer`;
+  if (!displayOnly && def.fields.some((g) => g.choicesLookup && choicesLookupFields(g.choicesLookup).includes(key))) {
+    return `'${key}' decides the options of another field and cannot be entered by a visitor`;
+  }
   return undefined;
+}
+
+/**
+ * Stages of the public form. Each field sits on one stage and `fields` is the union of the stages.
+ * A stage with visibleWhen holds no required field: a skipped stage drops its values, so a required
+ * field there would leave the record unsavable. A conditional required field uses the field's own visibleWhen.
+ */
+function checkPublicSteps(def: RecordTypeDef, pub: NonNullable<RecordTypeDef['public']>, issues: FieldIssue[]): void {
+  if (!pub.create) issues.push({ path: '/public/steps', message: 'steps need create' });
+  const keys = new Set<string>();
+  const placed = new Set<string>();
+  pub.steps?.forEach((s, i) => {
+    if (keys.has(s.key)) issues.push({ path: `/public/steps/${i}/key`, message: `duplicate step '${s.key}'` });
+    keys.add(s.key);
+    expr(issues, `/public/steps/${i}/visibleWhen`, s.visibleWhen);
+    s.fields.forEach((k, j) => {
+      if (placed.has(k)) issues.push({ path: `/public/steps/${i}/fields/${j}`, message: `'${k}' is on more than one step` });
+      placed.add(k);
+      if (!pub.fields?.includes(k)) issues.push({ path: `/public/steps/${i}/fields/${j}`, message: `'${k}' is on a step but not in the public fields` });
+      if (s.visibleWhen && def.fields.find((f) => f.key === k)?.required) {
+        issues.push({ path: `/public/steps/${i}/fields/${j}`, message: `'${k}' is required, so its step cannot have visibleWhen; put visibleWhen on the field` });
+      }
+    });
+  });
+  pub.fields?.forEach((k, i) => {
+    if (!placed.has(k)) issues.push({ path: `/public/fields/${i}`, message: `'${k}' is public but on no step` });
+  });
 }
 
 /** Public catalogue, create, view, edit and delete. Each is a setting; view, edit and delete stay on the visitor's own link. */
@@ -339,6 +411,7 @@ function checkPublic(def: RecordTypeDef, issues: FieldIssue[], lookup: Definitio
     }
   });
   if (references > 1) issues.push({ path: '/public/fields', message: 'a public form can name one catalogue record' });
+  if (pub.steps) checkPublicSteps(def, pub, issues);
   if (pub.create) {
     def.fields.forEach((f) => {
       if (!f.required || f.calculated || f.rollup || f.follow) return;
@@ -1035,6 +1108,7 @@ function checkReport(def: ReportDef, issues: FieldIssue[], lookup: DefinitionLoo
       for (const [op, exprText] of Object.entries(filter)) if (exprText) expr(issues, `${at}/filters/${field}/${op}`, exprText);
     }
     if (d.source === 'ledger' && d.asOf) expr(issues, `${at}/asOf`, d.asOf);
+    if (d.source === 'ledger' && d.from) expr(issues, `${at}/from`, d.from);
   });
   const calcs = new Set<string>();
   def.calculations?.forEach((c, i) => {
@@ -1169,8 +1243,17 @@ function checkListView(def: ListViewDef, issues: FieldIssue[], lookup: Definitio
   def.create?.presets?.forEach((p, i) => needWritable(`/create/presets/${i}/field`, p.field));
   def.create?.chips?.forEach((c, i) => needChip(`/create/chips/${i}`, c));
   def.edit?.fields?.forEach((k, i) => needWritable(`/edit/fields/${i}`, k));
+  if (def.edit?.fields && def.edit.steps) issues.push({ path: '/edit', message: 'use either fields or steps, not both' });
+  const editStepKeys = new Set<string>();
+  def.edit?.steps?.forEach((s, i) => {
+    if (editStepKeys.has(s.key)) issues.push({ path: `/edit/steps/${i}/key`, message: `duplicate step '${s.key}'` });
+    editStepKeys.add(s.key);
+    expr(issues, `/edit/steps/${i}/visibleWhen`, s.visibleWhen);
+    s.fields.forEach((k, j) => needWritable(`/edit/steps/${i}/fields/${j}`, k));
+  });
+  const editOnForm = def.edit?.fields || def.edit?.steps ? new Set([...(def.edit.fields ?? []), ...(def.edit.steps ?? []).flatMap((s) => s.fields)]) : undefined;
   const createOnForm = def.create?.fields || def.create?.steps ? new Set([...(def.create.fields ?? []), ...(def.create.steps ?? []).flatMap((s) => s.fields)]) : undefined;
   checkFullWidth(def.create, createOnForm, '/create', issues);
-  checkFullWidth(def.edit, def.edit?.fields ? new Set(def.edit.fields) : undefined, '/edit', issues);
+  checkFullWidth(def.edit, editOnForm, '/edit', issues);
   def.edit?.chips?.forEach((c, i) => needChip(`/edit/chips/${i}`, c));
 }

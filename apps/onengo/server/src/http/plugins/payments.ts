@@ -14,6 +14,8 @@ import {
   confirmPaymentRequest,
   createPaymentRequest,
   openAccountRequest,
+  openFiscalYearRequest,
+  reopenFiscalYearRequest,
   reconciliationSignOffRequest,
   statementBookRequest,
   statementIgnoreRequest,
@@ -25,6 +27,8 @@ import {
   type ConfirmPaymentRequest,
   type CreatePaymentRequest,
   type OpenAccountRequest,
+  type OpenFiscalYearRequest,
+  type ReopenFiscalYearRequest,
   type ReconciliationSignOffRequest,
   type StatementBookRequest,
   type StatementIgnoreRequest,
@@ -69,6 +73,19 @@ export async function paymentRoutes(api: FastifyInstance, { deps }: { deps: Paym
   );
   api.get('/api/ledger/accounts', async (req) => deps.moneyAccounts.ledgerAccounts(contextOf(req)));
   api.get<{ Querystring: { asOf?: string; includeZero?: string } }>('/api/ledger/trial-balance', async (req) => deps.moneyAccounts.trialBalance(contextOf(req), req.query));
+  // Financial years: anyone who reads the trial balance may list them; opening, closing and reopening need ledger:periods:manage.
+  api.get('/api/ledger/periods', async (req) => deps.fiscalPeriods.list(contextOf(req)));
+  api.post<{ Body: OpenFiscalYearRequest }>('/api/ledger/periods', { schema: { body: openFiscalYearRequest } }, async (req, reply) =>
+    reply.status(201).send(await deps.fiscalPeriods.open(contextOf(req), req.body.key)),
+  );
+  api.post<{ Params: { key: string } }>('/api/ledger/periods/:key/close', async (req) => deps.fiscalPeriods.close(contextOf(req), req.params.key));
+  api.post<{ Params: { key: string }; Body: ReopenFiscalYearRequest }>('/api/ledger/periods/:key/reopen', { schema: { body: reopenFiscalYearRequest } }, async (req) =>
+    deps.fiscalPeriods.reopen(contextOf(req), req.params.key, req.body.reason),
+  );
+  api.get<{ Querystring: { from?: string; to?: string; limit?: string; offset?: string } }>('/api/ledger/journal', async (req) => deps.moneyAccounts.journal(contextOf(req), req.query));
+  api.get<{ Params: { code: string }; Querystring: { from?: string; to?: string; limit?: string; offset?: string } }>('/api/ledger/accounts/:code/statement', async (req) =>
+    deps.moneyAccounts.ledgerAccount(contextOf(req), req.params.code, req.query),
+  );
   api.patch<{ Params: { key: string }; Body: UpdateAccountRequest }>('/api/money/accounts/:key', { schema: { body: updateAccountRequest } }, async (req) =>
     deps.moneyAccounts.update(contextOf(req), req.params.key, req.body),
   );

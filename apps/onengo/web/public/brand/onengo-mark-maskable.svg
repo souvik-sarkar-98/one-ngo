@@ -6,12 +6,12 @@
       <stop offset="1" stop-color="#174b6e"/>
     </linearGradient>
   </defs>
-  <!-- Full-bleed square for maskable icons; the mark sits inside the 80% safe zone -->
+  <!-- Full-bleed square for maskable icons; the monogram sits inside the 80% safe zone -->
   <rect width="512" height="512" fill="url(#bg)"/>
   <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
-    <g transform="rotate(20 256 256)">
-      <circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round" stroke-dasharray="130.9 104.7"/>
+    <g fill="none" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="#ffffff" d="M141 176 L195 146 V366 M153 366 H227"/>
+      <path stroke="#f6b64e" d="M287 366 V146 L371 366 V146"/>
     </g>
-    <circle cx="256" cy="256" r="36" fill="#f6b64e"/>
   </g>
 </svg>

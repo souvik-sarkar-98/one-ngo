@@ -150,6 +150,26 @@
   /* Loading spinner. */
   --spinner-size: 16px;
   --spinner-track: rgba(148, 163, 184, .35);
+
+  /* The builder flow map: one colour per kind, and the states and wiring cues drawn on the cards. */
+  --flow-record: #2563eb;
+  --flow-list: #0d9488;
+  --flow-page: #7c3aed;
+  --flow-workflow: #d97706;
+  --flow-action: #c2410c;
+  --flow-report: #0369a1;
+  --flow-receipt: #4d7c0f;
+  --flow-signatory: #db2777;
+  --flow-on-kind: #fff;
+  --flow-found: #f59e0b;
+  --flow-published: #15803d;
+  --flow-published-line: #b7e0c4;
+  --flow-published-bg: #f0faf3;
+  --flow-draft: #b45309;
+  --flow-draft-line: #f1d2a2;
+  --flow-draft-bg: #fff8ec;
+  --flow-target: #16a34a;
+  --flow-target-bg: #bbf7d0;
 }
 
 /* Phone: touch targets are at least 44px, and field text is 16px so iOS does not zoom in on focus. */

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Title } from '@angular/platform-browser';
@@ -9,6 +10,8 @@ import { TranslatePipe } from '../services/i18n';
 import { CfForm } from '../ui/cf-form';
 import { publicControls, type PublicField } from './public-fields';
 import { PUBLIC_STYLES, paintPublic } from './public-look';
+import { PublicSteps } from './public-steps';
+import type { PublicStage } from './public-stages';
 import { Btn } from '@onengo/web-kit';
 
 interface FormView {
@@ -17,6 +20,7 @@ interface FormView {
   label: string;
   thanks: string | null;
   fields: PublicField[];
+  steps?: PublicStage[];
 }
 
 interface CataloguePage {
@@ -26,7 +30,7 @@ interface CataloguePage {
 /** A public create form. No sign-in. A reference field searches that type's catalogue. */
 @Component({
   selector: 'app-public-form-screen',
-  imports: [Btn, CfForm, TranslatePipe],
+  imports: [Btn, CfForm, NgTemplateOutlet, PublicSteps, TranslatePipe],
   styles: PUBLIC_STYLES,
   template: `
     <header class="pub__band">
@@ -45,7 +49,7 @@ interface CataloguePage {
               <a class="pub__link" [href]="link()">{{ link() }}</a>
             }
           } @else {
-            @for (field of references(); track field.key) {
+            <ng-template #refBlock let-field>
               <div class="pub__ref">
                 <label [attr.for]="'ref-' + field.key">{{ field.label }}</label>
                 <input [placeholder]="'ui.public.search' | t" [id]="'ref-' + field.key" [value]="query()" (input)="query.set(text($event))" (change)="search(field)" />
@@ -55,11 +59,18 @@ interface CataloguePage {
                   }
                 </ul>
               </div>
+            </ng-template>
+            @if (page.steps?.length) {
+              <app-public-steps [steps]="page.steps!" [fields]="page.fields" [values]="values()" [errors]="errors()" [busy]="busy()" [reference]="refBlock" (valuesChange)="values.set($event)" (submitted)="submit()" />
+            } @else {
+              @for (field of references(); track field.key) {
+                <ng-container [ngTemplateOutlet]="refBlock" [ngTemplateOutletContext]="{ $implicit: field }" />
+              }
+              <cf-form [fields]="controls()" [values]="values()" [errors]="errors()" (valuesChange)="values.set($event)" />
+              <div class="pub__actions">
+                <button appBtn="primary" type="button" [disabled]="busy()" (click)="submit()">{{ 'ui.public.submit' | t }}</button>
+              </div>
             }
-            <cf-form [fields]="controls()" [values]="values()" [errors]="errors()" (valuesChange)="values.set($event)" />
-            <div class="pub__actions">
-              <button appBtn="primary" type="button" [disabled]="busy()" (click)="submit()">{{ 'ui.public.submit' | t }}</button>
-            </div>
             @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
           }
         </section>

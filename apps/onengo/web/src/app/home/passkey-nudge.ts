@@ -14,7 +14,7 @@ const dismissedKey = (userId: string) => `ngo.passkeyNudge.dismissed.${userId}`;
 /**
  * Home's invitation to save a passkey on this device. It shows only when this
  * browser can use passkeys, the organisation offers them, and the person has
- * none saved. The device is named from the browser, so nothing is typed.
+ * none saved. The device's name fills the name field, which the person may change.
  */
 @Component({
   selector: 'app-passkey-nudge',
@@ -65,6 +65,10 @@ const dismissedKey = (userId: string) => `ngo.passkeyNudge.dismissed.${userId}`;
           <p class="muted nudge__text">{{ 'ui.passkeys.nudgeText' | t }}</p>
           @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
           <form (submit)="save($event)">
+            <div class="field">
+              <label for="nudge-name">{{ 'ui.passkeys.name' | t }}</label>
+              <input id="nudge-name" name="passkeyName" type="text" maxlength="60" [placeholder]="'ui.passkeys.namePlaceholder' | t" [value]="name()" (input)="editName(value($event))" />
+            </div>
             @if (twoStep()) {
               <div class="field">
                 <label for="nudge-password">{{ 'ui.auth.password' | t }}</label>
@@ -96,9 +100,13 @@ export class PasskeyNudge implements OnInit {
   readonly error = signal('');
   readonly password = signal('');
   readonly code = signal('');
+  /** The name for the passkey: the device's name until the person types their own. */
+  readonly name = signal('');
+  private nameEdited = false;
   readonly twoStep = computed(() => !!this.session.me()?.twoStepEnabled);
 
   async ngOnInit(): Promise<void> {
+    void this.suggestName();
     const me = this.session.me();
     if (!me || this.isDismissed(me.userId)) return;
     if (!(await passkeysSupported())) return;
@@ -114,6 +122,11 @@ export class PasskeyNudge implements OnInit {
     return (e.target as HTMLInputElement).value;
   }
 
+  editName(text: string): void {
+    this.nameEdited = true;
+    this.name.set(text);
+  }
+
   async save(e: Event): Promise<void> {
     e.preventDefault();
     const me = this.session.me();
@@ -124,9 +137,12 @@ export class PasskeyNudge implements OnInit {
       const reauth = this.twoStep() ? { password: this.password(), totpCode: this.code().trim() } : {};
       const begun = await this.passkeys.begin(reauth);
       const response = await createPasskey(begun.options);
-      await this.passkeys.confirm(begun.challengeId, response, currentDeviceName());
+      // An empty name falls back to the device's name, so nothing has to be typed.
+      const name = this.name().trim() || (await currentDeviceName());
+      await this.passkeys.confirm(begun.challengeId, response, name);
       this.password.set('');
       this.code.set('');
+      this.session.rememberPasskey(me.tenant.key);
       this.remember(me.userId);
       this.done.set(true);
     } catch (err) {
@@ -141,6 +157,12 @@ export class PasskeyNudge implements OnInit {
     const me = this.session.me();
     if (me) this.remember(me.userId);
     this.show.set(false);
+  }
+
+  /** Fills the name with the device's name, unless the person has already typed one. */
+  private async suggestName(): Promise<void> {
+    const suggested = await currentDeviceName();
+    if (!this.nameEdited) this.name.set(suggested);
   }
 
   private isDismissed(userId: string): boolean {

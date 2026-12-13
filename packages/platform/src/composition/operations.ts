@@ -31,7 +31,7 @@ import type { Finance, Records } from './records.js';
 export function wireOperations(
   base: Base,
   { definitions }: Definitions,
-  { records }: Records,
+  { records, choices }: Records,
   finance: Finance,
   { notifications }: Messaging,
   { payments }: Payments,
@@ -72,6 +72,8 @@ export function wireOperations(
   const bulk = new BulkService(tm, definitions, records, actions, shares, exports, jobs, options.bulkInlineRecords, options.bulkMaxRecords);
   const publicForms = new PublicFormService(tm, organisation, definitions, records, new PostgresPublicFormLinkStore(base.db), crypto, audit);
   const dataFeeds = new DataFeedService(tm, organisation, definitions, new PgRecordQueries(), postgresAdministrationStore(base.sequences), apiKeys);
+  // Dropdowns that take their options from a data feed read it through the same service, without a key.
+  choices.bindFeeds(dataFeeds);
   return {
     approvals,
     automations,

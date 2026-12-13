@@ -1,4 +1,4 @@
-import type { ActionRunResult, PendingApproval, QueryResult, Receipt, ReceiptPrint, RecordQueryBody, RecordView, SaveResult } from '../../models';
+import type { ActionRunResult, FieldOptionsAnswer, PendingApproval, QueryResult, Receipt, ReceiptPrint, RecordQueryBody, RecordView, SaveResult } from '../../models';
 
 /** What the record screens need from the server. The only implementation that talks HTTP is in http-gateway.ts. */
 export interface RecordsGateway {
@@ -19,6 +19,8 @@ export interface RecordsGateway {
   /** The record's live public link, or null when it has none. */
   publicLink(type: string, id: string): Promise<string | null>;
   revokePublicLink(type: string, id: string): Promise<void>;
+  /** The options of a choice field that looks them up, for the record as filled in so far; q is the search text of a searchable field. */
+  fieldOptions(type: string, field: string, record: Record<string, unknown>, q?: string, recordId?: string): Promise<FieldOptionsAnswer>;
 }
 
 /** An error as the server reports it: a message, a code, and per-field issues. */

@@ -56,7 +56,7 @@ function* tokens(html: string): Generator<Token> {
       i = end < 0 ? html.length : end + 3;
       continue;
     }
-    const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*)*)>/.exec(html.slice(lt));
+    const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/.exec(html.slice(lt));
     if (!m) {
       if (/^<[!?]/.test(html.slice(lt))) {
         const end = html.indexOf('>', lt);

@@ -1,6 +1,6 @@
 import { t } from '../../i18n/i18n';
 import { focusFirstInvalid } from './focus-invalid';
-import type { FormLayout, PendingApproval, Receipt, RecordView, RuntimeAction } from '../../models';
+import type { FieldDef, FormLayout, PendingApproval, Receipt, RecordView, RuntimeAction } from '../../models';
 import {
   actionForm,
   availableActions,
@@ -20,7 +20,7 @@ import {
 import { asSignature, dataUrlBlob, type FileUploader } from '../../fields/files';
 import { peopleSource, type PeopleGateway, type PersonOption, type PersonSuggestion } from '../../people/people';
 import type { Suggestion, SuggestionSource } from '../../ui-logic/autocomplete';
-import { changedOnly, conditionHolds, fieldModels, formProblems, fromFormValues, isComputed, newRecordValues, splitIssues, stepKeys, toFormValues, withDefaults, type FieldModel, type FieldOptions, type FormValues, type Viewer } from './forms';
+import { changedOnly, conditionHolds, fieldModels, formProblems, fromFormValues, isComputed, lookupInputs, newRecordValues, splitIssues, stepKeys, toFormValues, withDefaults, type FieldModel, type FieldOptions, type FormValues, type OptionState, type Viewer } from './forms';
 import { asGatewayError, type RecordsGateway } from '../gateway/gateway';
 import { recordTitle, type DetailSection } from './present';
 import { copyPicked, followPerson, personTitles, pickReference, recordSource, referenceTitles, type PickOption } from './references';
@@ -53,7 +53,11 @@ export interface RecordSnapshot {
   /** The list view's related sections for the open record. */
   related: RelatedSection[];
   mode: RecordMode | null;
+  /** The edit step open, as an index into the list view's edit steps. Kept here, not in the address. */
+  editStep: number;
   values: FormValues;
+  /** Options of the choice fields that look them up, by field key: loading, the list, or why there is none. */
+  options: Record<string, OptionState>;
   /** What chosen references and people are shown as, by id. */
   titles: Record<string, string>;
   /** An action is showing its confirmation in place of its form. Not kept in the address, so a reload returns to the form. */
@@ -81,7 +85,9 @@ const IDLE: RecordSnapshot = {
   pending: null,
   related: [],
   mode: null,
+  editStep: 0,
   values: {},
+  options: {},
   titles: {},
   confirming: false,
   loading: false,
@@ -106,6 +112,14 @@ export class RecordSession {
   private loadingId: string | null = null;
   private readonly sources = new Map<string, SuggestionSource>();
   private readonly loadingTitles = new Set<string>();
+  /** Dynamic options: the newest request per field, answers kept for the open form, whether a reload should drop a value that is no longer offered, and the debounced reloads waiting. */
+  private readonly optionTokens = new Map<string, number>();
+  private readonly optionCache = new Map<string, { value: string; label: string }[]>();
+  private readonly dropStale = new Map<string, boolean>();
+  private readonly pendingReloads = new Set<string>();
+  private reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  private epoch = 0;
+  private silent = false;
 
   constructor(
     private readonly gateway: RecordsGateway,
@@ -115,6 +129,13 @@ export class RecordSession {
     private readonly links: RecordLinks = NO_LINKS,
     private readonly files?: FileUploader,
   ) {}
+
+  /** Stops any waiting reload; call when the screen goes away. */
+  dispose(): void {
+    clearTimeout(this.reloadTimer);
+    this.pendingReloads.clear();
+    this.epoch++;
+  }
 
   get snapshot(): RecordSnapshot {
     return this.snap;
@@ -176,6 +197,11 @@ export class RecordSession {
   async choose(key: string, option: Suggestion | null): Promise<void> {
     const o = option as PickOption | null;
     const field = this.fieldDefs().find((f) => f.key === key);
+    if (field?.choicesLookup) {
+      const { [key]: _, ...errors } = this.snap.errors;
+      this.set({ values: { ...this.snap.values, [key]: o?.id ?? '' }, titles: o ? { ...this.snap.titles, [o.id]: o.label } : this.snap.titles, errors });
+      return;
+    }
     if (!o || !field) {
       if (field?.type === 'person') this.set({ values: this.followedValues(key, null) });
       else this.pickReference(key, null);
@@ -212,6 +238,7 @@ export class RecordSession {
     const source = this.sourceFor(field);
     if (!source) return null;
     const v = this.snap.values[field.key];
+    if (field.dynamic) return { source, text: typeof v === 'string' && v ? (this.snap.titles[v] ?? field.options.find((o) => o.value === v)?.label ?? v) : '' };
     return { source, text: typeof v === 'string' && v ? (this.snap.titles[v] ?? '') : '' };
   }
 
@@ -271,6 +298,7 @@ export class RecordSession {
       const r = this.snap.record;
       return step ? stepKeys(this.spec.type, step, r?.data ?? {}, r?.status ?? null, this.viewer()) : [];
     }
+    if (this.spec.editSteps.length) return this.spec.editSteps[this.snap.editStep]?.fields ?? this.spec.editKeys;
     return this.spec.editKeys;
   }
 
@@ -283,7 +311,7 @@ export class RecordSession {
     const { record, mode } = this.snap;
     if (mode?.kind === 'action') {
       const form = actionForm(this.actionDef(mode.action));
-      return fieldModels(form, keys, fromFormValues(form, this.snap.values), record?.status ?? null, this.viewer(), opts);
+      return fieldModels(form, keys, fromFormValues(form, this.snap.values), record?.status ?? null, this.viewer(), { ...opts, dynamic: this.snap.options });
     }
     const data = { ...(record?.data ?? {}), ...fromFormValues(this.spec.type, this.snap.values) };
     const status =
@@ -292,7 +320,13 @@ export class RecordSession {
         : mode?.kind === 'step'
           ? (this.spec.workflow?.transitions.find((t) => t.key === mode.step)?.to ?? record?.status ?? null)
           : (record?.status ?? null);
-    return fieldModels(this.spec.type, keys, data, status, this.viewer(), { ...opts, from: record?.status ?? null });
+    return fieldModels(this.spec.type, keys, data, status, this.viewer(), { ...opts, from: record?.status ?? null, dynamic: this.snap.options });
+  }
+
+  /** Fetches the options of a field again after they could not be loaded. */
+  retryOptions(key: string): void {
+    const f = this.fieldDefs().find((x) => x.key === key);
+    if (f?.choicesLookup) void this.loadOptions(f);
   }
 
   /**
@@ -303,6 +337,29 @@ export class RecordSession {
     const data = { ...(this.snap.record?.data ?? {}), ...fromFormValues(this.spec.type, this.snap.values) };
     const status = this.spec.workflow?.initial ?? null;
     return this.spec.createSteps.flatMap((s, i) => (conditionHolds(s.visibleWhen, data, status, this.viewer()) ? [i] : []));
+  }
+
+  /** The edit steps the form goes through, as indexes into the list view's edit steps; a step whose `visibleWhen` is false for the values so far is left out. */
+  shownEditSteps(): number[] {
+    const data = { ...(this.snap.record?.data ?? {}), ...fromFormValues(this.spec.type, this.snap.values) };
+    const status = this.snap.record?.status ?? null;
+    return this.spec.editSteps.flatMap((s, i) => (conditionHolds(s.visibleWhen, data, status, this.viewer()) ? [i] : []));
+  }
+
+  goEditStep(step: number): void {
+    this.set({ editStep: step });
+  }
+
+  /** Saves the editable values of every shown edit step; a problem sends the form to the first shown step holding a field with one. */
+  async saveEditSteps(): Promise<void> {
+    const r = this.snap.record!;
+    const shown = this.shownEditSteps();
+    const keys = shown.flatMap((i) => this.spec.editSteps[i]!.fields);
+    const models = this.fields(keys);
+    await this.run(models, () => saveEdit(this.gateway, this.spec, r, this.snap.values, editable(models)));
+    const bad = Object.keys(this.snap.errors);
+    const at = shown.find((i) => this.spec.editSteps[i]!.fields.some((k) => bad.includes(k)));
+    if (at !== undefined && at !== this.snap.editStep) this.set({ editStep: at });
   }
 
   /** Whether any editable value among `fields` differs from the stored record. */
@@ -440,7 +497,7 @@ export class RecordSession {
     this.modeKey = key;
     // What just happened to this record outlives the form it happened in: an action
     // closes its confirmation as it finishes, and its message has to survive that.
-    this.set({ errors: {}, general: [], error: '', confirming: false });
+    this.set({ errors: {}, general: [], error: '', confirming: false, editStep: 0 });
     if (!sameCreate) this.resetValues(presets);
   }
 
@@ -466,7 +523,111 @@ export class RecordSession {
     return mode?.kind === 'action' ? actionForm(this.actionDef(mode.action)).fields : this.spec.type.fields;
   }
 
+  // ------------------------------------------------------- dynamic options
+
+  private optionsRecord(): Record<string, unknown> {
+    return { ...(this.snap.record?.data ?? {}), ...fromFormValues(this.spec.type, this.snap.values) };
+  }
+
+  private dynamicFields() {
+    return this.fieldDefs().filter((f) => f.choicesLookup);
+  }
+
+  /** Loads each dynamic field of the form that has just opened. */
+  private loadAllOptions(): void {
+    const kind = this.snap.mode?.kind;
+    if (kind !== 'create' && kind !== 'edit' && kind !== 'step' && kind !== 'action') return;
+    if (kind !== 'create' && kind !== 'action' && !this.snap.record) return;
+    for (const f of this.dynamicFields()) {
+      this.dropStale.set(f.key, false);
+      void this.loadOptions(f);
+    }
+  }
+
+  /** A change of values: each dynamic field reading a changed field drops its old list at once and reloads after a pause. */
+  private inputsChanged(before: FormValues, after: FormValues): void {
+    if (this.silent) return;
+    const changed = (k: string) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null);
+    let any = false;
+    for (const f of this.dynamicFields()) {
+      if (!lookupInputs(f).some(changed)) continue;
+      any = true;
+      this.optionTokens.set(f.key, (this.optionTokens.get(f.key) ?? 0) + 1);
+      this.dropStale.set(f.key, true);
+      this.pendingReloads.add(f.key);
+      this.snap = { ...this.snap, options: { ...this.snap.options, [f.key]: { loading: true, options: this.snap.options[f.key]?.options ?? [] } } };
+    }
+    if (!any) return;
+    clearTimeout(this.reloadTimer);
+    const epoch = this.epoch;
+    this.reloadTimer = setTimeout(() => {
+      if (epoch !== this.epoch) return;
+      const keys = [...this.pendingReloads];
+      this.pendingReloads.clear();
+      for (const key of keys) {
+        const f = this.dynamicFields().find((x) => x.key === key);
+        if (f) void this.loadOptions(f);
+      }
+    }, OPTIONS_DEBOUNCE_MS);
+  }
+
+  private async loadOptions(f: FieldDef): Promise<void> {
+    const record = this.optionsRecord();
+    const cacheKey = JSON.stringify([f.key, lookupInputs(f).map((k) => record[k] ?? null), '']);
+    const token = (this.optionTokens.get(f.key) ?? 0) + 1;
+    this.optionTokens.set(f.key, token);
+    const epoch = this.epoch;
+    const cached = this.optionCache.get(cacheKey);
+    if (cached) {
+      this.settleOptions(f.key, { loading: false, options: cached });
+      return;
+    }
+    this.set({ options: { ...this.snap.options, [f.key]: { loading: true, options: this.snap.options[f.key]?.options ?? [] } } });
+    let state: OptionState;
+    try {
+      const answer = await this.gateway.fieldOptions(this.spec.type.key, f.key, record, undefined, this.snap.record?.id);
+      if (answer.unavailable) state = { loading: false, options: answer.options ?? [], error: answer.unavailable };
+      else {
+        this.optionCache.set(cacheKey, answer.options);
+        state = { loading: false, options: answer.options };
+      }
+    } catch (e) {
+      state = { loading: false, options: [], error: asGatewayError(e, t('ui.records.optionsFailed')).message };
+    }
+    if (token !== this.optionTokens.get(f.key) || epoch !== this.epoch) return;
+    this.settleOptions(f.key, state);
+  }
+
+  /** Takes an answer in; after a change of inputs, a chosen value the new options no longer offer is cleared. */
+  private settleOptions(key: string, state: OptionState): void {
+    this.set({ options: { ...this.snap.options, [key]: state } });
+    if (state.error || !this.dropStale.get(key)) return;
+    this.dropStale.set(key, false);
+    const v = this.snap.values[key];
+    if (typeof v === 'string' && v && !state.options.some((o) => o.value === v)) {
+      const { [key]: _, ...errors } = this.snap.errors;
+      this.set({ values: { ...this.snap.values, [key]: '' }, errors });
+    }
+  }
+
+  private optionSource(key: string): SuggestionSource {
+    return {
+      minLength: 0,
+      search: async (text) => {
+        const answer = await this.gateway.fieldOptions(this.spec.type.key, key, this.optionsRecord(), text.trim() || undefined, this.snap.record?.id);
+        if (answer.unavailable) throw new Error(answer.unavailable);
+        return answer.options.map((o) => ({ id: o.value, label: o.label }));
+      },
+    };
+  }
+
   private sourceFor(field: FieldModel): SuggestionSource | null {
+    if (field.dynamic?.searchable) {
+      const key = `option:${field.key}`;
+      let source = this.sources.get(key);
+      if (!source) this.sources.set(key, (source = this.optionSource(field.key)));
+      return source;
+    }
     // A person field that looks people up by an email field gets its own source, which reads that email as it is now.
     const emailFrom = field.kind === 'person' ? this.fieldDefs().find((f) => f.key === field.key)?.emailFrom : undefined;
     const key = field.kind === 'person' ? (emailFrom ? `person:${field.key}` : 'person') : field.kind === 'reference' && field.referenceType ? `record:${field.referenceType}` : '';
@@ -511,6 +672,20 @@ export class RecordSession {
   }
 
   private resetValues(presets: Record<string, string> = {}): void {
+    this.silent = true;
+    try {
+      this.resetFormValues(presets);
+    } finally {
+      this.silent = false;
+    }
+    // A new form starts its options afresh; answers still on their way for the old one are dropped.
+    clearTimeout(this.reloadTimer);
+    this.pendingReloads.clear();
+    this.epoch++;
+    this.loadAllOptions();
+  }
+
+  private resetFormValues(presets: Record<string, string>): void {
     const { record, mode } = this.snap;
     if (mode?.kind === 'action') this.set({ values: toFormValues(actionForm(this.actionDef(mode.action)), {}) });
     else if (mode?.kind === 'create') {
@@ -531,7 +706,7 @@ export class RecordSession {
       const extras = await recordExtras(this.gateway, this.spec, res.record.id);
       const mode: RecordMode = created ? { kind: 'view' } : this.snap.mode!;
       this.loadingId = res.record.id;
-      this.set({ record: res.record, ...extras, receipts: res.receipts.length ? res.receipts : extras.receipts, message: res.message, mode });
+      this.set({ record: res.record, ...extras, receipts: res.receipts.length ? res.receipts : extras.receipts, message: res.message, mode, editStep: 0 });
       this.modeKey = JSON.stringify([res.record.id, mode]);
       this.resetValues();
       this.hooks.saved(res.record, created, res.open);
@@ -562,10 +737,15 @@ export class RecordSession {
   }
 
   private set(change: Partial<RecordSnapshot>): void {
+    const before = this.snap.values;
     this.snap = { ...this.snap, ...change };
+    if (change.values && change.values !== before) this.inputsChanged(before, change.values);
     for (const fn of this.listeners) fn(this.snap);
   }
 }
+
+/** How long after a change of an input field the options are fetched again. */
+export const OPTIONS_DEBOUNCE_MS = 300;
 
 function editable(fields: FieldModel[]): string[] {
   return fields.filter((f) => !f.readOnly).map((f) => f.key);

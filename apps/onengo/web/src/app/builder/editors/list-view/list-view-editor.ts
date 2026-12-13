@@ -321,8 +321,37 @@ const SHOWS_LABEL: Record<ops.ChipShows, string> = {
 
             <section class="lv-section">
               <h3 class="lv-title">{{ 'ui.builder.schema.prop.edit' | t }}</h3>
-              <span class="lv-label">{{ 'ui.builder.schema.prop.fields' | t }}</span>
-              <app-field-pills id="edit-fields" [label]="'ui.builder.schema.prop.fields' | t" [keys]="b.edit?.fields ?? []" [options]="enterable()" (changed)="edit(ops.setEditFields, $event)" />
+              <app-chip-filter-bar [chips]="createModes()" [activeId]="editMode()" (chipSelect)="setEditMode($any($event))" />
+              @if (editMode() === 'page') {
+                <span class="lv-label">{{ 'ui.builder.schema.prop.fields' | t }}</span>
+                <app-field-pills id="edit-fields" [label]="'ui.builder.schema.prop.fields' | t" [keys]="b.edit?.fields ?? []" [options]="enterable()" (changed)="edit(ops.setEditFields, $event)" />
+              } @else {
+                <p class="help">{{ 'ui.builder.listView.dragHint' | t }}</p>
+                <div class="lv-steps">
+                  @for (s of b.edit?.steps ?? []; track $index; let si = $index) {
+                    <div class="lv-step">
+                      <div class="field">
+                        <label [for]="'lv-edit-step-' + si">{{ 'ui.builder.listView.step' | t: { n: si + 1 } }}</label>
+                        <input [placeholder]="'ui.placeholder.enterStepLabel' | t" [id]="'lv-edit-step-' + si" [value]="s.label" (input)="edit(ops.setEditStepLabel, si, val($event))" />
+                      </div>
+                      <div class="field">
+                        <label [for]="'lv-edit-when-' + si">{{ 'ui.builder.listView.stepWhen' | t }}</label>
+                        <input [id]="'lv-edit-when-' + si" [value]="s.visibleWhen ?? ''" (change)="edit(ops.setEditStepWhen, si, val($event))" />
+                      </div>
+                      <app-field-pills
+                        group="edit-steps"
+                        [id]="'edit-step-' + si"
+                        [label]="s.label"
+                        [keys]="s.fields"
+                        [options]="enterable()"
+                        (changed)="edit(ops.setEditStepFields, si, $event)"
+                        (received)="placeEdit($event, si)" />
+                      <button appBtn size="sm" type="button" (click)="edit(ops.removeEditStep, si)">{{ 'ui.builder.workflow.removeStep' | t }}</button>
+                    </div>
+                  }
+                </div>
+                <button appBtn size="sm" type="button" (click)="edit(ops.addEditStep, '')">{{ 'ui.builder.workflow.addStep' | t }}</button>
+              }
               <div class="lv-layout">
                 <label class="lv-label" for="edit-columns">{{ 'ui.builder.listView.formColumns' | t }}</label>
                 <select id="edit-columns" (change)="setColumns('edit', val($event))">
@@ -434,6 +463,7 @@ export class ListViewEditor {
   readonly chip = computed(() => this.store.body()?.chips?.[this.store.chipIndex()] ?? null);
   readonly section = computed(() => this.store.body()?.detail?.sections[this.store.sectionIndex()] ?? null);
   readonly mode = computed(() => (this.store.body() ? ops.createMode(this.store.body()!) : 'page'));
+  readonly editMode = computed(() => (this.store.body() ? ops.editMode(this.store.body()!) : 'page'));
   /** The record types the app can show, plus the list view's own when it is not (yet) among them. */
   readonly recordTypes = computed(() => {
     const own = this.store.recordTypeKey();
@@ -540,6 +570,15 @@ export class ListViewEditor {
     this.edit(ops.setCreateMode, mode, type?.label ?? '', fallback);
   }
 
+  setEditMode(mode: ops.CreateMode): void {
+    const type = this.store.type();
+    this.edit(ops.setEditMode, mode, type?.label ?? '', this.store.preview()?.spec.editKeys ?? []);
+  }
+
+  placeEdit(drop: FieldDrop, step: number): void {
+    this.edit(ops.placeEditField, drop.field, step, drop.index);
+  }
+
   place(drop: FieldDrop, step: number): void {
     this.edit(ops.placeCreateField, drop.field, step, drop.index);
   }
@@ -566,7 +605,7 @@ export class ListViewEditor {
     return (keys.length ? keys : [...labels.keys()]).map((key) => ({ key, label: labels.get(key) ?? key }));
   }
   readonly createOptions = computed<FieldOption[]>(() => (this.store.body() ? this.formOptions(ops.createFields(this.store.body()!)) : []));
-  readonly editOptions = computed<FieldOption[]>(() => (this.store.body() ? this.formOptions(this.store.body()!.edit?.fields ?? []) : []));
+  readonly editOptions = computed<FieldOption[]>(() => (this.store.body() ? this.formOptions(ops.editFields(this.store.body()!)) : []));
 
   toggleChip(form: 'create' | 'edit', id: string, on: boolean): void {
     const b = this.store.body();

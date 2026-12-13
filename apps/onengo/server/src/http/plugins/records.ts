@@ -9,6 +9,7 @@ import {
   bulkRequest,
   createRecordRequest,
   deletedPageResponse,
+  fieldOptionsRequest,
   recordQueryRequest,
   restoreRecordRequest,
   restoredRecordResponse,
@@ -18,6 +19,8 @@ import {
   type AggregateRequestBody,
   type BulkRequest,
   type CreateRecordRequest,
+  type FieldOptionsRequest,
+  type FieldOptionsResponse,
   type RecordQueryRequest,
   type RestoreRecordRequest,
   type TransitionRequest,
@@ -46,6 +49,19 @@ export async function recordRoutes(api: FastifyInstance, { deps }: { deps: Recor
     const ctx = contextOf(req);
     return deps.queryRecords.run(ctx, req.params.type, req.body);
   });
+
+  /**
+   * { field, record, recordId?, q? } → { options: [{ value, label }], unavailable? }: the options of a choice field that takes
+   * them from a lookup connector or data feed, for the record as filled in so far (`recordId` adds the stored values of the fields
+   * not sent; `q` narrows a searchable field by label). Needs permission to create or update the type and to read the field;
+   * 404 for a field with no lookup. A source that cannot be reached answers 200 with no options and the reason in `unavailable`.
+   * Shares the signed-in API rate limit.
+   */
+  api.post<{ Params: { type: string }; Body: FieldOptionsRequest }>(
+    '/api/records/:type/field-options',
+    { schema: { body: fieldOptionsRequest } },
+    async (req): Promise<FieldOptionsResponse> => deps.fieldOptions.run(contextOf(req), req.params.type, req.body),
+  );
 
   /**
    * One operation over selected records: { ids } or { query } (every match, up to the limit), and

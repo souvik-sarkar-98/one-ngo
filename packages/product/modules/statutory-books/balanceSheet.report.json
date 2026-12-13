@@ -1,0 +1,48 @@
+{
+  "key": "balanceSheet",
+  "hidden": false,
+  "label": "Balance sheet",
+  "parameters": [
+    { "key": "asOf", "label": "As on", "type": "date", "required": true }
+  ],
+  "datasets": [
+    {
+      "key": "assets",
+      "label": "Assets",
+      "source": "ledger",
+      "accounts": ["BANK", "CASH"],
+      "asOf": "params.asOf"
+    },
+    {
+      "key": "funds",
+      "label": "Opening funds",
+      "source": "ledger",
+      "accounts": ["OPENING_FUNDS"],
+      "asOf": "params.asOf"
+    },
+    {
+      "key": "income",
+      "label": "Income",
+      "source": "ledger",
+      "accounts": ["DONATION_INCOME", "MEM_FEES", "EARN_INTEREST", "EARN_SALES", "EARN_FEES", "EARN_OTHER"],
+      "asOf": "params.asOf"
+    },
+    {
+      "key": "spending",
+      "label": "Expenditure",
+      "source": "ledger",
+      "accounts": ["EXP_ADMIN", "EXP_PROGRAM", "EXP_TRAVEL", "EXP_OTHER"],
+      "asOf": "params.asOf"
+    }
+  ],
+  "calculations": [
+    { "key": "totalAssets", "label": "Total assets", "expression": "sum(datasets.assets.rows, 'balance')" },
+    { "key": "openingFunds", "label": "Opening funds", "expression": "0 - sum(datasets.funds.rows, 'balance')" },
+    { "key": "surplus", "label": "Accumulated surplus", "expression": "0 - sum(datasets.income.rows, 'balance') - sum(datasets.spending.rows, 'balance')" },
+    { "key": "totalFunds", "label": "Total funds", "expression": "calculations.openingFunds + calculations.surplus" },
+    { "key": "difference", "label": "Difference (must be nil)", "expression": "calculations.totalAssets - calculations.totalFunds" }
+  ],
+  "outputs": {
+    "pdf": { "template": "balanceSheet", "pageSize": "A4", "orientation": "portrait" }
+  }
+}

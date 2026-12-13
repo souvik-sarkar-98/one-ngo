@@ -2,7 +2,7 @@ import type { TenantContext } from '../ports/tenant-context.js';
 import { notFound, ruleViolation, validationFailed } from '@onengo/kernel/errors';
 import { demand } from '../permissions.js';
 import type { Tx, TransactionManager } from '../ports/transaction.js';
-import type { LedgerService, TrialBalance } from '../ledger/ledger-service.js';
+import type { JournalPage, LedgerAccountInfo, LedgerService, TrialBalance } from '../ledger/ledger-service.js';
 import type {
   AccountBalance,
   LedgerAccountSummary,
@@ -25,6 +25,33 @@ function checkDate(value: string, label: string): string {
   const ok = typeof value === 'string' && ISO_DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
   if (!ok) throw validationFailed(`${label} must be a date like 2026-04-30.`);
   return value;
+}
+
+/** Entries of the journal returned in one request, and the most a request may ask for. */
+export const JOURNAL_PAGE = 100;
+
+/** A page of the journal between two dates, with the dates and the page used. */
+export interface JournalView extends JournalPage {
+  from: string;
+  to: string;
+  offset: number;
+  limit: number;
+}
+
+/** One ledger account's statement between two dates, with the dates and the page used. */
+export interface LedgerAccountView extends LedgerStatementPage {
+  account: LedgerAccountInfo;
+  from: string;
+  to: string;
+  offset: number;
+  limit: number;
+}
+
+/** A page size from the request: at least one, at most `max`, `fallback` when none is given. */
+function pageOf(query: { limit?: number | string; offset?: number | string }, fallback: number, max: number): { limit: number; offset: number } {
+  const limit = Math.min(Math.max(Math.trunc(Number(query.limit ?? fallback)) || fallback, 1), max);
+  const offset = Math.max(Math.trunc(Number(query.offset ?? 0)) || 0, 0);
+  return { limit, offset };
 }
 
 export interface AccountBalances {
@@ -221,6 +248,52 @@ export class MoneyAccountService {
     demand(ctx.actor, 'ledger:read');
     const includeZero = query.includeZero === true || query.includeZero === 'true' || query.includeZero === '1';
     return this.transactions.withTenant(ctx.tenantId, (tx) => this.ledger.trialBalanceAsOn(tx, query.asOf || organisationToday(), { includeZero }), { readOnly: true });
+  }
+
+  /**
+   * The journal between two days (the current financial year unless given): each entry with its lines, oldest
+   * first, a page of entries at a time.
+   */
+  async journal(ctx: TenantContext, query: LedgerQuery = {}): Promise<JournalView> {
+    demand(ctx.actor, 'ledger:read');
+    const { limit, offset } = pageOf(query, JOURNAL_PAGE, JOURNAL_PAGE * 2);
+    return this.transactions.withTenant(
+      ctx.tenantId,
+      async (tx) => {
+        const range = await this.rangeOf(tx, query);
+        return { ...range, offset, limit, ...(await this.ledger.journal(tx, range, { limit, offset })) };
+      },
+      { readOnly: true },
+    );
+  }
+
+  /**
+   * One ledger account's entries between two days (the current financial year unless given), oldest first, with
+   * the running balance. Any ledger account, so the general ledger reaches accounts that no money account uses.
+   */
+  async ledgerAccount(ctx: TenantContext, code: string, query: LedgerQuery = {}): Promise<LedgerAccountView> {
+    demand(ctx.actor, 'ledger:read');
+    const { limit, offset } = pageOf(query, LEDGER_PAGE, LEDGER_PAGE);
+    return this.transactions.withTenant(
+      ctx.tenantId,
+      async (tx) => {
+        const range = await this.rangeOf(tx, query);
+        const found = await this.ledger.accountStatement(tx, code, range, { limit, offset });
+        return { ...range, offset, limit, account: found.account, ...found.statement };
+      },
+      { readOnly: true },
+    );
+  }
+
+  /** The dates a ledger page covers: the ones given, or the current financial year by default. */
+  private async rangeOf(tx: Tx, query: { from?: string; to?: string }): Promise<{ from: string; to: string }> {
+    if (query.from) checkDate(query.from, 'From date');
+    if (query.to) checkDate(query.to, 'To date');
+    const year = await this.ledger.fiscalYearOf(tx, organisationToday());
+    const from = query.from ?? year.startsOn;
+    const to = query.to ?? year.endsOn;
+    if (from > to) throw validationFailed('The from date is after the to date.');
+    return { from, to };
   }
 
   /** Every ledger account, so a bank line can be booked against the other side. */

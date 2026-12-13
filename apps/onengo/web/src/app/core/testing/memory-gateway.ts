@@ -455,6 +455,14 @@ export function memoryGateway(seed: SampleSeed = sampleSeed()): MemoryGateways {
       log('records', 'revokePublicLink', [type, id]);
       stored(type, id);
     },
+    /** A canned list for a field that looks its options up: three options, narrowed by the search text. */
+    async fieldOptions(type, field, record, q) {
+      log('records', 'fieldOptions', [type, field, record, q ?? null]);
+      if (!recordType(type).fields.find((f) => f.key === field)?.choicesLookup) throw fail('validation_failed', 'This field does not look its options up.');
+      const needle = (q ?? '').trim().toLowerCase();
+      const options = ['one', 'two', 'three'].map((n) => ({ value: n, label: n.charAt(0).toUpperCase() + n.slice(1) }));
+      return { options: needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options };
+    },
   };
 
   const token = (id: string): SignInResult => {
