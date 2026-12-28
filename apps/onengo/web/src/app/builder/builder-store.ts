@@ -70,6 +70,8 @@ export class BuilderStore {
     const caps = this.session.me()?.capabilities;
     return this.state()?.kind === 'script' ? !!caps?.scripts : !!caps?.publish;
   });
+  /** `config:delete`: an organisation administrator may delete any organisation-owned definition. */
+  readonly canDeleteDefinitions = computed(() => !!this.session.me()?.capabilities.deleteDefinitions);
   /** Phones and people who may not publish see a read-only summary. */
   readonly canEdit = computed(() => !this.narrow() && this.canPublish());
   readonly savedTime = computed(() => {

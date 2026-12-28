@@ -1,6 +1,6 @@
 import type { Params } from '../address';
 import { memoryPeople } from '../people/testing';
-import type { AdminGateway, ApiKey, AuditEntry, ConnectorView, DeletedRecord, Delivery, JobRow, OrganisationSettings, RoleSummary } from './admin';
+import type { AdminGateway, ApiKey, AuditEntry, ConnectorView, DeletedRecord, Delivery, JobRow, OrganisationSettings, RoleSummary, SignInPolicy } from './admin';
 
 const fail = (code: string, message: string) => Object.assign(new Error(message), { code, issues: [] as { path: string; message: string }[] });
 
@@ -40,6 +40,13 @@ export function memoryAdmin() {
     recordType: i % 2 ? null : 'donation',
   }));
   let settings: OrganisationSettings = { name: 'Demo Foundation', legalName: 'Demo Foundation Trust', defaultLanguage: 'en', languages: ['en', 'hi'], storage: { usedBytes: 412 * 1024 ** 2, quotaBytes: 1024 ** 3 }, apiRequestsPerMinute: 120, corsOrigins: [], financialYearStartMonth: 4, financialYearFixed: false, mailConnector: null, mailFrom: null, mailConnectors: [], fileStoreConnector: null, fileStoreConnectors: [], emailTemplates: { sign_in_code: null, password_reset: null, invite: null }, emailTemplateOptions: [{ key: 'welcome', label: 'Welcome message' }] };
+
+  /** The sign-in policy in memory. `denied` answers as for someone without `auth:configure`; `refuse` is a reason the server would refuse a change with. */
+  const signIn: { policy: SignInPolicy; denied: boolean; refuse: string | null } = {
+    policy: { passwordEnabled: true, emailCodeEnabled: true, passkeyEnabled: false, minimumAssurance: 'aal1' },
+    denied: false,
+    refuse: null,
+  };
 
   const gateway: AdminGateway = {
     async roles() {
@@ -194,6 +201,22 @@ export function memoryAdmin() {
       log('saveLayout', body);
       return body;
     },
+    async signInPolicy() {
+      log('signInPolicy');
+      if (signIn.denied) throw fail('forbidden', 'You do not have permission to configure sign-in.');
+      return { ...signIn.policy };
+    },
+    async setSignInMethods(change) {
+      log('setSignInMethods', change);
+      if (signIn.denied) throw fail('forbidden', 'You do not have permission to configure sign-in.');
+      if (signIn.refuse) throw fail('validation_failed', signIn.refuse);
+      signIn.policy = {
+        ...signIn.policy,
+        passkeyEnabled: change.passkeyEnabled ?? signIn.policy.passkeyEnabled,
+        emailCodeEnabled: change.emailCodeEnabled ?? signIn.policy.emailCodeEnabled,
+      };
+      return { ...signIn.policy };
+    },
     async saveSettings(change) {
       log('saveSettings', change);
       settings = {
@@ -214,7 +237,7 @@ export function memoryAdmin() {
       return settings;
     },
   };
-  return { gateway, calls, people };
+  return { gateway, calls, people, signIn };
 }
 
 /** A fake address bar: records every write and keeps the current parameters. */

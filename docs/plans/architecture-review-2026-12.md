@@ -278,7 +278,7 @@ Both apps run zoneless with signals. Routes are lazy-loaded, and lists use `@for
 | FE-04 | Low | `apps/onengo/web/src/app/ui/breadcrumb.ts` has no importers and nearly duplicates the web-kit version; `ui/labels.ts` and `viewport.ts` only re-export web-kit | Dead code | Delete; import from web-kit directly |
 | FE-05 | Medium | Two HTTP clients: `operator-api.ts` (fetch, CSRF, its own error shape) and `apps/onengo/web/src/app/services/api.ts` (token in memory, refresh via cookie) | Error handling and retries are implemented twice | Put a shared `HttpCore` in web-kit with pluggable auth (CSRF cookie or bearer token plus refresh) |
 | FE-06 | Low | Very large files: `migration.screen.ts` (1,162 lines), `migration-store.ts` (1,005), `memory-gateway.ts` (1,280) | Hard to review | Split by step or sub-feature |
-| FE-07 | Low | Console `app.ts:13` says "NGOOne"; the main app default is "OneNGO" | Inconsistent branding (the wireframes also say NGOOne) | Product decision (open question 5) |
+| FE-07 | Low | Console `app.ts:13` says "OneNGO"; the main app default is "OneNGO" | Inconsistent branding (the wireframes also say OneNGO) | Product decision (open question 5) |
 | FE-08 | Info (good) | `bypassSecurityTrustHtml` is used only in `sandbox=""` iframes (`template-preview.ts:50-63,108-110`; `report.screen.ts:48,56`); innerHTML goes through sanitisers (`html-editor.ts:98-183`, `rich-text-field.ts:228-238`); the main app keeps its access token in memory; console routes are gated by `operatorGuard(action)` | — | Keep |
 | FE-09 | Low | aria-label counts: 196 in main, 23 in console. A scan for images without alt text found only matches in TypeScript services, likely false positives. | Accessibility coverage unknown | Add axe-core checks to the e2e suite (`tests/e2e`) |
 | FE-10 | Info | Bundle budgets: console 300/400 kB, main 400/600 kB. No CDK virtual scrolling; console lists are capped at 200 per page by the server. | — | Measure with `ng build --stats-json`; add virtual scrolling only if long main-app lists show jank |
@@ -384,7 +384,7 @@ Two constraints shape this sequence. Migrations are forward-only with no down fi
 2. Are `published_report` (and its signatories) intentionally left out of the system SELECT grants and the tenant export (DB-09)?
 3. Which `amr`/`acr` values does the console IdP send for MFA? The enforcement rule depends on them. **Answered:** Auth0 sends `amr` `mfa`. Set `CONSOLE_OIDC_MFA_AMR=mfa`, and set the tenant's MFA policy to "Always".
 4. **Assumption:** stage and prod share one PostgreSQL cluster (DB-36). Query V6 confirms it.
-5. Is the console brand "NGOOne" or "OneNGO" (FE-07)?
+5. Is the console brand "OneNGO" or "OneNGO" (FE-07)?
 6. What retention periods should apply to security events, operator sessions, notifications and onboarding input? Each now has a configurable default, pending this answer (`RETENTION_DEFAULTS` and `OPERATOR_RETENTION_DEFAULTS` in `pg/retention.ts`; the environment names are in `.env.example`). Legal advice is pending on the 8-year default for financial tables (`retention.ts:43-59`).
 7. **Assumption:** table volumes and query frequencies. No production statistics were available, so the partitioning and index priorities should be re-ranked once V1 and V2 results are in.
 8. Should the two-person close rule hold even when only one operator holds `close` (BE-06; wireframe `index.html:93`)?

@@ -1,8 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { Icon, PageFrame, opensInPlace } from '@onengo/web-kit';
+import { EmptyState, Icon, PageFrame, opensInPlace } from '@onengo/web-kit';
 import { TranslatePipe } from '../services/i18n';
 import { ChipFilterBar } from '../ui/chip-bar';
+import { PasskeyNudge } from './passkey-nudge';
 import { MobileFormSheet } from '../ui/form-panel';
 import { ScreenHeading } from '../ui/screen-heading';
 import { Widget } from '../ui/widget';
@@ -20,7 +21,7 @@ import { HomeStore } from './home-store';
  */
 @Component({
   selector: 'app-home',
-  imports: [Widget, MobileFormSheet, ScreenHeading, TranslatePipe, PageFrame, ChipFilterBar, NgTemplateOutlet, Icon],
+  imports: [Widget, MobileFormSheet, ScreenHeading, TranslatePipe, PageFrame, ChipFilterBar, NgTemplateOutlet, Icon, EmptyState, PasskeyNudge],
   providers: [HomeStore],
   styles: `
     :host {
@@ -240,6 +241,7 @@ import { HomeStore } from './home-store';
           <div class="home__hero">
             <h1 class="home__welcome">{{ store.welcome() }}</h1>
           </div>
+          <app-passkey-nudge />
           @if (store.noRecords()) {
             <div class="notice info">{{ 'ui.home.noAccess' | t }}</div>
           }
@@ -269,23 +271,28 @@ import { HomeStore } from './home-store';
           </section>
         }
 
-        @if (store.attention().length) {
+        @let actions = store.attentionCard();
+        @if (actions.visible) {
           <section class="home__section">
             <h2 class="home__h">{{ 'ui.home.attention' | t }}</h2>
-            <ul class="panel list-rows home__attention">
-              @for (a of store.attention(); track a.id) {
-                <li>
-                  <a class="list-row" [attr.href]="a.to" (click)="follow($event, a.to)">
-                    <app-icon [name]="a.icon" />
-                    <span class="list-row__text">
-                      <strong>{{ a.label }}</strong>
-                    </span>
-                    <span class="badge warn">{{ a.count }}</span>
-                    <app-icon name="next" />
-                  </a>
-                </li>
-              }
-            </ul>
+            @if (actions.items.length) {
+              <ul class="panel list-rows home__attention">
+                @for (a of actions.items; track a.id) {
+                  <li>
+                    <a class="list-row" [attr.href]="a.to" (click)="follow($event, a.to)">
+                      <app-icon [name]="a.icon" />
+                      <span class="list-row__text">
+                        <strong>{{ a.label }}</strong>
+                      </span>
+                      <span class="badge warn">{{ a.count }}</span>
+                      <app-icon name="next" />
+                    </a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-empty-state icon="check" tone="ok" [title]="actions.emptyTitle" [text]="actions.emptyText" />
+            }
           </section>
         }
 

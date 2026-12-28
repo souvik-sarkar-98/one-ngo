@@ -25,7 +25,7 @@ import {
   type WorkflowDef,
 } from '../../runtime/definitions/types.js';
 import { findUsages, type AnyDefinition, type Usage } from '../../runtime/definitions/usages.js';
-import { isPrimary } from '../../runtime/definitions/workflows.js';
+import { isPrimary, workflowsOf } from '../../runtime/definitions/workflows.js';
 import type { Tx } from '../../domain/ports/transaction.js';
 import type { IdentityService } from '../identity/identity-service.js';
 import type { NotificationService } from '../notifications/notification-service.js';
@@ -114,12 +114,13 @@ const KIND_NOUN: Record<DefinitionKind, string> = {
 };
 
 /**
- * The kinds an organisation can delete once published. Each has a usage check in `findUsages`.
- * Record types and workflows hold records and states, so they are turned off instead.
+ * Kinds anyone who can publish may delete. An organisation administrator
+ * (`config:delete`, which the administrator role's `*` includes) may delete
+ * every other organisation-owned kind too. A definition that came with a
+ * module is turned off instead, and the home page is never deleted.
  * The web catalogue keeps a copy (`DELETABLE_KINDS` in `core/builder/catalogue.ts`).
  */
 const DELETABLE_KINDS: readonly DefinitionKind[] = ['page', 'template', 'report', 'listView'];
-const DELETABLE_LIST = 'pages, message templates, reports and lists';
 const HOME_PAGE = 'home';
 
 function distance(a: string, b: string): number {
@@ -846,15 +847,19 @@ export class BuilderSupport {
   }
 
   /**
-   * Deletes a definition the organisation made, unless another published definition still uses it.
-   * Only the kinds in DELETABLE_KINDS; record types and workflows are turned off instead.
+   * Deletes a definition the organisation made, unless another published definition still uses it,
+   * or live records still follow a record type or workflow. Anyone who can publish may delete a page,
+   * message template, report or list. Deleting any other kind needs `config:delete`, which an
+   * organisation administrator holds. A definition that came with a module is turned off instead.
    */
   async deleteDefinition(ctx: TenantContext, kind: DefinitionKind, key: string) {
-    demand(ctx.actor, kind === 'script' ? 'config:script:publish' : 'config:publish');
-    if (!DELETABLE_KINDS.includes(kind)) throw definitionInvalid(`A ${KIND_NOUN[kind]} cannot be deleted. Only ${DELETABLE_LIST} can.`);
+    if (!can(ctx.actor, 'config:delete')) {
+      if (!DELETABLE_KINDS.includes(kind)) throw forbidden(`Only an organisation administrator can delete a ${KIND_NOUN[kind]}.`);
+      demand(ctx.actor, kind === 'script' ? 'config:script:publish' : 'config:publish');
+    }
     if (kind === 'page' && key === HOME_PAGE) throw definitionInvalid('The home page cannot be deleted. Change it instead.');
-    const others = (await this.published(ctx.tenantId)).filter((d) => !(d.kind === kind && d.key === key));
-    const issues: FieldIssue[] = findUsages(others, { kind, key }).map((u) => ({
+    const all = await this.published(ctx.tenantId);
+    const issues: FieldIssue[] = findUsages(all, { kind, key }).map((u) => ({
       path: `${u.kind}:${u.key}${u.path}`,
       message: `the ${KIND_NOUN[u.kind]} '${u.label ?? u.key}' uses the ${KIND_NOUN[kind]} '${key}' (${u.what})`,
     }));
@@ -863,8 +868,27 @@ export class BuilderSupport {
       const more = issues.length > 3 ? `; and ${issues.length - 3} more` : '';
       throw definitionInvalid(`Cannot delete the ${KIND_NOUN[kind]} '${key}' while it is in use: ${shown}${more}. Change or remove those first.`, issues);
     }
+    const held = await this.recordsHolding(ctx, kind, key, all);
+    if (held) {
+      const verb = kind === 'workflow' ? (held === 1 ? 'follows' : 'follow') : held === 1 ? 'uses' : 'use';
+      throw definitionInvalid(`Cannot delete the ${KIND_NOUN[kind]} '${key}' while ${plural(held, 'record')} still ${verb} it. Delete those records first.`);
+    }
     await this.p.definitions.deleteDefinition(ctx, kind, key);
     return { kind, key, deleted: true };
+  }
+
+  /** Live records that would be left without this record type or workflow. Other kinds hold none. */
+  private async recordsHolding(ctx: TenantContext, kind: DefinitionKind, key: string, all: AnyDefinition[]): Promise<number> {
+    if (kind === 'recordType') return this.p.records.countOfType(ctx.tenantId, key);
+    if (kind !== 'workflow') return 0;
+    const body = all.find((d) => d.kind === 'workflow' && d.key === key);
+    if (!body || body.kind !== 'workflow') return 0;
+    const flows: Extract<AnyDefinition, { kind: 'workflow' }>[] = [];
+    for (const d of all) if (d.kind === 'workflow' && d.body.recordType === body.body.recordType) flows.push(d);
+    const defaultPrimary = workflowsOf(flows, body.body.recordType, (d) => d.body).find((d) => isPrimary(d.body))?.key ?? key;
+    return this.p.transactions.withTenant(ctx.tenantId, (tx) =>
+      this.p.builderStore.countOnWorkflow(tx, body.body.recordType, key, !isPrimary(body.body), defaultPrimary),
+    );
   }
 
   /** Turns a definition that came with a module back on. */

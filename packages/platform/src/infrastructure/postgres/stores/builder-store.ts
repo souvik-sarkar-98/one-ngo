@@ -41,6 +41,11 @@ export class PgBuilderStore implements BuilderStore {
     return count(tx, typeKey, (eb) => eb(sql`workflow_state ->> ${workflowKey}`, '=', state));
   }
 
+  countOnWorkflow(tx: Tx, typeKey: string, workflowKey: string, parallel: boolean, defaultPrimary: string): Promise<number> {
+    if (parallel) return count(tx, typeKey, () => sql<SqlBool>`workflow_state ->> ${workflowKey} is not null`);
+    return count(tx, typeKey, (eb) => eb(sql`coalesce(workflow_key, ${defaultPrimary})`, '=', workflowKey));
+  }
+
   async activeAccountCodes(tx: Tx): Promise<string[]> {
     const rows = await pg(tx).selectFrom('ledger_account').select('code').where('tenant_id', '=', appTenant).where('active', '=', true).execute();
     return rows.map((a) => a.code);

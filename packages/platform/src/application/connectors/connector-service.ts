@@ -10,6 +10,7 @@ import type { TransactionManager } from '../../domain/ports/transaction.js';
 import type { WebhookRequest } from '../../runtime/automation/run-action.js';
 import type { PhoneChannel, PhoneMessage } from '../notifications/notification-service.js';
 import { normalisePhone } from '../shared/phone.js';
+import { optionsOf, type ChoiceOption } from '../shared/choice-options.js';
 import { parseStorageConfig, storageSecretNames } from '../../domain/connectors/storage-config.js';
 import { oauthHasGmailSend, parseEmailConfig } from '../../domain/connectors/email-config.js';
 import { emailHttpConfig, renderEmailHttp, unknownEmailPlaceholders } from './email-connector.js';
@@ -110,7 +111,20 @@ export interface HttpDeliveryPayload {
 export interface ConnectorCalls {
   callHttp(tenantId: string, key: string, binding: HttpBinding, delivery: HttpCallDelivery): Promise<HttpCallResult>;
   lookup(tenantId: string, key: string, binding: HttpBinding & { recordId?: string | null }): Promise<LookupResult>;
+  lookupItems(tenantId: string, key: string, binding: HttpBinding & { recordId?: string | null }, map: ItemsMap): Promise<ItemsResult>;
 }
+
+/** Where a lookup connector's answer holds its list of options: the array, and the value and label inside each item. */
+export interface ItemsMap {
+  itemsPath?: string;
+  value: string;
+  label: string;
+}
+
+export type { ChoiceOption };
+
+/** The options a lookup connector's answer holds, or why it could not be read. */
+export type ItemsResult = { options: ChoiceOption[] } | { issues: FieldIssue[] };
 
 export interface ConnectorTestResult {
   ok: boolean;
@@ -199,6 +213,8 @@ const REQUIRED_SECRETS: Record<ConnectorKind, string[]> = {
 const PERMISSION = 'admin:connectors';
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const LOOKUP_BODY_BYTES = 65_536;
+/** A list of options may be longer than a record lookup's answer. */
+const LIST_BODY_BYTES = 1_048_576;
 const REDACTED = '[redacted]';
 
 /** Every required secret is set; an oauth connector also needs the refresh token its connect stored. A storage connector's secrets depend on its provider. */
@@ -732,6 +748,7 @@ export class ConnectorService implements ConnectorCalls {
     const { config } = ready;
     const responseMap = config.responseMap ?? {};
     const fields = Object.keys(responseMap);
+    // A lookup that only lists options (see lookupItems) may have no response map; a record lookup needs one.
     if (config.mode !== 'lookup' || !fields.length) return { issues: [{ path: '/connector', message: `Connector '${key}' is not a lookup.` }] };
     let mapped: LookupResult | undefined;
     const check = (res: ConnectorResponse) => {
@@ -745,6 +762,43 @@ export class ConnectorService implements ConnectorCalls {
       if (mapped && 'issues' in mapped) return mapped;
       const message = `could not be looked up: ${(error as Error).message}`;
       return { issues: fields.map((f) => ({ path: `/${f}`, message })) };
+    }
+  }
+
+  /**
+   * The list of options a lookup connector answers with. `itemsPath` is the dot path to the array (the answer
+   * itself when absent); `value` and `label` are dot paths in each item. Every failure is an issue, never a throw.
+   */
+  async lookupItems(tenantId: string, key: string, binding: HttpBinding & { recordId?: string | null }, map: ItemsMap): Promise<ItemsResult> {
+    const d: HttpCallDelivery = { eventId: null, event: 'lookup', recordId: binding.recordId ?? null, final: true };
+    const ready = await this.ready(tenantId, key, d);
+    if ('error' in ready) return { issues: [{ path: '/connector', message: ready.error }] };
+    const { config } = ready;
+    if (config.mode !== 'lookup') return { issues: [{ path: '/connector', message: `Connector '${key}' is not a lookup.` }] };
+    let found: ChoiceOption[] | undefined;
+    let problem: string | undefined;
+    const check = (res: ConnectorResponse) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(res.body);
+      } catch {
+        problem = 'the answer is not JSON';
+        return problem;
+      }
+      const list = map.itemsPath ? at(parsed, map.itemsPath) : parsed;
+      const read = optionsOf(list, map);
+      if ('error' in read) {
+        problem = map.itemsPath && list === undefined ? `the answer has no '${map.itemsPath}'` : read.error;
+        return problem;
+      }
+      found = read.options;
+      return null;
+    };
+    try {
+      await this.send(tenantId, ready.c, config, { ...binding, record: binding.record ?? {} }, d, { maxBodyBytes: LIST_BODY_BYTES, check });
+      return { options: found ?? [] };
+    } catch (error) {
+      return { issues: [{ path: '/connector', message: problem ?? (error as Error).message }] };
     }
   }
 
@@ -1050,9 +1104,10 @@ export class ConnectorService implements ConnectorCalls {
       if (!Array.isArray(inputs) || !inputs.length || inputs.length > 20 || !inputs.every((f) => typeof f === 'string' && FIELD.test(f))) {
         issues.push({ path: '/config/inputs', message: 'must list the record fields the lookup sends' });
       }
+      // The map is optional: a lookup that only lists the options of a choice field reads its answer by the field's own paths.
       const map = config.responseMap;
-      if (!isObject(map) || !Object.keys(map).length || Object.keys(map).length > 50) issues.push({ path: '/config/responseMap', message: 'must map at least one field to a path in the answer' });
-      else {
+      if (map !== undefined && (!isObject(map) || Object.keys(map).length > 50)) issues.push({ path: '/config/responseMap', message: 'must map fields to paths in the answer, at most 50' });
+      else if (isObject(map)) {
         for (const [field, path] of Object.entries(map)) {
           if (!FIELD.test(field)) issues.push({ path: `/config/responseMap/${field}`, message: 'is not a valid field name' });
           else if (typeof path !== 'string' || !path || path.length > 200 || path.split('.').some((p) => !p)) issues.push({ path: `/config/responseMap/${field}`, message: 'must be a dot-separated path such as data.name' });

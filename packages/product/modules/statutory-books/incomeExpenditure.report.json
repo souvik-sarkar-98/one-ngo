@@ -1,0 +1,35 @@
+{
+  "key": "incomeExpenditure",
+  "hidden": false,
+  "label": "Income and expenditure",
+  "parameters": [
+    { "key": "from", "label": "From", "type": "date", "required": true },
+    { "key": "to", "label": "To", "type": "date", "required": true }
+  ],
+  "datasets": [
+    {
+      "key": "income",
+      "label": "Income",
+      "source": "ledger",
+      "accounts": ["DONATION_INCOME", "MEM_FEES", "EARN_INTEREST", "EARN_SALES", "EARN_FEES", "EARN_OTHER"],
+      "from": "params.from",
+      "asOf": "params.to"
+    },
+    {
+      "key": "spending",
+      "label": "Expenditure",
+      "source": "ledger",
+      "accounts": ["EXP_ADMIN", "EXP_PROGRAM", "EXP_TRAVEL", "EXP_OTHER"],
+      "from": "params.from",
+      "asOf": "params.to"
+    }
+  ],
+  "calculations": [
+    { "key": "totalIncome", "label": "Total income", "expression": "0 - sum(datasets.income.rows, 'balance')" },
+    { "key": "totalSpending", "label": "Total expenditure", "expression": "sum(datasets.spending.rows, 'balance')" },
+    { "key": "surplus", "label": "Surplus for the period", "expression": "calculations.totalIncome - calculations.totalSpending" }
+  ],
+  "outputs": {
+    "pdf": { "template": "incomeExpenditure", "pageSize": "A4", "orientation": "portrait" }
+  }
+}

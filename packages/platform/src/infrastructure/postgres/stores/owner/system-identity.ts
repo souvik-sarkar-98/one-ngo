@@ -108,6 +108,7 @@ export function pgSystemIdentity(db: Database): SystemIdentity {
             'k.secret_hash',
             'k.role_key',
             'k.feed_key',
+            'k.feed_keys',
             'r.permissions',
             'k.revoked_at',
             eb

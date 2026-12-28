@@ -241,7 +241,12 @@ export class EditorFrame {
       out.push({ id: 'turnOff', label: t('ui.builder.catalogue.turnOff') });
     }
     if (s?.hasDraft && this.store.canEdit()) out.push({ id: 'discard', label: t('ui.builder.discardDraft') });
-    if (s && this.store.canPublish() && canDelete({ kind: s.kind, key: s.key, owner: s.shipped ? 'base' : 'tenant', publishedVersion: s.detail?.published?.version ?? null })) {
+    const canDeleteAny = this.store.canDeleteDefinitions();
+    if (
+      s &&
+      (this.store.canPublish() || canDeleteAny) &&
+      canDelete({ kind: s.kind, key: s.key, owner: s.shipped ? 'base' : 'tenant', publishedVersion: s.detail?.published?.version ?? null }, canDeleteAny)
+    ) {
       out.push({ id: 'delete', label: t('ui.builder.catalogue.delete') });
     }
     return out;

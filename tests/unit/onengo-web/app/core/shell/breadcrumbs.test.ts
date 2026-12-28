@@ -41,6 +41,16 @@ describe('breadcrumb trail on the money screens', () => {
   it('ends in Reconcile on the reconcile screen, and goes straight from Accounts to the trial balance', () => {
     expect(labels('/accounts/upi/reconcile', { named: { account: 'Main bank' } })).toEqual(['Accounts', 'Main bank', 'Reconcile']);
     expect(at('/accounts/trial-balance')).toEqual([{ label: 'Accounts', href: '/accounts' }, { label: 'Trial balance' }]);
+    expect(at('/accounts/journal')).toEqual([{ label: 'Accounts', href: '/accounts' }, { label: 'Journal' }]);
+  });
+
+  it('goes from Accounts through the trial balance to a general ledger, naming the account once the screen has it', () => {
+    expect(at('/accounts/ledger/BANK')).toEqual([
+      { label: 'Accounts', href: '/accounts' },
+      { label: 'Trial balance', href: '/accounts/trial-balance' },
+      { label: 'BANK' },
+    ]);
+    expect(labels('/accounts/ledger/BANK', { named: { ledgerAccount: 'Main bank' } })).toEqual(['Accounts', 'Trial balance', 'Main bank']);
   });
 });
 

@@ -82,6 +82,7 @@ const applicant = (over: Record<string, unknown> = {}): Record<string, unknown> 
   state: 'Karnataka',
   country: 'India',
   preferredDonation: '500',
+  formerMember: 'no',
   ...over,
 });
 
@@ -322,5 +323,111 @@ describe('membership requests', () => {
     // A second run in the same month does nothing.
     await w.platform.automations.tick(new Date('2026-11-01T05:00:00Z'));
     expect((await w.platform.records.list(ctx, 'donation')).filter((d) => d.data.donor === giver.id)).toHaveLength(1);
+  });
+});
+
+describe('rejoining former members', () => {
+  /** A member record for a person, then resigned. The member's donor profile is made by the automation. */
+  async function resignedMember(email: string, displayName: string) {
+    const ctx = w.as(w.ngoA);
+    const login = await personFor(email, displayName);
+    const created = await w.platform.records.create(ctx, 'member', { login, phone: '+91 98000 90001', city: 'Bengaluru' });
+    await w.platform.dispatcher.runOnce();
+    const current = await w.platform.records.get(ctx, created.record.id);
+    await w.platform.records.transition(ctx, created.record.id, 'resign', { expectedVersion: current.version, data: { notes: 'Moved away' } });
+    return { login, memberId: created.record.id };
+  }
+
+  /** The donor profile's status, read after the dispatcher has run the donor updates. */
+  async function profileStatusOf(memberId: string): Promise<unknown> {
+    const ctx = w.as(w.ngoA);
+    for (let i = 0; i < 4; i++) await w.platform.dispatcher.runOnce();
+    const donor = (await w.platform.records.list(ctx, 'donor')).find((d) => d.data.member === memberId)!;
+    return donor.data.profileStatus;
+  }
+
+  it('refuses onboarding while a member record exists, and reopens that member on rejoin with the refreshed details', async () => {
+    const ctx = w.as(w.ngoA);
+    const { login, memberId } = await resignedMember('rejoin.member@example.org', 'Rejoin Member');
+    const joinedOn = (await w.platform.records.get(ctx, memberId)).data.joinedOn;
+    expect(await profileStatusOf(memberId)).toBe('inactive');
+
+    const req = await w.platform.records.create(
+      ctx,
+      'membershipRequest',
+      applicant({ firstName: 'Rejoin', lastName: 'Member', email: 'rejoin.member@example.org', phone: '+91 98000 44455', city: 'Mysuru', formerMember: 'yes' }),
+    );
+    await approveRequest(req.record.id);
+    const requestVersion = async () => (await w.platform.records.get(ctx, req.record.id)).version;
+    const memberVersion = async () => (await w.platform.records.get(ctx, memberId)).version;
+
+    await expect(
+      w.platform.records.transition(ctx, req.record.id, 'complete', { expectedVersion: await requestVersion(), data: { login } }),
+    ).rejects.toThrow(/already has a member record/);
+    await expect(
+      w.platform.records.transition(ctx, req.record.id, 'markReactivated', { expectedVersion: await requestVersion(), data: { login } }),
+    ).rejects.toThrow(/Rejoin the member record first/);
+
+    // Rejoining needs the date. Once given, the member is active again and takes the request's refreshed details.
+    await expect(w.platform.records.transition(ctx, memberId, 'rejoin', { expectedVersion: await memberVersion() })).rejects.toMatchObject({
+      issues: expect.arrayContaining([expect.objectContaining({ path: '/rejoinedOn' })]),
+    });
+    await w.platform.records.transition(ctx, memberId, 'rejoin', { expectedVersion: await memberVersion(), data: { rejoinedOn: '2026-12-01' } });
+    const member = await w.platform.records.get(ctx, memberId);
+    expect(member.status).toBe('active');
+    expect(member.data).toMatchObject({ phone: '+91 98000 44455', city: 'Mysuru', rejoinedOn: '2026-12-01', joinedOn });
+    expect(await profileStatusOf(memberId)).toBe('active');
+
+    // The request can now be marked reactivated, and it closes with that status.
+    const marked = await w.platform.records.transition(ctx, req.record.id, 'markReactivated', { expectedVersion: await requestVersion(), data: { login } });
+    expect(marked.record.status).toBe('reactivated');
+
+    // The copy ran once, on the rejoin. A later edit by hand is kept.
+    await w.platform.records.update(ctx, memberId, { expectedVersion: await memberVersion(), data: { city: 'Hubballi' } });
+    expect((await w.platform.records.get(ctx, memberId)).data.city).toBe('Hubballi');
+  });
+
+  it('refuses onboarding for an applicant who says they were a member, until the answer is corrected', async () => {
+    const ctx = w.as(w.ngoA);
+    const login = await personFor('said.member@example.org', 'Said Member');
+    const req = await w.platform.records.create(
+      ctx,
+      'membershipRequest',
+      applicant({ firstName: 'Said', lastName: 'Member', email: 'said.member@example.org', phone: '+91 98000 66677', formerMember: 'yes' }),
+    );
+    await approveRequest(req.record.id);
+    const version = async () => (await w.platform.records.get(ctx, req.record.id)).version;
+
+    await expect(w.platform.records.transition(ctx, req.record.id, 'complete', { expectedVersion: await version(), data: { login } })).rejects.toThrow(
+      /change the answer to No/,
+    );
+    await w.platform.records.update(ctx, req.record.id, { expectedVersion: await version(), data: { formerMember: 'no' } });
+    await w.platform.records.transition(ctx, req.record.id, 'complete', { expectedVersion: await version(), data: { login } });
+    expect((await w.platform.records.get(ctx, req.record.id)).status).toBe('completed');
+  });
+
+  it('lets staff dismiss an approved request from someone who is already an active member', async () => {
+    const ctx = w.as(w.ngoA);
+    const login = await personFor('active.again@example.org', 'Active Again');
+    await w.platform.records.create(ctx, 'member', { login, phone: '+91 98000 77701' });
+    const req = await w.platform.records.create(
+      ctx,
+      'membershipRequest',
+      applicant({ firstName: 'Active', lastName: 'Again', email: 'active.again@example.org', phone: '+91 98000 77702', formerMember: 'no' }),
+    );
+    await approveRequest(req.record.id);
+    const version = async () => (await w.platform.records.get(ctx, req.record.id)).version;
+
+    await expect(w.platform.records.transition(ctx, req.record.id, 'complete', { expectedVersion: await version(), data: { login } })).rejects.toThrow(
+      /already has a member record/,
+    );
+    await expect(
+      w.platform.records.transition(ctx, req.record.id, 'markReactivated', { expectedVersion: await version(), data: { login } }),
+    ).rejects.toThrow(/Only a request from a former member/);
+    const rejected = await w.platform.records.transition(ctx, req.record.id, 'reject', {
+      expectedVersion: await version(),
+      data: { rejectionReason: 'Already an active member.' },
+    });
+    expect(rejected.record.status).toBe('rejected');
   });
 });

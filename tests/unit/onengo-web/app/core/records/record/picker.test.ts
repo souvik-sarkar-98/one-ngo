@@ -238,6 +238,32 @@ describe('person picker', () => {
     expect(s.snapshot.values).toMatchObject({ login: '', name: '', email: '', joinedOn: '' });
   });
 
+  it('sends the person chosen on create even though its editableWhen reads that person, so the server can fill the followed fields', async () => {
+    const membership: RuntimeRecordType = {
+      ...visit,
+      key: 'member',
+      fields: [
+        { key: 'login', label: 'Person', type: 'person', required: true, editableWhen: 'isEmpty(record.login)' },
+        { key: 'name', label: 'Full name', type: 'text', follow: { via: 'login', field: 'name' } },
+        { key: 'joinedOn', label: 'Joined on', type: 'date', required: true, follow: { via: 'login', field: 'joinedAt' } },
+        { key: 'phone', label: 'Phone number', type: 'phone' },
+      ],
+    };
+    const spec = resolveListSpec(membership, undefined, { key: 'members', recordType: 'member' });
+    const fake = fakeGateway();
+    const people: RecordLinks['people'] = {
+      pick: async () => [{ id: 'u2', name: 'Vikram Iyer', email: 'vikram@example.org', joinedAt: '2026-10-31T20:00:00.000Z' }],
+    };
+    const s = new RecordSession(fake.gateway, spec, viewer, hooks, linksTo([spec], people));
+    await s.follow(parseListUrl(paramsOf({ create: 'new' }), spec));
+    const [option] = await s.picker(s.fields(['login'])[0]!)!.source.search('');
+    await s.choose('login', option!);
+    expect(readOnly(s, ['login', 'joinedOn'])).toEqual({ login: true, joinedOn: true });
+    s.setValues({ ...s.snapshot.values, phone: '+91 98765 43210' });
+    await s.create(s.fields(['login', 'name', 'joinedOn', 'phone']));
+    expect(fake.calls.at(-1)).toEqual({ op: 'create', args: ['member', { login: 'u2', phone: '+91 98765 43210' }] });
+  });
+
   it('filters by person with "Assigned to me", sent as the token me', () => {
     const [filter] = visitSpec.filters;
     expect(filter).toMatchObject({ kind: 'list', field: { key: 'visitedBy', choices: [{ value: 'me', label: 'Assigned to me' }] } });

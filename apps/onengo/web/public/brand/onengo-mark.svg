@@ -7,10 +7,9 @@
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <!-- Four rounded segments of one ring: many organisations, joined as one -->
-  <g transform="rotate(20 256 256)">
-    <circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-width="58" stroke-linecap="round" stroke-dasharray="130.9 104.7"/>
+  <!-- The monogram: the digit 1 in white, and the N in gold. Strokes are 40 units wide with round ends and joins. -->
+  <g fill="none" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#ffffff" d="M141 176 L195 146 V366 M153 366 H227"/>
+    <path stroke="#f6b64e" d="M287 366 V146 L371 366 V146"/>
   </g>
-  <!-- The shared purpose at the centre -->
-  <circle cx="256" cy="256" r="36" fill="#f6b64e"/>
 </svg>

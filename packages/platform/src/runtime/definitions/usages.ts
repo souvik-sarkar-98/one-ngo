@@ -103,6 +103,9 @@ function recordTypeUsages(defs: AnyDefinition[], type: string, field: string | u
             f.choices?.forEach((ch, j) => {
               if (mentionsField(ch.visibleWhen, field)) c.add(d, `${at}/choices/${j}/visibleWhen`, `condition of the choice '${ch.label}' of '${f.label}'`);
             });
+            const cl = f.choicesLookup;
+            if (cl?.source === 'connector' && cl.inputs.includes(field)) c.add(d, `${at}/choicesLookup`, `options of '${f.label}' depend on it`);
+            if (cl?.source === 'dataFeed' && Object.values(cl.filters ?? {}).includes(field)) c.add(d, `${at}/choicesLookup`, `options of '${f.label}' depend on it`);
             if (f.copyFrom?.reference === field) c.add(d, `${at}/copyFrom`, `'${f.label}' is copied through it`);
             if (f.follow?.via === field) c.add(d, `${at}/follow`, `'${f.label}' follows through it`);
           }
@@ -272,6 +275,7 @@ function listViewFieldUses(c: Collector, d: AnyDefinition, v: ListViewDef, field
   v.create?.steps?.forEach((s, i) => s.fields.forEach((k, j) => k === field && c.add(d, `/create/steps/${i}/fields/${j}`, `create step '${s.label}'`)));
   v.create?.presets?.forEach((p, i) => p.field === field && c.add(d, `/create/presets/${i}`, 'prefill from a link'));
   v.edit?.fields?.forEach((k, i) => k === field && c.add(d, `/edit/fields/${i}`, 'edit form'));
+  v.edit?.steps?.forEach((s, i) => s.fields.forEach((k, j) => k === field && c.add(d, `/edit/steps/${i}/fields/${j}`, `edit step '${s.label}'`)));
 }
 
 function workflowUsages(defs: AnyDefinition[], key: string, field: string | undefined): Usage[] {
@@ -402,6 +406,29 @@ export function findUsages(defs: AnyDefinition[], target: UsageTarget): Usage[] 
         d.body.widgets.forEach((w, i) => {
           if (w.type !== 'links' && w.type !== 'wizards') return;
           w.items.forEach((l, j) => opens(l.to) && c.add(d, `/widgets/${i}/items/${j}/to`, `link '${l.label}'`));
+        });
+      }
+      return c.out;
+    }
+    case 'script': {
+      const c = new Collector();
+      for (const d of others) {
+        if (d.kind === 'action') {
+          d.body.steps.forEach((s, i) => {
+            if (s.type === 'script' && s.script === target.key) c.add(d, `/steps/${i}/script`, 'runs it');
+          });
+        } else if (d.kind === 'report' && d.body.shape && 'script' in d.body.shape && d.body.shape.script === target.key) {
+          c.add(d, '/shape/script', 'shapes it');
+        }
+      }
+      return c.out;
+    }
+    case 'dataFeed': {
+      const c = new Collector();
+      for (const d of others) {
+        if (d.kind !== 'recordType') continue;
+        d.body.fields.forEach((f, i) => {
+          if (f.choicesLookup?.source === 'dataFeed' && f.choicesLookup.feed === target.key) c.add(d, `/fields/${i}/choicesLookup`, `options of '${f.label}'`);
         });
       }
       return c.out;

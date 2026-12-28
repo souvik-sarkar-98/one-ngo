@@ -27,7 +27,41 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
     backgroundChecks: false,
     async list() {
       out.calls.push('list');
-      return { items: [...profiles.values()].map((p) => ({ id: p.id, name: p.name, status: p.status, files: p.sources.length, createdAt: p.createdAt, updatedAt: p.updatedAt })) };
+      return { items: [...profiles.values()].map((p) => ({ id: p.id, name: p.name, status: p.status, files: p.sources.length, purgedAt: p.purgedAt ?? null, createdAt: p.createdAt, updatedAt: p.updatedAt })) };
+    },
+    async rename(id: string, name: string) {
+      out.calls.push(`rename ${id} ${name}`);
+      const p = profiles.get(id);
+      if (!p) throw Object.assign(new Error('Migration not found.'), { code: 'not_found' });
+      if (p.status === 'running') throw Object.assign(new Error('This migration is running. Wait for it to finish or cancel it.'), { code: 'conflict' });
+      if (p.status === 'done') throw Object.assign(new Error('A migration that is marked Done cannot be renamed.'), { code: 'conflict' });
+      p.name = name;
+      return structuredClone(p);
+    },
+    async clone(id: string) {
+      out.calls.push(`clone ${id}`);
+      const from = profiles.get(id);
+      if (!from) throw Object.assign(new Error('Migration not found.'), { code: 'not_found' });
+      if (from.status !== 'done') throw Object.assign(new Error('Only a migration that is marked Done can be cloned.'), { code: 'conflict' });
+      if (from.purgedAt) throw Object.assign(new Error('Cannot clone this migration because its files have been deleted.'), { code: 'conflict' });
+      const p: MigrationProfile = {
+        ...structuredClone(from),
+        id: `m${++n}`,
+        name: `${from.name} (Copy)`,
+        status: 'draft',
+        check: null,
+        jobId: null,
+        books: {},
+        booksAppliedAt: null,
+        booksResult: null,
+        purgedAt: null,
+        createdAt: '2026-11-06',
+        updatedAt: '2026-11-06',
+        sources: from.sources.map((s) => ({ ...structuredClone(s), id: `s${++n}`, counts: null })),
+      };
+      files.set(p.id, held(id).map((a) => ({ ...a, id: `a${++n}` })));
+      profiles.set(p.id, p);
+      return structuredClone(p);
     },
     async create(name: string) {
       out.calls.push(`create ${name}`);
@@ -167,7 +201,7 @@ export function memoryMigrations(): MigrationGateway & { calls: string[]; jobRea
     },
     async problemsCsv(id: string, sourceId?: string) {
       out.calls.push(`problems ${id}${sourceId ? ` ${sourceId}` : ''}`);
-      return { fileName: 'Problems.csv', body: new Blob(['File,Row,Column,Problem\r\n']) };
+      return { fileName: 'Problems.csv', body: new Blob(['File,Row,Column,Severity,Message\r\n']) };
     },
     async addAttachment(id: string, file: Blob, path: string) {
       out.calls.push(`attach ${path}`);

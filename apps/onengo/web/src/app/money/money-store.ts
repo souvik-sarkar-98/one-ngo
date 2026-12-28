@@ -182,6 +182,10 @@ export class MoneyStore {
     void this.router.navigate(['/accounts', 'trial-balance']);
   }
 
+  openJournal(): void {
+    void this.router.navigate(['/accounts', 'journal']);
+  }
+
   openTransfer(from?: string): void {
     this.closeAccount();
     this.opening.set(false);

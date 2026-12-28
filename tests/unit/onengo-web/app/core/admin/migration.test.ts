@@ -818,6 +818,101 @@ describe('mapping a file of any columns', () => {
     });
   });
 
+  describe('cloning a done migration', () => {
+    /** A mapped file and an attachment, run to Done. */
+    async function done() {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
+      const id = (await session.create('Donations'))!;
+      await session.open(id);
+      await session.addFiles([{ body: new Blob(['TxnNo,Amount\nT-1,10\n']), name: 'donations.csv' }]);
+      await session.saveMapping('s2', { targets: [suggestTarget(supporter, ['TxnNo', 'Amount'])] });
+      await session.addAttachments([{ body: new Blob(['x']), name: 'a.pdf' }]);
+      await session.check();
+      await session.run();
+      await settle();
+      expect(session.state.value.profile!.status).toBe('done');
+      return { gateway, session, id };
+    }
+
+    it('answers a new draft with the same files, mapping and attachments, and leaves the original done', async () => {
+      const { gateway, session, id } = await done();
+      const original = structuredClone(session.state.value.profile!);
+      const copyId = await session.clone(id);
+      expect(copyId).not.toBeNull();
+      expect(copyId).not.toBe(id);
+      const copy = session.state.value.profile!;
+      expect(copy).toMatchObject({ id: copyId, name: 'Donations (Copy)', status: 'draft', check: null, jobId: null, purgedAt: null });
+      expect(copy.sources.map((s) => ({ fileName: s.fileName, mapping: s.mapping, position: s.position }))).toEqual(original.sources.map((s) => ({ fileName: s.fileName, mapping: s.mapping, position: s.position })));
+      expect(copy.sources[0]!.id).not.toBe(original.sources[0]!.id);
+      expect(copy.attachments).toEqual(original.attachments);
+      expect(gateway.calls).toContain(`clone ${id}`);
+      expect(await gateway.get(id)).toMatchObject({ status: 'done', name: 'Donations' });
+      session.dispose();
+    });
+
+    it('shows the refusal for a migration whose files were deleted, and creates nothing', async () => {
+      const { gateway, session, id } = await done();
+      await session.purge();
+      expect(await session.clone(id)).toBeNull();
+      expect(session.state.value.error).toMatch(/files have been deleted/);
+      expect((await gateway.list()).items).toHaveLength(1);
+      expect((await gateway.list()).items[0]).toMatchObject({ status: 'done', purgedAt: expect.any(String) });
+      session.dispose();
+    });
+
+    it('is refused before the migration is done', async () => {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway);
+      const id = (await session.create('Draft'))!;
+      expect(await session.clone(id)).toBeNull();
+      expect(session.state.value.error).toMatch(/marked Done/);
+    });
+  });
+
+  describe('renaming a migration', () => {
+    it('renames a draft in place, trimmed, and keeps its files', async () => {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway);
+      const id = (await session.create('Donations'))!;
+      await session.open(id);
+      await session.addFiles([{ body: new Blob(['TxnNo,Amount\nT-1,10\n']), name: 'donations.csv' }]);
+      expect(await session.rename('  Donations 2026  ')).toBe(true);
+      expect(session.state.value.profile).toMatchObject({ id, name: 'Donations 2026', status: 'draft' });
+      expect(session.state.value.profile!.sources.map((s) => s.fileName)).toEqual(['donations.csv']);
+      expect(gateway.calls).toContain(`rename ${id} Donations 2026`);
+      session.dispose();
+    });
+
+    it('is refused once the migration is done, and keeps the name', async () => {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 0));
+      const id = (await session.create('Finished'))!;
+      await session.open(id);
+      await session.addFiles([{ body: new Blob(['A\n1\n']), name: 'a.csv' }]);
+      await session.check();
+      await session.run();
+      await settle();
+      expect(session.state.value.profile!.status).toBe('done');
+      expect(await session.rename('Renamed')).toBe(false);
+      expect(session.state.value.error).toMatch(/cannot be renamed/);
+      expect((await gateway.get(id)).name).toBe('Finished');
+    });
+
+    it('is refused while it runs', async () => {
+      const gateway = memoryMigrations();
+      const session = new MigrationSession(gateway, (fn) => setTimeout(fn, 60_000));
+      const id = (await session.create('Busy'))!;
+      await session.open(id);
+      await session.addFiles([{ body: new Blob(['A\n1\n']), name: 'a.csv' }]);
+      await session.check();
+      await session.run();
+      expect(await session.rename('Renamed')).toBe(false);
+      expect(session.state.value.error).toMatch(/running/);
+      session.dispose();
+    });
+  });
+
   describe('check warnings about attachments', () => {
     it('groups missing files and storage under their own titles, counting the names not shown', () => {
       const groups = groupWarnings([

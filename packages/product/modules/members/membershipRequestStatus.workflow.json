@@ -7,7 +7,8 @@
     { "key": "submitted", "label": "Submitted" },
     { "key": "approved", "label": "Approved" },
     { "key": "rejected", "label": "Dismissed", "final": true },
-    { "key": "completed", "label": "Completed", "final": true }
+    { "key": "completed", "label": "Completed", "final": true },
+    { "key": "reactivated", "label": "Reactivated", "final": true }
   ],
   "transitions": [
     {
@@ -25,9 +26,16 @@
       "requiredFields": ["login"]
     },
     {
+      "key": "markReactivated",
+      "label": "Mark as reactivated",
+      "from": ["approved"],
+      "to": "reactivated",
+      "requiredFields": ["login"]
+    },
+    {
       "key": "reject",
       "label": "Mark Dismissed",
-      "from": ["submitted"],
+      "from": ["submitted", "approved"],
       "to": "rejected",
       "requiredFields": ["rejectionReason"]
     }

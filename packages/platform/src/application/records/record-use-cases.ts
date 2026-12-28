@@ -95,6 +95,15 @@ export class AggregateRecords {
   }
 }
 
+/** The options of a choice field that takes them from a lookup connector or data feed. */
+export class FieldOptions {
+  constructor(private readonly records: Pick<RecordService, 'fieldOptions'>) {}
+
+  run(ctx: RequestContext, type: string, body: Parameters<RecordService['fieldOptions']>[2]) {
+    return this.records.fieldOptions(ctx, type, { field: body.field, record: body.record, recordId: body.recordId ?? undefined, q: body.q ?? undefined });
+  }
+}
+
 /** The approval a record is waiting on, once the person is known to be allowed to read the record. */
 export class RecordApproval {
   constructor(

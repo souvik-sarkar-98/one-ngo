@@ -116,6 +116,10 @@ export class PgMigrationStore implements MigrationStore {
     }
   }
 
+  async rename(tx: Tx, profileId: string, name: string): Promise<void> {
+    await pg(tx).updateTable('migration_profile').set({ name, updated_at: NOW }).where('id', '=', profileId).execute();
+  }
+
   async saveBooks(tx: Tx, profileId: string, books: Books): Promise<void> {
     await pg(tx).updateTable('migration_profile').set({ books: JSON.stringify(books), updated_at: NOW }).where('id', '=', profileId).execute();
   }
@@ -351,7 +355,7 @@ export class PgMigrationStore implements MigrationStore {
   async clearCheckDetails(tx: Tx, profileId: string): Promise<void> {
     await sql`
       update migration_profile set check_result = jsonb_set(
-        jsonb_set(check_result - 'allProblems', '{problems}', '[]'::jsonb),
+        jsonb_set(check_result - 'allProblems' - 'allWarnings', '{problems}', '[]'::jsonb),
         '{warnings}',
         coalesce((select jsonb_agg(jsonb_set(w, '{samples}', '[]'::jsonb)) from jsonb_array_elements(check_result->'warnings') as t(w)), '[]'::jsonb))
        where id = ${profileId} and jsonb_typeof(check_result->'problems') = 'array'`.execute(pg(tx));
@@ -419,6 +423,11 @@ export class PgMigrationStore implements MigrationStore {
   async attachmentFileIds(tx: Tx, profileId: string): Promise<string[]> {
     const rows = await pg(tx).selectFrom('migration_attachment').select('file_id').where('profile_id', '=', profileId).execute();
     return rows.map((r) => r.file_id);
+  }
+
+  async attachmentList(tx: Tx, profileId: string): Promise<{ path: string; fileId: string }[]> {
+    const rows = await pg(tx).selectFrom('migration_attachment').select(['path', 'file_id']).where('profile_id', '=', profileId).orderBy('path').orderBy('id').execute();
+    return rows.map((r) => ({ path: r.path, fileId: r.file_id }));
   }
 
   async removeAttachment(tx: Tx, profileId: string, attachmentId: string): Promise<string | undefined> {

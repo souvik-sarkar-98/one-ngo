@@ -34,12 +34,16 @@ export class CurrentPerson {
       capabilities: {
         configure: can(ctx.actor, 'config:read'),
         publish: can(ctx.actor, 'config:publish'),
+        /** `config:delete`: delete any organisation-owned definition. The administrator role holds it. */
+        deleteDefinitions: can(ctx.actor, 'config:delete'),
         scripts: can(ctx.actor, 'config:script:publish'),
         money: can(ctx.actor, 'money:accounts:read'),
         moneyManage: can(ctx.actor, 'money:accounts:manage'),
         moneyReconcile: can(ctx.actor, 'money:reconcile'),
         moneyTransfer: can(ctx.actor, 'money:transfer'),
         ledger: can(ctx.actor, 'ledger:read'),
+        /** `ledger:periods:manage`: open, close and reopen financial years. */
+        fiscalYears: can(ctx.actor, 'ledger:periods:manage'),
         peopleDirectory: can(ctx.actor, 'people:read'),
         people: can(ctx.actor, 'members:manage'),
         roles: can(ctx.actor, 'admin:roles'),
@@ -49,6 +53,7 @@ export class CurrentPerson {
         audit: can(ctx.actor, 'admin:audit'),
         recordBin: can(ctx.actor, 'admin:records'),
         settings: can(ctx.actor, 'admin:settings'),
+        signIn: can(ctx.actor, 'auth:configure'),
         migration: can(ctx.actor, 'data:migrate'),
         migrationBooks: can(ctx.actor, 'data:migrate:books'),
         migrationPeople: can(ctx.actor, 'data:migrate:people') && can(ctx.actor, 'members:manage'),

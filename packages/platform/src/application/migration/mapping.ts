@@ -415,7 +415,7 @@ export function readMapping(input: unknown, columns: readonly string[], types: T
       }
       const v = value.trim();
       if (v.length > MAX_TRANSFORM_TEXT) add(path, `a value may have at most ${MAX_TRANSFORM_TEXT} characters`);
-      else if (f.type === 'choice' && !f.choicesFrom && v && !f.choices?.some((ch) => ch.value === v)) add(path, `'${v}' is not one of the choices`);
+      else if (f.type === 'choice' && !f.choicesFrom && !f.choicesLookup && v && !f.choices?.some((ch) => ch.value === v)) add(path, `'${v}' is not one of the choices`);
       else if (v) defaults[f.key] = v;
     }
 

@@ -32,6 +32,7 @@ export interface ApiKeyCredential {
   secret_hash: string;
   role_key: string | null;
   feed_key: string | null;
+  feed_keys: string[] | null;
   permissions: string[] | null;
   revoked_at: Date | null;
   rate: unknown;

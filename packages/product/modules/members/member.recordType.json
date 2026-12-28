@@ -344,7 +344,15 @@
       "label": "Resigned on",
       "type": "date",
       "required": false,
-      "placeholder": "Filled from resignationined date"
+      "placeholder": "Date of resignation"
+    },
+    {
+      "key": "rejoinedOn",
+      "label": "Rejoined on",
+      "type": "date",
+      "required": false,
+      "placeholder": "Date the member rejoined",
+      "help": "Filled when a resigned member rejoins. Joined on keeps the first joining date"
     }
   ]
 }

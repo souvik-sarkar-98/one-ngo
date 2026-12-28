@@ -33,6 +33,30 @@ export const openAccountRequest = schemaOf<OpenAccountRequest>({
   },
 });
 
+/** A financial year to open, by its label: `2026-27` for a year that starts in April, `2026` for one that starts in January. */
+export interface OpenFiscalYearRequest {
+  key: string;
+}
+
+export const openFiscalYearRequest = schemaOf<OpenFiscalYearRequest>({
+  type: 'object',
+  required: ['key'],
+  additionalProperties: false,
+  properties: { key: text },
+});
+
+/** Why a closed financial year is being reopened. Kept on the audit trail. */
+export interface ReopenFiscalYearRequest {
+  reason: string;
+}
+
+export const reopenFiscalYearRequest = schemaOf<ReopenFiscalYearRequest>({
+  type: 'object',
+  required: ['reason'],
+  additionalProperties: false,
+  properties: { reason: text },
+});
+
 /** Fields that may change after opening. The key, kind and ledger account cannot. An empty `upiId` or `custodian` clears it. */
 export interface UpdateAccountRequest {
   name?: string;

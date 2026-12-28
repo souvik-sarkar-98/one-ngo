@@ -1,4 +1,5 @@
 import type { Tx } from '../../ports/transaction.js';
+import type { LedgerStatementPage } from '../../accounts/ports/money-account-store.js';
 
 /** The organisation's financial-year start, read inside the caller's transaction. */
 export interface FiscalYearSettings {
@@ -15,6 +16,14 @@ export interface LedgerAccountRef {
 
 export interface PeriodRef {
   id: string;
+  status: string;
+}
+
+/** A financial year as the organisation sees it: its label, its first and last day, and whether postings may still go in. */
+export interface FiscalPeriodRow {
+  key: string;
+  startsOn: string;
+  endsOn: string;
   status: string;
 }
 
@@ -70,6 +79,8 @@ export interface LedgerStore extends FiscalYearSettings {
   reopenPeriod(tx: Tx, actorId: string, key: string, reason: string): Promise<boolean>;
   accounts(tx: Tx, codes: string[]): Promise<LedgerAccountRef[]>;
   period(tx: Tx, key: string): Promise<PeriodRef | undefined>;
+  /** Every financial year of the organisation, latest first. */
+  periods(tx: Tx): Promise<FiscalPeriodRow[]>;
   /**
    * Which of the ledger accounts are money accounts, and what each holds now. The money account rows are
    * locked until the transaction ends, so two postings cannot both spend the same balance.
@@ -87,6 +98,52 @@ export interface LedgerStore extends FiscalYearSettings {
    * `yearStart`, because they start again each financial year.
    */
   balancesAsOn(tx: Tx, range: { asOf: string; yearStart: string }): Promise<AsOnRow[]>;
+  /** One page of the entries dated between the two days, oldest first, each with its lines. */
+  journal(tx: Tx, range: { from: string; to: string }, page: { limit: number; offset: number }): Promise<JournalPage>;
+  /** One ledger account's statement between the two days; undefined when no ledger account has that code. */
+  accountStatement(tx: Tx, code: string, range: { from: string; to: string }, page: { limit: number; offset: number }): Promise<AccountStatement | undefined>;
+}
+
+export interface JournalLine {
+  code: string;
+  name: string;
+  debit: string;
+  credit: string;
+  fund: string | null;
+}
+
+export interface JournalEntry {
+  id: string;
+  date: string;
+  memo: string | null;
+  /** The entry has been undone by a reversal. */
+  reversed: boolean;
+  /** The entry is itself a reversal of another. */
+  reverses: boolean;
+  sourceRecordId: string | null;
+  sourceRecordType: string | null;
+  sourceRecordNumber: string | null;
+  /** The debits of the entry, which equal its credits. */
+  total: string;
+  lines: JournalLine[];
+}
+
+export interface JournalPage {
+  /** Every entry in the range, not only this page. */
+  count: number;
+  entries: JournalEntry[];
+}
+
+export interface LedgerAccountInfo {
+  code: string;
+  name: string;
+  type: string;
+  active: boolean;
+}
+
+export interface AccountStatement {
+  account: LedgerAccountInfo;
+  statement: LedgerStatementPage;
 }
 
 export interface AsOnRow {

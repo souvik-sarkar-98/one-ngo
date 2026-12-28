@@ -60,6 +60,7 @@ export function fieldSchema(f: FieldDef): Record<string, unknown> {
       return { type: 'boolean' };
     case 'choice':
       // A money account choice is checked against the live accounts when the record is saved.
+      if (f.choicesLookup) return { type: 'string', maxLength: 200 };
       return f.choicesFrom ? { type: 'string', maxLength: 100 } : { type: 'string', enum: (f.choices ?? []).map((c) => c.value) };
     case 'email':
       return { type: 'string', format: 'email', maxLength: 254 };

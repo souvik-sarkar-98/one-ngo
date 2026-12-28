@@ -1,7 +1,22 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { OrganisationSettings } from '../../core/admin/admin';
 import { failure } from '../../core/admin/roles';
-import { allSettingsChange, emailTemplateValues, identityChange, identityValues, monthOptions, settingsTabOfField, settingsValues, sizeText, storagePercent, type SettingsTab } from '../../core/admin/settings';
+import {
+  emailTemplateValues,
+  identityChange,
+  identityValues,
+  loadSignInSwitches,
+  monthOptions,
+  settingsSave,
+  settingsTabOfField,
+  settingsValues,
+  signInSavedMessage,
+  sizeText,
+  storagePercent,
+  type SignInSwitches,
+  type SignInSwitchState,
+  type SettingsTab,
+} from '../../core/admin/settings';
 import { enterPlaceholder, selectPlaceholder, t } from '../../core/i18n/i18n';
 import { languageName } from '../../core/i18n/languages';
 import type { FormValues } from '../../core/records/record/forms';
@@ -147,52 +162,96 @@ export class SettingsStore extends AdminBase {
 
   /** The tab on show. */
   readonly tab = signal<SettingsTab>('storage');
-  /** What Save would send now, from every tab. */
-  private readonly pending = computed(() => {
+  /** The passkey and email-code switches as saved, and the copy the form edits until Save. */
+  readonly signIn = signal<SignInSwitchState>({ state: 'loading' });
+  readonly signInDraft = signal<SignInSwitches | null>(null);
+  /** What Save would send now: organisation settings and the sign-in switches, each to its own endpoint. */
+  private readonly plan = computed(() => {
     const s = this.settings();
-    return s ? allSettingsChange(s, this.values()) : null;
+    if (!s) return null;
+    const now = this.signIn();
+    const draft = this.signInDraft();
+    return settingsSave(s, this.values(), now.state === 'ready' && draft ? { saved: now.switches, draft } : null);
   });
   /** The tabs with an edit that is not saved yet. */
-  readonly edited = computed<SettingsTab[]>(() => this.pending()?.changed ?? []);
+  readonly edited = computed<SettingsTab[]>(() => this.plan()?.changed ?? []);
   readonly dirty = computed(() => this.edited().length > 0);
 
   constructor() {
     super();
     void this.load();
+    void this.loadSignIn();
+  }
+
+  async loadSignIn(): Promise<void> {
+    this.signIn.set({ state: 'loading' });
+    this.signInDraft.set(null);
+    const loaded = await loadSignInSwitches(this.gateway, !!this.session.me()?.capabilities?.signIn);
+    this.signIn.set(loaded);
+    if (loaded.state === 'ready') this.signInDraft.set({ ...loaded.switches });
+  }
+
+  /** Records a switch on the form. Nothing is sent until Save. */
+  editSignIn(which: keyof SignInSwitches, enabled: boolean): void {
+    const draft = this.signInDraft();
+    if (!draft || this.saving()) return;
+    this.signInDraft.set({ ...draft, [which]: enabled });
   }
 
   showTab(tab: SettingsTab): void {
     this.tab.set(tab);
   }
 
-  /** Puts every tab back to what is saved. */
+  /** Puts every tab back to what is saved, including the sign-in switches. */
   reset(): void {
     const s = this.settings();
     if (!s || this.saving()) return;
     this.errors.set({});
     this.use(s);
+    const now = this.signIn();
+    if (now.state === 'ready') this.signInDraft.set({ ...now.switches });
   }
 
-  /** Saves the edits from every tab in one request. A tab with a problem is shown and nothing is saved. */
+  /**
+   * Saves every tab. Organisation settings go to the settings endpoint and the sign-in switches to the sign-in endpoint,
+   * and an endpoint is called only when something of its own changed. A tab with a problem is shown and nothing is sent.
+   * When one endpoint refuses, the other is still sent, and the refused part stays editable.
+   */
   async saveAll(): Promise<void> {
-    const s = this.settings();
-    if (!s || this.saving()) return;
-    const out = allSettingsChange(s, this.values());
-    if (Object.keys(out.errors).length) {
-      this.errors.set(out.errors);
-      const tabs = Object.keys(out.errors).map(settingsTabOfField);
+    const plan = this.plan();
+    if (!this.settings() || !plan || this.saving()) return;
+    if (Object.keys(plan.errors).length) {
+      this.errors.set(plan.errors);
+      const tabs = Object.keys(plan.errors).map(settingsTabOfField);
       const first = tabs.find((tab): tab is SettingsTab => tab !== null);
       if (first && !tabs.includes(this.tab())) this.tab.set(first);
       return;
     }
     this.errors.set({});
-    if (!Object.keys(out.change).length) return;
+    const { settings: settingsChange, signIn: signInChange } = plan;
+    if (!Object.keys(settingsChange).length && !Object.keys(signInChange).length) return;
     this.saving.set(true);
+    let failed: unknown;
     try {
-      this.use(await this.gateway.saveSettings(out.change));
-      this.show({ ok: true, message: t('ui.admin.settings.saved') });
-    } catch (e) {
-      this.show({ ok: false, message: failure(e) });
+      if (Object.keys(settingsChange).length) {
+        try {
+          this.use(await this.gateway.saveSettings(settingsChange));
+        } catch (e) {
+          failed = e;
+        }
+      }
+      if (Object.keys(signInChange).length) {
+        try {
+          const policy = await this.gateway.setSignInMethods(signInChange);
+          const switches: SignInSwitches = { passkeyEnabled: policy.passkeyEnabled, emailCodeEnabled: policy.emailCodeEnabled };
+          this.signIn.set({ state: 'ready', switches });
+          this.signInDraft.set({ ...switches });
+        } catch (e) {
+          failed ??= e;
+        }
+      }
+      const message = Object.keys(settingsChange).length ? t('ui.admin.settings.saved') : signInSavedMessage(signInChange);
+      this.show(failed ? { ok: false, message: failure(failed) } : { ok: true, message });
     } finally {
       this.saving.set(false);
     }

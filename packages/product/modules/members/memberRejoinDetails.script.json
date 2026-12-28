@@ -1,0 +1,19 @@
+{
+  "key": "memberRejoinDetails",
+  "label": "Copy the refreshed details from the latest membership request when a resigned member rejoins",
+  "recordType": "member",
+  "hook": "beforeSave",
+  "runAs": "membership-manager",
+  "inputs": {
+    "lookups": [
+      {
+        "name": "request",
+        "recordType": "membershipRequest",
+        "match": { "email": "email" },
+        "fields": ["title", "gender", "dateOfBirth", "phone", "addressLine1", "addressLine2", "addressLine3", "city", "pincode", "district", "state", "country"],
+        "limit": 1
+      }
+    ]
+  },
+  "code": "var rows = ctx.inputs.request;\nif (ctx.status === 'active' && ctx.record.rejoinedOn && !(ctx.previous && ctx.previous.rejoinedOn) && rows.length > 0) {\n  var r = rows[0];\n  ['title', 'gender', 'dateOfBirth', 'phone', 'addressLine1', 'addressLine2', 'addressLine3', 'city', 'pincode', 'district', 'state', 'country'].forEach(function (k) {\n    if (r[k] !== null && r[k] !== undefined && r[k] !== '') ctx.record[k] = r[k];\n  });\n}\n"
+}

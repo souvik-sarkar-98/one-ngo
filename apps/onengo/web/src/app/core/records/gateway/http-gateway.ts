@@ -5,12 +5,14 @@ import {
   type ApprovalDecisionRequest,
   type BulkRequest,
   type CreateRecordRequest,
+  type FieldOptionsRequest,
+  type FieldOptionsResponse,
   type RecordQueryRequest,
   type TransitionRequest,
   type UpdateRecordRequest,
 } from '../../contracts';
 import type { FileDownload, FileHttp, HttpLike } from '../../http/http';
-import type { ActionRunResult, PendingApproval, QueryResult, Receipt, ReceiptPrint, RecordView, SaveResult } from '../../models';
+import type { ActionRunResult, FieldOptionsAnswer, PendingApproval, QueryResult, Receipt, ReceiptPrint, RecordView, SaveResult } from '../../models';
 import type { AggregateResult, PagesGateway } from '../../pages';
 import type { RecordsGateway } from './gateway';
 import type { CheckResult, ExportOutcome, ImportExportGateway, ImportView, JobView } from '../import/import-session';
@@ -27,6 +29,7 @@ export interface RecordRoutes {
   'POST /api/records/:type': { body: CreateRecordRequest; answer: SaveResult };
   'POST /api/records/:type/query': { body: RecordQueryRequest; answer: QueryResult };
   'POST /api/records/:type/aggregate': { body: AggregateRequestBody; answer: AggregateResult };
+  'POST /api/records/:type/field-options': { body: FieldOptionsRequest; answer: FieldOptionsResponse };
   'POST /api/records/:type/bulk': { body: BulkRequest; answer: BulkAnswer };
   'PATCH /api/records/:type/:id': { body: UpdateRecordRequest; answer: SaveResult };
   'POST /api/records/:type/:id/transitions/:transition': { body: TransitionRequest; answer: SaveResult };
@@ -40,6 +43,8 @@ export function httpGateway(http: HttpLike): RecordsGateway {
   return {
     query: (type, body) => send('POST /api/records/:type/query', { type }, body),
     get: (type, id) => http.get<RecordView>(one(type, id)),
+    fieldOptions: (type, field, record, q, recordId) =>
+      send('POST /api/records/:type/field-options', { type }, { field, record, ...(recordId ? { recordId } : {}), ...(q ? { q } : {}) }),
     create: (type, data) => send('POST /api/records/:type', { type }, data),
     update: (type, id, data, expectedVersion) => send('PATCH /api/records/:type/:id', { type, id }, { data, expectedVersion }),
     transition: (type, id, transition, data, expectedVersion) =>

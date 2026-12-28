@@ -67,6 +67,7 @@ export interface ListSpec {
   /** Columns and full-width fields of the create form (and its steps). */
   createLayout: FormLayout;
   editKeys: string[];
+  editSteps: CreateStepSpec[];
   editChips?: string[];
   /** Columns and full-width fields of the edit form. */
   editLayout: FormLayout;
@@ -210,7 +211,8 @@ export function resolveListSpec(
     createSteps: view?.create?.steps ?? [],
     presets: view?.create?.presets ?? [],
     createChips: view?.create?.chips,
-    editKeys: view?.edit?.fields ?? editable,
+    editKeys: view?.edit?.fields ?? view?.edit?.steps?.flatMap((s) => s.fields) ?? editable,
+    editSteps: view?.edit?.steps ?? [],
     editChips: view?.edit?.chips,
     createLayout: { columns: view?.create?.columns ?? 1, fullWidth: view?.create?.fullWidth ?? [] },
     editLayout: { columns: view?.edit?.columns ?? 1, fullWidth: view?.edit?.fullWidth ?? [] },

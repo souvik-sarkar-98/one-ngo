@@ -205,6 +205,19 @@ describe('people files: check', () => {
     expect(warnings['already-members']).toMatchObject({ count: 1, fileName: 'people.csv' });
     expect(warnings['duplicate-email']).toMatchObject({ count: 1, samples: ['Legacy ids d1, d2 share one email; they will be one person'] });
     expect(warnings['roles-skipped-suspended']).toMatchObject({ count: 1, samples: ['Legacy id s1 is suspended, so its roles are skipped'] });
+    expect(check.check).not.toHaveProperty('allWarnings');
+    const csv = await call(migrator, 'GET', `/api/migrations/${id}/problems.csv`);
+    expect(csv.statusCode, csv.body).toBe(200);
+    const text = csv.body.replace(/^\uFEFF/, '');
+    expect(text.split('\r\n')[0]).toBe('File,Row,Column,Severity,Message');
+    expect(text).toContain('Email is not a valid address');
+    expect(text).toContain('Legacy ids d1, d2 share one email; they will be one person');
+    expect(text).toContain('Legacy id s1 is suspended, so its roles are skipped');
+    // Each warning line names its row, column and severity; the whole-file summaries of the on-screen view are not repeated here.
+    expect(text).toContain('people.csv,15,Email,Warning,"This email is already a member of this organisation, will be linked and not changed"');
+    expect(text).toContain('people.csv,13,Email,Warning,"Legacy ids d1, d2 share one email; they will be one person"');
+    expect(text).toContain('people.csv,14,Roles,Warning,"Legacy id s1 is suspended, so its roles are skipped"');
+    expect(text).toContain('people.csv,3,Email,Error,Email is not a valid address');
     // A check saves nothing.
     expect(await keysOf(w.ngoA)).toEqual({});
     expect(await userOf('ok-1@example.org')).toBeUndefined();
@@ -224,9 +237,9 @@ describe('people files: check', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     const lines = res.body.split('\r\n').filter(Boolean);
-    expect(lines[0]!.replace(/^\uFEFF/, '')).toBe('File,Row,Column,Problem');
+    expect(lines[0]!.replace(/^\uFEFF/, '')).toBe('File,Row,Column,Severity,Message');
     expect(lines).toHaveLength(251);
-    expect(lines[1]).toContain('people.csv,2,Email,');
+    expect(lines[1]).toContain('people.csv,2,Email,Error,');
     // The addresses are personal: the CSV says what is wrong, not what the cell held.
     expect(res.body).not.toContain('not-an-email');
 

@@ -2,10 +2,10 @@ import type { Actor } from '../ports/tenant-context.js';
 import { notFound, ruleViolation, validationFailed } from '@onengo/kernel/errors';
 import type { Tx } from '../ports/transaction.js';
 import { fiscalYearBounds, fiscalYearKey, isFiscalYearKey } from './fiscal-year.js';
-import type { LedgerStore, TrialBalanceRow } from './ports/ledger-store.js';
+import type { AccountStatement, FiscalPeriodRow, JournalPage, LedgerStore, TrialBalanceRow } from './ports/ledger-store.js';
 import { paiseToDecimal, toPaise } from '../money.js';
 
-export type { TrialBalanceRow } from './ports/ledger-store.js';
+export type { AccountStatement, JournalEntry, JournalLine, JournalPage, LedgerAccountInfo, TrialBalanceRow } from './ports/ledger-store.js';
 
 export interface JournalLineInput {
   accountCode: string;
@@ -239,6 +239,11 @@ export class LedgerService {
     return reversalId;
   }
 
+  /** Every financial year of the organisation, latest first, with whether each is open or closed. */
+  async fiscalPeriods(tx: Tx): Promise<FiscalPeriodRow[]> {
+    return this.store.periods(tx);
+  }
+
   /** The financial year that holds `date`: its label and its first and last day. */
   async fiscalYearOf(tx: Tx, date: string): Promise<{ key: string; startsOn: string; endsOn: string }> {
     if (!ISO_DATE.test(date)) throw validationFailed('Date must be like 2026-04-30.');
@@ -249,6 +254,18 @@ export class LedgerService {
 
   async trialBalance(tx: Tx, fiscalYear: string): Promise<TrialBalanceRow[]> {
     return this.store.trialBalance(tx, fiscalYear);
+  }
+
+  /** One page of the journal between two days: each entry with its lines, oldest first. */
+  async journal(tx: Tx, range: { from: string; to: string }, page: { limit: number; offset: number }): Promise<JournalPage> {
+    return this.store.journal(tx, range, page);
+  }
+
+  /** One ledger account's entries between two days, with the running balance; refused when no account has that code. */
+  async accountStatement(tx: Tx, code: string, range: { from: string; to: string }, page: { limit: number; offset: number }): Promise<AccountStatement> {
+    const found = await this.store.accountStatement(tx, code, range, page);
+    if (!found) throw notFound(`No ledger account '${code}'.`);
+    return found;
   }
 
   /**

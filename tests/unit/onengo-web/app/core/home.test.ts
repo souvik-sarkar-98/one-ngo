@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupCard } from '../../../../../apps/onengo/web/src/app/core/groups';
-import { filterGroups, filterTasks, isMoney, metricSections, numberIcon, taskAreas, taskCards } from '../../../../../apps/onengo/web/src/app/core/home';
-import { formatMoney } from '../../../../../apps/onengo/web/src/app/core/i18n/i18n';
+import { filterGroups, filterTasks, homeActions, isMoney, metricSections, numberIcon, taskAreas, taskCards } from '../../../../../apps/onengo/web/src/app/core/home';
+import { formatMoney, t } from '../../../../../apps/onengo/web/src/app/core/i18n/i18n';
 import { formatWholeMoney, planWidget, type PlannedWidget } from '../../../../../apps/onengo/web/src/app/core/pages';
 
 const widgets: PlannedWidget[] = [
@@ -106,6 +106,46 @@ describe('Home numbers', () => {
   it('drop the paise of whole rupees and keep them when there are some', () => {
     expect(formatWholeMoney(54037)).toBe(formatMoney(54037).slice(0, -3));
     expect(formatWholeMoney(342.5)).toBe(formatMoney(342.5));
+  });
+});
+
+const actionsCard = (over: Partial<Parameters<typeof homeActions>[0]> = {}) =>
+  homeActions({
+    isHome: true,
+    hasApprovals: true,
+    waiting: 0,
+    unread: 0,
+    approvalsLabel: t('ui.home.approvalsWaiting'),
+    notificationsLabel: t('ui.home.unreadNotifications'),
+    count: (n) => String(n),
+    link: '/inbox',
+    ...over,
+  });
+
+describe('Home actions card', () => {
+  it('stays visible with the empty-state message when nothing is waiting', () => {
+    const empty = actionsCard();
+    expect(empty.visible).toBe(true);
+    expect(empty.items).toEqual([]);
+    expect(empty.emptyTitle).toBe('No actions right now');
+    expect(empty.emptyText).toBe("You're all caught up");
+  });
+
+  it('stays on Home even when that page has no approvals widget', () => {
+    const empty = actionsCard({ hasApprovals: false });
+    expect(empty.visible).toBe(true);
+    expect(empty.items).toEqual([]);
+    expect(empty.emptyTitle).toBe(t('ui.home.noActions'));
+    expect(empty.emptyText).toBe(t('ui.home.caughtUp'));
+  });
+
+  it('lists what is waiting, and stays off a page that is not Home and has no approvals', () => {
+    expect(actionsCard({ waiting: 2, unread: 5 }).items).toEqual([
+      { id: 'approvals', icon: 'pending', label: 'Approvals waiting for you', count: '2', to: '/inbox?tab=approvals' },
+      { id: 'notifications', icon: 'bell', label: 'Unread notifications', count: '5', to: '/inbox?tab=notifications' },
+    ]);
+    expect(actionsCard({ isHome: false, hasApprovals: false }).visible).toBe(false);
+    expect(actionsCard({ isHome: false, waiting: 0, unread: 0 }).visible).toBe(true);
   });
 });
 

@@ -580,10 +580,17 @@ export class ReportService {
   private async ledger(ctx: TenantContext, dataset: Extract<ReportDataset, { source: 'ledger' }>, scope: Record<string, unknown>): Promise<ReportDatasetView> {
     const asOf = filled(dataset.asOf, scope);
     const date = typeof asOf === 'string' && /^\d{4}-\d{2}-\d{2}/.test(asOf) ? asOf.slice(0, 10) : new Date().toISOString().slice(0, 10);
-    const balances = await this.records.ledgerBalances(ctx, dataset.accounts ?? [], dataset.funds ?? [], date);
+    let from: string | undefined;
+    if (dataset.from !== undefined) {
+      const start = filled(dataset.from, scope);
+      if (typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(start.slice(0, 10))) throw validationFailed(`The start of '${dataset.key}' is not a date.`);
+      if (start.slice(0, 10) > date) throw validationFailed(`The start of '${dataset.key}' is after the date it runs to.`);
+      from = start.slice(0, 10);
+    }
+    const balances = await this.records.ledgerBalances(ctx, dataset.accounts ?? [], dataset.funds ?? [], date, from);
     const rows = [
-      ...Object.entries(balances.accounts).map(([code, balance]) => ({ kind: 'account', code, balance })),
-      ...Object.entries(balances.funds).map(([code, balance]) => ({ kind: 'fund', code, balance })),
+      ...Object.entries(balances.accounts).map(([code, balance]) => ({ kind: 'account', code, name: balances.names[code] ?? code, balance })),
+      ...Object.entries(balances.funds).map(([code, balance]) => ({ kind: 'fund', code, name: code, balance })),
     ];
     return { label: dataset.label || dataset.key, rows, total: rows.length };
   }

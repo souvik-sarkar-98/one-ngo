@@ -1194,6 +1194,7 @@
             <li>Switch on <b>Create</b> to let visitors who are not signed in submit a record.</li>
             <li>Tick the fields to appear on the public form. Sensitive, calculated, file, signature and person fields cannot be public. Every required field must be included.</li>
             <li>Write the <b>Thank-you text</b>.</li>
+            <li>To split a long form into pages, add <b>Stages</b>. Give each stage a name and put each public field on exactly one stage; a field left on no stage is flagged. Visitors then see <i>Step 1 of N</i>, go on with <b>Next</b> (which checks that stage's required fields), go back with <b>Back</b>, and finish with <b>Submit</b>. The same stages show when the visitor edits through their link. A stage can have a <b>Show this stage when</b> condition on earlier answers, for example <code>record.formerMember == 'yes'</code>; answers on a skipped stage are not saved. A stage with a condition cannot hold a required field, so put the condition on the field instead. A form with no stages stays a single page.</li>
             <li>Optionally switch on <b>View</b>, <b>Edit</b>, <b>Delete</b> (these apply only to what the visitor just submitted), or <b>Catalogue</b> to let visitors browse a public list. A catalogue needs <b>Statuses a visitor can search</b>, so private records stay hidden.</li>
           </ol>
 

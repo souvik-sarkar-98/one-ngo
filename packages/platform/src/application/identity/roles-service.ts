@@ -56,11 +56,13 @@ const MONEY: [string, string][] = [
   ['money:transfer', 'Move money between accounts (API only)'],
   ['money:reconcile', 'Import bank statements, match them to the books and sign off (API only)'],
   ['ledger:read', 'See the trial balance'],
+  ['ledger:periods:manage', 'Open, close and reopen financial years'],
 ];
 
 const SETUP: [string, string][] = [
   ['config:read', 'See the setup'],
   ['config:publish', 'Change and publish the setup'],
+  ['config:delete', 'Delete definitions in the builder'],
   ['config:script:publish', 'Publish scripts'],
   ['config:script:admin', 'Publish and try scripts and reports that read the ledger or run as a role'],
   ['config:modules', 'Turn modules on and off'],
@@ -68,7 +70,7 @@ const SETUP: [string, string][] = [
   ['members:manage', 'Manage people'],
   ['admin:roles', 'Manage roles'],
   ['roles:grant', 'Give roles to people, except roles that manage roles'],
-  ['auth:configure', 'Set up sign-in providers (API only)'],
+  ['auth:configure', 'Set up sign-in: passkeys and email codes, in settings'],
   ['admin:connectors', 'Set up SMS, WhatsApp, webhook, HTTP and account sign-in connectors'],
   ['admin:api-keys', 'Manage API keys'],
   ['admin:jobs', "See and cancel other people's background jobs"],

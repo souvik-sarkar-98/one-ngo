@@ -29,6 +29,7 @@ import type { BankReconciliationService } from './domain/accounts/bank-reconcili
 import type { MoneyAccountService } from './domain/accounts/money-account-service.js';
 import type { PasswordSettings } from './composition/identity.js';
 import type { LedgerService } from './domain/ledger/ledger-service.js';
+import type { FiscalPeriodService } from './domain/ledger/fiscal-period-service.js';
 import type { PaymentService } from './domain/payments/payment-service.js';
 import type { OrganisationName } from './domain/ports/organisation-name.js';
 import type { TransactionManager } from './domain/ports/transaction.js';
@@ -136,6 +137,7 @@ export interface Platform extends Scheduler {
   connectors: ConnectorService;
   automations: AutomationEngine;
   moneyAccounts: MoneyAccountService;
+  fiscalPeriods: FiscalPeriodService;
   bankReconciliation: BankReconciliationService;
   payments: PaymentService;
   actions: ActionService;
@@ -270,6 +272,7 @@ export async function createPlatform(db: Database, options: PlatformOptions): Pr
     connectors: messaging.connectors,
     automations: ops.automations,
     moneyAccounts: payments.moneyAccounts,
+    fiscalPeriods: payments.fiscalPeriods,
     bankReconciliation: payments.bankReconciliation,
     payments: payments.payments,
     actions: ops.actions,

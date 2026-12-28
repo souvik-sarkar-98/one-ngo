@@ -1,22 +1,34 @@
-// Draws the installable app's icons into web/public/icons: the OneNGO mark, the
+// Draws the installable app's icons into web/public/icons: the OneNGO monogram, the
 // same design as web/public/brand/onengo-mark.svg, as PNGs written with node:zlib
 // alone (no downloads, no packages).
 //   node web/scripts/make-app-icons.mjs
 // "any" icons are a rounded square; the maskable and Apple icons fill the square
-// edge to edge, as the platform cuts its own shape, with the mark kept inside the
+// edge to edge, as the platform cuts its own shape, with the monogram kept inside the
 // maskable safe zone (the middle 80%).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
-// The mark is drawn on a 512-unit grid, as in the SVG.
+// The monogram is drawn on a 512-unit grid, as in the SVG.
 const GRID = 512;
 const TOP = [0x2a, 0x74, 0xa6];
 const BOTTOM = [0x17, 0x4b, 0x6e];
-const DOT = [0xf6, 0xb6, 0x4e];
+const GOLD = [0xf6, 0xb6, 0x4e];
 const WHITE = [0xff, 0xff, 0xff];
-const RING = { radius: 150, halfStroke: 29, dotRadius: 36, rotate: 20, arc: 50, period: 90 };
+// Stroke width 40 with round ends and joins: a point is covered when it lies within 20 of a segment.
+const HALF_STROKE = 20;
+// The digit 1 (white) and the N (gold), as line segments [x1, y1, x2, y2] on the grid.
+const DIGIT_ONE = [
+  [141, 176, 195, 146],
+  [195, 146, 195, 366],
+  [153, 366, 227, 366],
+];
+const LETTER_N = [
+  [287, 366, 287, 146],
+  [287, 146, 371, 366],
+  [371, 366, 371, 146],
+];
 const CORNER = 116;
 const SAMPLES = 4;
 
@@ -35,22 +47,17 @@ function insideRounded(x, y, size, r) {
   return dx * dx + dy * dy <= r * r;
 }
 
-/** Inside one of the four round-ended ring segments, relative to the centre. */
-function onRing(dx, dy) {
-  const distance = Math.hypot(dx, dy);
-  const angle = (((Math.atan2(dy, dx) * 180) / Math.PI) % 360 + 360) % 360;
-  for (let j = 0; j < 4; j++) {
-    const start = RING.rotate + j * RING.period;
-    const from = (((angle - start) % 360) + 360) % 360;
-    let gap;
-    if (from <= RING.arc) gap = Math.abs(distance - RING.radius);
-    else {
-      const past = Math.min(from - RING.arc, 360 - from) * (Math.PI / 180);
-      gap = Math.sqrt(distance * distance + RING.radius ** 2 - 2 * distance * RING.radius * Math.cos(past));
-    }
-    if (gap <= RING.halfStroke) return true;
-  }
-  return false;
+/** Distance from a point to a line segment. */
+function distanceToSegment(x, y, [x1, y1, x2, y2]) {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const t = Math.min(1, Math.max(0, ((x - x1) * vx + (y - y1) * vy) / (vx * vx + vy * vy)));
+  return Math.hypot(x - (x1 + t * vx), y - (y1 + t * vy));
+}
+
+/** Inside a stroked path made of these segments (round caps and joins come from the distance). */
+function onStroke(x, y, segments) {
+  return segments.some((segment) => distanceToSegment(x, y, segment) <= HALF_STROKE);
 }
 
 function mix(a, b, t) {
@@ -70,11 +77,12 @@ function pixels({ size, corner, scale }) {
           const gx = ((px + (sx + 0.5) / SAMPLES) / size) * GRID;
           const gy = ((py + (sy + 0.5) / SAMPLES) / size) * GRID;
           if (!insideRounded(gx, gy, GRID, corner)) continue;
-          const dx = (gx - GRID / 2) / scale;
-          const dy = (gy - GRID / 2) / scale;
+          // The monogram is scaled about the centre; the background gradient is not.
+          const mx = (gx - GRID / 2) / scale + GRID / 2;
+          const my = (gy - GRID / 2) / scale + GRID / 2;
           let c;
-          if (Math.hypot(dx, dy) <= RING.dotRadius) c = DOT;
-          else if (onRing(dx, dy)) c = WHITE;
+          if (onStroke(mx, my, DIGIT_ONE)) c = WHITE;
+          else if (onStroke(mx, my, LETTER_N)) c = GOLD;
           else c = mix(TOP, BOTTOM, (gx + gy) / (2 * GRID));
           a++;
           for (let i = 0; i < 3; i++) rgb[i] += c[i];

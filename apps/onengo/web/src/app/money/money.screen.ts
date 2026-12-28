@@ -23,6 +23,7 @@ import { MoneyStore } from './money-store';
         <app-screen-heading class="admin__grow" [text]="'ui.money.title' | t" />
         @if (store.canSeeLedger() && !store.narrow()) {
           <button appBtn="" type="button" class="admin__title-action" data-testid="money-trial-balance" (click)="store.openTrialBalance()">{{ 'ui.money.trialBalance' | t }}</button>
+          <button appBtn="" type="button" class="admin__title-action" data-testid="money-journal" (click)="store.openJournal()">{{ 'ui.money.journal.title' | t }}</button>
         }
         @if (store.canTransfer() && !store.narrow()) {
           <button appBtn="" type="button" class="admin__title-action" data-testid="money-transfer" (click)="store.openTransfer()">{{ 'ui.money.transfer' | t }}</button>
@@ -95,6 +96,7 @@ import { MoneyStore } from './money-store';
           }
           @if (store.canSeeLedger()) {
             <button appBtn="" type="button" (click)="store.openTrialBalance()">{{ 'ui.money.trialBalance' | t }}</button>
+            <button appBtn="" type="button" data-testid="money-journal-narrow" (click)="store.openJournal()">{{ 'ui.money.journal.title' | t }}</button>
           }
         </div>
       }

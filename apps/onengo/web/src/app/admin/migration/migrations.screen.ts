@@ -56,7 +56,7 @@ import { MigrationStore } from './migration-store';
         } @else {
           <ul class="admin__list migration__list">
             @for (p of s.list; track p.id) {
-              <li>
+              <li class="migration__item">
                 <a class="admin__row" [attr.href]="'/admin/migration/' + p.id + '/files'" (click)="follow($event, p.id)">
                   <span class="migration__icon" [attr.data-status]="p.status"><app-icon name="file" /></span>
                   <span class="admin__label">
@@ -66,6 +66,15 @@ import { MigrationStore } from './migration-store';
                   <span [class]="'badge ' + tone(p.status)">{{ 'ui.admin.migration.status.' + p.status | t }}</span>
                   <app-icon class="migration__chevron" name="next" />
                 </a>
+                @if (p.status === 'done') {
+                  <button
+                    appBtn
+                    size="sm"
+                    type="button"
+                    [disabled]="s.busy || !store.cloneable(p)"
+                    [title]="(store.cloneable(p) ? 'ui.admin.migration.clone.hint' : 'ui.admin.migration.clone.purged') | t"
+                    (click)="store.clone(p.id)">{{ 'ui.admin.migration.clone.button' | t }}</button>
+                }
               </li>
             }
           </ul>

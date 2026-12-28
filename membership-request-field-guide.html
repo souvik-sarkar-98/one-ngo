@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Record type builder: setup and usage guide</title>
+<style>
+  :root {
+    --brand: #c98a00;
+    --brand-soft: #fff6dd;
+    --ink: #222;
+    --muted: #666;
+    --line: #e4e4e4;
+    --ok: #1f7a3d;
+    --warn: #b35c00;
+    --bad: #b3261e;
+    --info: #1d5fa7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--ink);
+    background: #f7f7f5;
+    line-height: 1.55;
+  }
+  header { background: var(--brand); color: #fff; padding: 24px 32px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; opacity: .95; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 32px 60px; }
+  section {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  h2 { margin: 0 0 12px; font-size: 20px; color: var(--brand); }
+  h3 { margin: 20px 0 8px; font-size: 16px; }
+  p, li { font-size: 14px; }
+  ol, ul { margin: 6px 0 10px 22px; padding: 0; }
+  li { margin-bottom: 4px; }
+  code {
+    background: #f1f1f1;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  th { background: #faf7ef; font-weight: 600; white-space: nowrap; }
+  tr:hover td { background: #fcfbf7; }
+  td.key { font-family: Consolas, monospace; font-size: 12px; white-space: nowrap; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: #eee;
+    color: #444;
+    white-space: nowrap;
+  }
+  .b-req { background: #e3f4ea; color: var(--ok); }
+  .b-opt { background: #f0f0f0; color: #555; }
+  .b-pub { background: #e6f0fb; color: var(--info); }
+  .b-priv { background: #f3eaf9; color: #6b3596; }
+  .b-rule { background: var(--brand-soft); color: #8a5a00; }
+  .b-sens { background: #fde8e6; color: var(--bad); }
+  .b-calc { background: #efeefe; color: #4b43a8; }
+  .b-hidden { background: #f5f5f5; color: #777; border: 1px dashed #bbb; }
+  .b-dep { background: #eaf5f7; color: #1b6b7a; }
+  .callout { border-left: 4px solid var(--warn); background: #fff8ef; padding: 10px 14px; border-radius: 4px; margin: 10px 0; }
+  .callout.bad { border-left-color: var(--bad); background: #fff3f2; }
+  .callout.ok { border-left-color: var(--ok); background: #f1faf4; }
+  .callout.info { border-left-color: var(--info); background: #f0f6fd; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .card h4 { margin: 0 0 6px; font-size: 14px; }
+  .card p { margin: 0; font-size: 13px; color: #444; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .toc { margin-bottom: 20px; line-height: 2; }
+  .toc a { color: var(--brand); text-decoration: none; margin-right: 14px; font-size: 14px; white-space: nowrap; }
+  .toc a:hover { text-decoration: underline; }
+  .steps { counter-reset: step; list-style: none; margin-left: 0; padding: 0; }
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding: 8px 12px 8px 46px;
+    margin-bottom: 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 12px;
+    top: 8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 24px;
+  }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+  .flow span { background: #faf7ef; border: 1px solid #ecdcae; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .flow em { color: var(--muted); font-style: normal; }
+
+  /* Diagrams */
+  .fig { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .fig-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+  .fig svg { width: 100%; height: auto; display: block; }
+  .legend { list-style: none; margin: 10px 0 0 0; padding: 0; }
+  .legend li { margin: 5px 0; font-size: 13px; }
+  .pin {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--info);
+    color: #fff;
+    text-align: center;
+    line-height: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  .comment {
+    border-left: 3px solid var(--brand);
+    background: #fffaf0;
+    color: #6b4b00;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-radius: 4px;
+    margin: 10px 0;
+  }
+  .comment::before { content: "Comment: "; font-weight: 700; }
+  .keyrow { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #444; margin-top: 8px; }
+  .swatch { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: middle; margin-right: 5px; border: 1px solid #bbb; }
+</style>
+</head>
+<body>
+
+<!-- Shared arrowhead marker used by all diagrams below -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+</svg>
+
+<header>
+  <h1>Record type builder: setup and usage guide</h1>
+  <p>How to create, configure, check and publish a record type, shown with diagrams, and how its parts depend on each other.</p>
+</header>
+
+<main>
+
+<nav class="toc">
+  <a href="#intro">1. Introduction</a>
+  <a href="#quickstart">2. Quick start</a>
+  <a href="#settings">3. Record settings</a>
+  <a href="#fields">4. Fields</a>
+  <a href="#fieldoptions">5. Field options</a>
+  <a href="#hidden">6. Hidden fields</a>
+  <a href="#dependencies">7. Dependencies</a>
+  <a href="#rules">8. Rules</a>
+  <a href="#lookups">9. Lookups</a>
+  <a href="#workflows">10. Workflows</a>
+  <a href="#expressions">11. Expressions</a>
+  <a href="#publish">12. Check and publish</a>
+  <a href="#troubleshoot">13. Troubleshooting</a>
+  <a href="#glossary">14. Glossary</a>
+</nav>
+
+<!-- ============================================================
+     SECTION 1: INTRODUCTION
+     Figure 1 shows the builder screen. Pins 1-7 match the legend.
+     ============================================================ -->
+<section id="intro">
+  <h2>1. Introduction</h2>
+  <p>A <b>record type</b> defines a kind of record the system stores: its fields, the rules it must satisfy, how it is numbered, who can use it, and the steps it moves through. You build it in the <b>Builder</b> area without writing code.</p>
+
+  <h3>The screen at a glance</h3>
+  <div class="grid">
+    <div class="card">
+      <h4>Header badges</h4>
+      <p><b>RECORD TYPE</b> identifies the kind of item. <b>PUBLISHED vN</b> is the live version. <b>DRAFT ON THIS DEVICE</b> means you have unpublished changes. <b>MODULE</b> shows which module owns it.</p>
+    </div>
+    <div class="card">
+      <h4>Product banner</h4>
+      <p>"Shipped by the product (base vN). Your changes are kept as a patch." Your edits sit on top of the shipped version, so product updates still reach you.</p>
+    </div>
+    <div class="card">
+      <h4>View tabs</h4>
+      <p><b>Visual</b> is the editor you will use most. <b>JSON</b> is the raw definition. <b>Changes</b> lists your patch. <b>History</b> lists past versions.</p>
+    </div>
+    <div class="card">
+      <h4>Sub-tabs</h4>
+      <p><b>Fields</b>, <b>Rules</b>, <b>Lookups</b>, <b>Workflows</b> and <b>Used by</b>. Each one edits a different part of the record type.</p>
+    </div>
+    <div class="card">
+      <h4>Bottom bar</h4>
+      <p>Shows where the draft is kept, and offers <b>Discard draft</b>, <b>Check</b> and <b>Publish</b>.</p>
+    </div>
+  </div>
+
+  <!-- FIGURE 1: Builder screen layout. Pins are numbered 1-7 and explained in the legend. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 1 · Builder screen layout</div>
+    <svg viewBox="0 0 900 460" role="img" aria-label="Wireframe of the record type builder screen">
+      <rect x="0.5" y="0.5" width="899" height="459" fill="#fff" stroke="#bbb"/>
+      <!-- top app bar -->
+      <rect x="0" y="0" width="900" height="36" fill="#c98a00"/>
+      <text x="14" y="23" fill="#fff" font-size="13" font-weight="700">Your organisation</text>
+      <text x="14" y="54" fill="#888" font-size="11">Builder › Data › Record types › Record type name</text>
+      <text x="14" y="82" fill="#222" font-size="15" font-weight="600">← Record type name</text>
+      <!-- header badges -->
+      <rect x="230" y="64" width="92" height="18" rx="9" fill="#eee"/>
+      <text x="276" y="77" font-size="9" text-anchor="middle" fill="#444">RECORD TYPE</text>
+      <rect x="328" y="64" width="100" height="18" rx="9" fill="#e3f4ea"/>
+      <text x="378" y="77" font-size="9" text-anchor="middle" fill="#1f7a3d">PUBLISHED V3</text>
+      <rect x="434" y="64" width="132" height="18" rx="9" fill="#fff3d6"/>
+      <text x="500" y="77" font-size="9" text-anchor="middle" fill="#8a5a00">DRAFT ON THIS DEVICE</text>
+      <rect x="572" y="64" width="60" height="18" rx="9" fill="#eee"/>
+      <text x="602" y="77" font-size="9" text-anchor="middle" fill="#444">MODULE</text>
+      <!-- product banner -->
+      <rect x="14" y="94" width="872" height="20" rx="4" fill="#f0f6fd"/>
+      <text x="24" y="108" font-size="11" fill="#1d5fa7">Shipped by the product (base vN). Your changes are kept as a patch.</text>
+      <!-- view tabs -->
+      <rect x="14" y="124" width="64" height="22" rx="11" fill="#c98a00"/>
+      <text x="46" y="139" font-size="11" text-anchor="middle" fill="#fff">Visual</text>
+      <rect x="84" y="124" width="52" height="22" rx="11" fill="#f1f1f1"/>
+      <text x="110" y="139" font-size="11" text-anchor="middle" fill="#444">JSON</text>
+      <rect x="142" y="124" width="70" height="22" rx="11" fill="#f1f1f1"/>
+      <text x="177" y="139" font-size="11" text-anchor="middle" fill="#444">Changes</text>
+      <rect x="218" y="124" width="70" height="22" rx="11" fill="#f1f1f1"/>
+      <text x="253" y="139" font-size="11" text-anchor="middle" fill="#444">History</text>
+      <!-- sub-tabs -->
+      <rect x="14" y="156" width="56" height="22" rx="4" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="42" y="171" font-size="11" text-anchor="middle" fill="#222">Fields</text>
+      <rect x="76" y="156" width="56" height="22" rx="4" fill="#fff" stroke="#ccc"/>
+      <text x="104" y="171" font-size="11" text-anchor="middle" fill="#444">Rules</text>
+      <rect x="138" y="156" width="62" height="22" rx="4" fill="#fff" stroke="#ccc"/>
+      <text x="169" y="171" font-size="11" text-anchor="middle" fill="#444">Lookups</text>
+      <rect x="206" y="156" width="72" height="22" rx="4" fill="#fff" stroke="#ccc"/>
+      <text x="242" y="171" font-size="11" text-anchor="middle" fill="#444">Workflows</text>
+      <rect x="284" y="156" width="70" height="22" rx="4" fill="#fff" stroke="#ccc"/>
+      <text x="319" y="171" font-size="11" text-anchor="middle" fill="#444">Used by</text>
+      <!-- left: record settings panel -->
+      <rect x="14" y="190" width="300" height="242" rx="6" fill="#fff" stroke="#ccc"/>
+      <text x="24" y="208" font-size="11" font-weight="700" fill="#222">General</text>
+      <text x="24" y="224" font-size="9" fill="#777">Name</text>
+      <rect x="24" y="228" width="280" height="16" rx="3" fill="#fff" stroke="#bbb"/>
+      <text x="30" y="240" font-size="10" fill="#222">Expense claim</text>
+      <text x="24" y="256" font-size="9" fill="#777">Plural name</text>
+      <rect x="24" y="260" width="280" height="16" rx="3" fill="#fff" stroke="#bbb"/>
+      <text x="30" y="272" font-size="10" fill="#222">Expense claims</text>
+      <text x="24" y="288" font-size="9" fill="#777">Title field</text>
+      <rect x="24" y="292" width="280" height="16" rx="3" fill="#fff" stroke="#bbb"/>
+      <text x="30" y="304" font-size="10" fill="#222">Name ▾</text>
+      <text x="24" y="320" font-size="9" fill="#777">Who can see records</text>
+      <rect x="24" y="324" width="280" height="16" rx="3" fill="#fff" stroke="#bbb"/>
+      <text x="30" y="336" font-size="10" fill="#222">Everyone with access ▾</text>
+      <text x="24" y="356" font-size="11" font-weight="700" fill="#222">Public</text>
+      <text x="24" y="372" font-size="10" fill="#333">☑ Create    ☑ View    ☐ Edit    ☐ Delete</text>
+      <text x="24" y="390" font-size="10" fill="#333">☑ Name    ☑ Email    ☑ Amount    ☐ Internal notes</text>
+      <text x="24" y="412" font-size="11" font-weight="700" fill="#222">Numbering</text>
+      <text x="24" y="426" font-size="10" fill="#333">☑ Give each record a number</text>
+      <!-- right: field list -->
+      <rect x="326" y="190" width="560" height="242" rx="6" fill="#fff" stroke="#ccc"/>
+      <rect x="326" y="190" width="560" height="22" rx="6" fill="#faf7ef"/>
+      <text x="338" y="205" font-size="9" font-weight="700" fill="#555">LABEL</text>
+      <text x="440" y="205" font-size="9" font-weight="700" fill="#555">KEY</text>
+      <text x="560" y="205" font-size="9" font-weight="700" fill="#555">TYPE</text>
+      <text x="660" y="205" font-size="9" font-weight="700" fill="#555">REQUIRED</text>
+      <text x="770" y="205" font-size="9" font-weight="700" fill="#555">RULES</text>
+      <line x1="326" y1="244" x2="886" y2="244" stroke="#eee"/>
+      <line x1="326" y1="270" x2="886" y2="270" stroke="#eee"/>
+      <line x1="326" y1="296" x2="886" y2="296" stroke="#eee"/>
+      <line x1="326" y1="322" x2="886" y2="322" stroke="#eee"/>
+      <text x="338" y="232" font-size="11" fill="#222">Name</text>
+      <text x="440" y="232" font-size="11" fill="#555">name</text>
+      <text x="560" y="232" font-size="11" fill="#555">Short text</text>
+      <rect x="760" y="224" width="76" height="14" rx="3" fill="#efeefe"/>
+      <text x="798" y="234" font-size="8" text-anchor="middle" fill="#4b43a8">CALCULATED</text>
+      <text x="338" y="258" font-size="11" fill="#222">Email</text>
+      <text x="440" y="258" font-size="11" fill="#555">email</text>
+      <text x="560" y="258" font-size="11" fill="#555">Email</text>
+      <text x="680" y="258" font-size="11" fill="#1f7a3d">✓</text>
+      <text x="338" y="284" font-size="11" fill="#222">Amount</text>
+      <text x="440" y="284" font-size="11" fill="#555">amount</text>
+      <text x="560" y="284" font-size="11" fill="#555">Number</text>
+      <text x="680" y="284" font-size="11" fill="#1f7a3d">✓</text>
+      <text x="338" y="310" font-size="11" fill="#222">Status</text>
+      <text x="440" y="310" font-size="11" fill="#555">status</text>
+      <text x="560" y="310" font-size="11" fill="#555">Choice list</text>
+      <text x="680" y="310" font-size="11" fill="#1f7a3d">✓</text>
+      <text x="338" y="336" font-size="11" fill="#222">Reason</text>
+      <text x="440" y="336" font-size="11" fill="#555">reason</text>
+      <text x="560" y="336" font-size="11" fill="#555">Long text</text>
+      <rect x="760" y="328" width="72" height="14" rx="3" fill="#fff6dd"/>
+      <text x="796" y="338" font-size="8" text-anchor="middle" fill="#8a5a00">SHOWN WHEN</text>
+      <text x="338" y="362" font-size="11" fill="#8a5a00">+ Add field</text>
+      <text x="338" y="380" font-size="9" fill="#888">Drag ⠿ to reorder. Select a row to edit it.</text>
+      <!-- bottom bar -->
+      <rect x="14" y="436" width="872" height="20" rx="4" fill="#f7f7f7"/>
+      <text x="24" y="450" font-size="10" fill="#666">Draft kept on this device</text>
+      <rect x="640" y="439" width="84" height="14" rx="3" fill="#fff" stroke="#bbb"/>
+      <text x="682" y="450" font-size="9" text-anchor="middle" fill="#444">Discard draft</text>
+      <rect x="732" y="439" width="50" height="14" rx="3" fill="#fff" stroke="#bbb"/>
+      <text x="757" y="450" font-size="9" text-anchor="middle" fill="#444">Check</text>
+      <rect x="790" y="439" width="84" height="14" rx="3" fill="#c98a00"/>
+      <text x="832" y="450" font-size="9" text-anchor="middle" fill="#fff">Publish</text>
+      <!-- pins -->
+      <g font-size="11" font-weight="700" text-anchor="middle">
+        <circle cx="648" cy="73" r="9" fill="#1d5fa7"/><text x="648" y="77" fill="#fff">1</text>
+        <circle cx="878" cy="104" r="9" fill="#1d5fa7"/><text x="878" y="108" fill="#fff">2</text>
+        <circle cx="300" cy="135" r="9" fill="#1d5fa7"/><text x="300" y="139" fill="#fff">3</text>
+        <circle cx="366" cy="167" r="9" fill="#1d5fa7"/><text x="366" y="171" fill="#fff">4</text>
+        <circle cx="300" cy="200" r="9" fill="#1d5fa7"/><text x="300" y="204" fill="#fff">5</text>
+        <circle cx="872" cy="204" r="9" fill="#1d5fa7"/><text x="872" y="208" fill="#fff">6</text>
+        <circle cx="210" cy="446" r="9" fill="#1d5fa7"/><text x="210" y="450" fill="#fff">7</text>
+      </g>
+    </svg>
+    <ol class="legend">
+      <li><span class="pin">1</span>Header badges: the record type's state. Shows the live version, whether a draft exists, and the owning module.</li>
+      <li><span class="pin">2</span>Product banner: your edits are a patch on top of the shipped version.</li>
+      <li><span class="pin">3</span>View tabs: <b>Visual</b> (editor), <b>JSON</b> (raw definition), <b>Changes</b> (your patch), <b>History</b> (past versions).</li>
+      <li><span class="pin">4</span>Sub-tabs: <b>Fields</b>, <b>Rules</b>, <b>Lookups</b>, <b>Workflows</b>, <b>Used by</b>.</li>
+      <li><span class="pin">5</span>Record settings panel: name, title field, who can see, public ticks, numbering.</li>
+      <li><span class="pin">6</span>Field list: label, key, type, required, rule tags. Select a row to open its panel.</li>
+      <li><span class="pin">7</span>Bottom bar: draft status, <b>Discard draft</b>, <b>Check</b>, <b>Publish</b>.</li>
+    </ol>
+  </figure>
+  <p class="comment">Most of your time is spent in the Visual tab, switching between the sub-tabs. Use JSON only when you need the raw definition.</p>
+
+  <div class="callout info">
+    <b>Drafts stay on this device.</b> The bar says "Draft kept on this device" with a time. Your work is not shared with others until you publish. <b>Discard draft</b> throws your unpublished changes away and returns to the published version.
+  </div>
+</section>
+
+<!-- ============================================================
+     SECTION 2: QUICK START
+     Figure 2 groups the 12 setup steps into five phases.
+     Solid border = required step. Dashed = optional.
+     ============================================================ -->
+<section id="quickstart">
+  <h2>2. Quick start: set up a record type</h2>
+  <p>Follow these steps in order for a new record type. You can go back to any step at any time.</p>
+
+  <figure class="fig">
+    <div class="fig-title">Figure 2 · The setup in five phases</div>
+    <svg viewBox="0 0 900 225" role="img" aria-label="Five phases of setting up a record type">
+      <!-- phase headers -->
+      <rect x="10" y="14" width="164" height="36" rx="6" fill="#c98a00"/>
+      <text x="92" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Define</text>
+      <rect x="189" y="14" width="164" height="36" rx="6" fill="#c98a00"/>
+      <text x="271" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Build</text>
+      <rect x="368" y="14" width="164" height="36" rx="6" fill="#c98a00"/>
+      <text x="450" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Shape</text>
+      <rect x="547" y="14" width="164" height="36" rx="6" fill="#c98a00"/>
+      <text x="629" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Logic</text>
+      <rect x="726" y="14" width="164" height="36" rx="6" fill="#c98a00"/>
+      <text x="808" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Ship</text>
+      <!-- phase arrows -->
+      <line x1="176" y1="32" x2="187" y2="32" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="355" y1="32" x2="366" y2="32" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="534" y1="32" x2="545" y2="32" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="713" y1="32" x2="724" y2="32" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <!-- Define -->
+      <rect x="10" y="64" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="92" y="86" text-anchor="middle" font-size="11" fill="#222">1 · Name the record</text>
+      <rect x="10" y="110" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="92" y="132" text-anchor="middle" font-size="11" fill="#222">2 · Pick title field</text>
+      <rect x="10" y="156" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="92" y="178" text-anchor="middle" font-size="11" fill="#222">3 · Set who can see</text>
+      <!-- Build -->
+      <rect x="189" y="64" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="271" y="86" text-anchor="middle" font-size="11" fill="#222">4 · Add fields</text>
+      <rect x="189" y="110" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="271" y="132" text-anchor="middle" font-size="11" fill="#222">5 · Configure fields</text>
+      <!-- Shape (optional = dashed) -->
+      <rect x="368" y="64" width="164" height="36" rx="6" fill="#fff" stroke="#888" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="450" y="86" text-anchor="middle" font-size="11" fill="#222">6 · Public form</text>
+      <rect x="368" y="110" width="164" height="36" rx="6" fill="#fff" stroke="#888" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="450" y="132" text-anchor="middle" font-size="11" fill="#222">7 · Stages</text>
+      <rect x="368" y="156" width="164" height="36" rx="6" fill="#fff" stroke="#888" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="450" y="178" text-anchor="middle" font-size="11" fill="#222">8 · Numbering</text>
+      <!-- Logic -->
+      <rect x="547" y="64" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="629" y="86" text-anchor="middle" font-size="11" fill="#222">9 · Rules</text>
+      <rect x="547" y="110" width="164" height="36" rx="6" fill="#fff" stroke="#888" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="629" y="132" text-anchor="middle" font-size="11" fill="#222">10 · Lookups</text>
+      <rect x="547" y="156" width="164" height="36" rx="6" fill="#fff" stroke="#c98a00" stroke-width="1.5"/>
+      <text x="629" y="178" text-anchor="middle" font-size="11" fill="#222">11 · Workflow</text>
+      <!-- Ship -->
+      <rect x="726" y="64" width="164" height="36" rx="6" fill="#e3f4ea" stroke="#1f7a3d" stroke-width="1.5"/>
+      <text x="808" y="86" text-anchor="middle" font-size="11" fill="#1f7a3d">12 · Check and publish</text>
+    </svg>
+    <ol class="legend">
+      <li><span class="swatch" style="background:#fff;border-color:#c98a00"></span>Solid border: required step.</li>
+      <li><span class="swatch" style="background:#fff;border:1px dashed #888"></span>Dashed border: optional step. Use it only when the record needs it.</li>
+      <li>Arrows show the order: finish one phase before moving to the next.</li>
+    </ol>
+  </figure>
+
+  <ol class="steps">
+    <li><b>Name it.</b> Enter a <i>Name</i> (singular) and a <i>Plural name</i>. Add a short <i>Description</i> that says what the record is for.</li>
+    <li><b>Choose the title field.</b> Pick the field whose value names each record in lists. This is usually a text field or a calculated name.</li>
+    <li><b>Set who can see records.</b> Choose the audience under <i>Who can see records</i>.</li>
+    <li><b>Add fields.</b> Click <b>+ Add field</b> and create each field the record needs. Give it a label, then the system sets its key. See section 4.</li>
+    <li><b>Configure each field.</b> Select a row to open its panel. Set the type, required, searchable, unique, and any conditions. See section 5.</li>
+    <li><b>Decide what is public.</b> If people outside the organisation will submit this record, turn on <b>Create</b> and tick the fields they may fill in. See section 3.</li>
+    <li><b>Add stages (optional).</b> Split a long public form into steps.</li>
+    <li><b>Turn on numbering (optional).</b> Tick <i>Give each record a number</i>, set the format and choose when the counter resets.</li>
+    <li><b>Add rules.</b> Open the <b>Rules</b> tab to check values before a record is saved. See section 8.</li>
+    <li><b>Add lookups (optional).</b> Open the <b>Lookups</b> tab to call a connector when a record saves. See section 9.</li>
+    <li><b>Check the workflow.</b> Open the <b>Workflows</b> tab. Exactly one primary workflow without a condition must exist. See section 10.</li>
+    <li><b>Check and publish.</b> Click <b>Check</b>, fix anything it reports, then click <b>Publish</b>. See section 12.</li>
+  </ol>
+
+  <h3>How the parts fit together</h3>
+  <div class="flow">
+    <span>Fields</span><em>&rarr;</em>
+    <span>Rules and lookups</span><em>&rarr;</em>
+    <span>Workflow</span><em>&rarr;</em>
+    <span>Publish</span><em>&rarr;</em>
+    <span>Records</span>
+  </div>
+  <p>Fields hold the data. Rules check it, and lookups can fill it from outside. The workflow decides what happens to a record after it is saved. Publishing makes the whole set live.</p>
+</section>
+
+<!-- ============================================================
+     SECTION 3: RECORD SETTINGS
+     Figure 3 shows the public form journey. Pins 1-3 match the legend.
+     ============================================================ -->
+<section id="settings">
+  <h2>3. Record settings</h2>
+  <p>These settings appear on the left of the <b>Fields</b> tab.</p>
+
+  <h3>General</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th><th>How to set it</th></tr>
+    <tr><td>Name</td><td>Singular name, used in menus and headings.</td><td>Type a short noun, such as "Expense claim".</td></tr>
+    <tr><td>Plural name</td><td>Used for list titles.</td><td>Type the plural, such as "Expense claims".</td></tr>
+    <tr><td>Description</td><td>Explains the purpose of the record type.</td><td>One or two sentences.</td></tr>
+    <tr><td>Title field</td><td>The field whose value names each record. Shown in lists and headings.</td><td>Pick a required text field, or a calculated field that builds a name.</td></tr>
+    <tr><td>Who can see records</td><td>Which users can open records of this type.</td><td>Choose an audience from the dropdown.</td></tr>
+  </table>
+
+  <h3>Public form</h3>
+  <p>Each public operation is <b>off until you turn it on</b>. Outside people only get access to what you allow here.</p>
+  <table>
+    <tr><th>Operation</th><th>Meaning</th><th>Typical setting</th></tr>
+    <tr><td>Create</td><td>An outside person can submit a new record.</td><td>On, if people apply from outside.</td></tr>
+    <tr><td>View</td><td>An outside person can view the record they just submitted.</td><td>On, to show a confirmation.</td></tr>
+    <tr><td>Edit</td><td>An outside person can change their submission after sending it.</td><td>Off, unless you need corrections.</td></tr>
+    <tr><td>Delete</td><td>An outside person can delete their submission.</td><td>Off, to keep the record.</td></tr>
+  </table>
+  <p>Below the operations, tick each field you want on the public form. Only ticked fields are shown. Some fields <b>cannot be public</b>. The builder lists them under "Cannot be public", for example calculated or sensitive fields.</p>
+
+  <!-- FIGURE 3: Public form journey. Pins 1-3 match the legend. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 3 · How an outside visitor uses the public form</div>
+    <svg viewBox="0 0 900 200" role="img" aria-label="Flow of an outside visitor through the public form">
+      <!-- main path -->
+      <rect x="10" y="50" width="120" height="56" rx="8" fill="#e6f0fb" stroke="#1d5fa7"/>
+      <text x="70" y="72" text-anchor="middle" font-size="11" fill="#222">Visitor opens</text>
+      <text x="70" y="88" text-anchor="middle" font-size="11" fill="#222">the form</text>
+
+      <rect x="152" y="50" width="120" height="56" rx="8" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="212" y="72" text-anchor="middle" font-size="11" fill="#222">Create</text>
+      <text x="212" y="88" text-anchor="middle" font-size="11" fill="#222">switched on?</text>
+
+      <rect x="294" y="50" width="130" height="56" rx="8" fill="#fff" stroke="#888"/>
+      <text x="359" y="72" text-anchor="middle" font-size="11" fill="#222">One page, or</text>
+      <text x="359" y="88" text-anchor="middle" font-size="11" fill="#222">stage steps</text>
+
+      <rect x="446" y="50" width="130" height="56" rx="8" fill="#fff" stroke="#888"/>
+      <text x="511" y="72" text-anchor="middle" font-size="11" fill="#222">Fill ticked</text>
+      <text x="511" y="88" text-anchor="middle" font-size="11" fill="#222">public fields</text>
+
+      <rect x="598" y="50" width="100" height="56" rx="8" fill="#fff" stroke="#888"/>
+      <text x="648" y="72" text-anchor="middle" font-size="11" fill="#222">Submit</text>
+      <text x="648" y="88" text-anchor="middle" font-size="11" fill="#222">the record</text>
+
+      <rect x="720" y="50" width="170" height="56" rx="8" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="805" y="72" text-anchor="middle" font-size="11" fill="#222">Thank-you text</text>
+      <text x="805" y="88" text-anchor="middle" font-size="11" fill="#222">View own submission</text>
+
+      <line x1="130" y1="78" x2="152" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="272" y1="78" x2="294" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="424" y1="78" x2="446" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="576" y1="78" x2="598" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="698" y1="78" x2="720" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+
+      <!-- branch: Create off -->
+      <line x1="212" y1="106" x2="212" y2="150" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="218" y="132" font-size="10" fill="#555">No</text>
+      <rect x="152" y="150" width="120" height="40" rx="6" fill="#fde8e6" stroke="#b3261e"/>
+      <text x="212" y="174" text-anchor="middle" font-size="10" fill="#b3261e">No public form</text>
+
+      <!-- unticked fields: staff only -->
+      <line x1="511" y1="106" x2="511" y2="150" stroke="#999" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <rect x="446" y="150" width="130" height="40" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="511" y="174" text-anchor="middle" font-size="10" fill="#555">Staff only</text>
+
+      <!-- view/edit/delete gates -->
+      <line x1="805" y1="106" x2="805" y2="150" stroke="#999" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <rect x="720" y="150" width="170" height="40" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="805" y="174" text-anchor="middle" font-size="10" fill="#555">Edit and Delete are off</text>
+
+      <!-- pins -->
+      <g font-size="11" font-weight="700" text-anchor="middle">
+        <circle cx="212" cy="34" r="9" fill="#1d5fa7"/><text x="212" y="38" fill="#fff">1</text>
+        <circle cx="511" cy="34" r="9" fill="#1d5fa7"/><text x="511" y="38" fill="#fff">2</text>
+        <circle cx="805" cy="34" r="9" fill="#1d5fa7"/><text x="805" y="38" fill="#fff">3</text>
+      </g>
+    </svg>
+    <ol class="legend">
+      <li><span class="pin">1</span>The <b>Create</b> switch is the gate. If it is off, the form is not offered to outside visitors.</li>
+      <li><span class="pin">2</span>Each <b>public tick</b> is a second gate. An unticked field never reaches the visitor and stays staff-only.</li>
+      <li><span class="pin">3</span>After submitting, the visitor sees the thank-you text. <b>View</b> shows only their own submission. <b>Edit</b> and <b>Delete</b> are off by default.</li>
+    </ol>
+  </figure>
+  <p class="comment">If a field is missing from the public form, check the gate it is behind: the public tick first, then the stage it sits on.</p>
+
+  <h3>Stages</h3>
+  <p>Stages split the public form into steps. Each public field sits on one stage. A public field with no stage is not shown on the form. To set this up, type a stage name in <i>Add a stage</i> and click <b>Add a stage</b>, then assign fields to it.</p>
+
+  <h3>Thank-you text</h3>
+  <p>The message shown after an outside person submits. Keep it short and say what happens next.</p>
+
+  <h3>Catalogue</h3>
+  <p>Tick this to show the record type in the catalogue, so people can find and start it there.</p>
+
+  <h3>Numbering</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td>Give each record a number</td><td>Assigns a number to each new record automatically.</td></tr>
+    <tr><td>Number format</td><td>The pattern. Use <code>{fy}</code> for the financial year and <code>{seq:N}</code> for a running counter padded to N digits. Any other text is kept as it is. A "Next" line previews the next number.</td></tr>
+    <tr><td>Reset</td><td>When the running counter returns to 1. Choose from the dropdown, such as each financial year.</td></tr>
+  </table>
+
+  <!-- FIGURE 4: Numbering anatomy. Read top to bottom: format, then output. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 4 · How a number is built</div>
+    <svg viewBox="0 0 900 180" role="img" aria-label="Breakdown of a number format into its output">
+      <!-- format row -->
+      <rect x="20" y="40" width="130" height="40" rx="4" fill="#f1f1f1" stroke="#bbb"/>
+      <text x="85" y="65" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">PREFIX/</text>
+      <rect x="160" y="40" width="110" height="40" rx="4" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="215" y="65" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">{fy}</text>
+      <rect x="280" y="40" width="24" height="40" rx="4" fill="#f1f1f1" stroke="#bbb"/>
+      <text x="292" y="65" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">/</text>
+      <rect x="314" y="40" width="130" height="40" rx="4" fill="#e6f0fb" stroke="#1d5fa7"/>
+      <text x="379" y="65" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">{seq:5}</text>
+      <!-- arrows -->
+      <line x1="85" y1="82" x2="85" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="215" y1="82" x2="215" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="292" y1="82" x2="292" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="379" y1="82" x2="379" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <!-- output row -->
+      <rect x="20" y="120" width="130" height="36" rx="4" fill="#f1f1f1" stroke="#bbb"/>
+      <text x="85" y="143" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">PREFIX/</text>
+      <rect x="160" y="120" width="110" height="36" rx="4" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="215" y="143" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">2026-27</text>
+      <rect x="280" y="120" width="24" height="36" rx="4" fill="#f1f1f1" stroke="#bbb"/>
+      <text x="292" y="143" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">/</text>
+      <rect x="314" y="120" width="130" height="36" rx="4" fill="#e6f0fb" stroke="#1d5fa7"/>
+      <text x="379" y="143" text-anchor="middle" font-size="13" font-family="Consolas, monospace" fill="#222">00001</text>
+      <!-- reset box -->
+      <rect x="480" y="40" width="410" height="116" rx="8" fill="#faf7ef" stroke="#c98a00" stroke-dasharray="5 4"/>
+      <text x="500" y="78" font-size="13" font-weight="700" fill="#8a5a00">Reset: each financial year</text>
+      <text x="500" y="104" font-size="11" fill="#333">The counter returns to 00001 at the start of each year.</text>
+      <text x="500" y="124" font-size="11" fill="#333">A new year starts again at 00001.</text>
+      <text x="20" y="176" font-size="10" fill="#666">Next: the builder previews the next number under the format box.</text>
+    </svg>
+    <ol class="legend">
+      <li><span class="swatch" style="background:#f1f1f1;border-color:#bbb"></span>Plain text is kept exactly as typed.</li>
+      <li><span class="swatch" style="background:#fff6dd;border-color:#c98a00"></span><code>{fy}</code> becomes the financial year.</li>
+      <li><span class="swatch" style="background:#e6f0fb;border-color:#1d5fa7"></span><code>{seq:5}</code> becomes a running counter padded to 5 digits.</li>
+    </ol>
+  </figure>
+</section>
+
+<!-- ============================================================
+     SECTION 4: FIELDS
+     ============================================================ -->
+<section id="fields">
+  <h2>4. Fields</h2>
+  <p>The <b>Fields</b> tab lists every field in the record type. Each row shows its label, key, type, whether it is required, and any rule tags.</p>
+
+  <h3>Adding and arranging fields</h3>
+  <ol class="steps">
+    <li>Click <b>+ Add field</b>. Enter a label. The key is created from the label.</li>
+    <li>Select a row to open its panel on the right.</li>
+    <li>Drag the handle on the left of a row to change the order. This order is also the order shown on forms.</li>
+    <li>Use the delete icon on the right of a row to remove a field.</li>
+  </ol>
+
+  <h3>Labels and keys</h3>
+  <ul>
+    <li>The <b>label</b> is what people read. You can change it at any time.</li>
+    <li>The <b>key</b> is the internal name. Rules, lookups, automations and expressions refer to it, for example <code>record.amount</code>.</li>
+    <li>The key is <b>fixed after the first publish</b>. Choose it carefully before you publish.</li>
+  </ul>
+
+  <h3>Common field types</h3>
+  <table>
+    <tr><th>Type</th><th>Use it for</th></tr>
+    <tr><td>Short text</td><td>Names, codes, addresses and other short values.</td></tr>
+    <tr><td>Long text</td><td>Comments, reasons and notes.</td></tr>
+    <tr><td>Email</td><td>Email addresses. Can be used to contact the person.</td></tr>
+    <tr><td>Phone</td><td>Phone numbers, stored in phone format.</td></tr>
+    <tr><td>Date</td><td>Dates, chosen with a date picker.</td></tr>
+    <tr><td>Choice list</td><td>A fixed set of options, such as a status or category. Some choice lists are filled from a feed or data source.</td></tr>
+    <tr><td>Yes / No</td><td>A simple switch that is either on or off.</td></tr>
+    <tr><td>Person</td><td>A link to a person or login account in the system.</td></tr>
+  </table>
+
+  <h3>Tags in the field list</h3>
+  <table>
+    <tr><th>Tag</th><th>Meaning</th></tr>
+    <tr><td><span class="badge b-req">REQUIRED</span></td><td>The field must have a value before the record can be saved (shown in the Required column).</td></tr>
+    <tr><td><span class="badge b-calc">CALCULATED</span></td><td>The value is worked out by a formula. Nobody types into it.</td></tr>
+    <tr><td><span class="badge b-rule">PATTERN</span></td><td>A pattern rule checks the format of the value.</td></tr>
+    <tr><td><span class="badge b-sens">SENSITIVE</span></td><td>The value is restricted to users with permission.</td></tr>
+    <tr><td><span class="badge b-rule">SHOWN WHEN</span></td><td>The field is shown only while a condition is true.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================
+     SECTION 5: FIELD OPTIONS
+     Figure 5 is the field panel. Pins 1-6 match the legend.
+     ============================================================ -->
+<section id="fieldoptions">
+  <h2>5. Field options</h2>
+  <p>Select a field to open its panel. The panel has five groups. Use this figure and the tables to set each option.</p>
+
+  <!-- FIGURE 5: Field panel anatomy. Pins 1-6 match the legend. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 5 · The field panel, top to bottom</div>
+    <svg viewBox="0 0 356 470" role="img" aria-label="Wireframe of the field panel with numbered sections">
+      <rect x="10" y="10" width="320" height="440" rx="8" fill="#fff" stroke="#bbb"/>
+      <text x="24" y="34" font-size="13" font-weight="700" fill="#222">Field: Amount</text>
+      <text x="306" y="34" font-size="13" fill="#888">✕</text>
+
+      <!-- 1 Basics -->
+      <text x="24" y="54" font-size="9" font-weight="700" fill="#888">BASICS</text>
+      <rect x="24" y="60" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="73" font-size="10" fill="#222">Label: Amount</text>
+      <rect x="24" y="82" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="95" font-size="10" fill="#222">Key: amount  (fixed after publish)</text>
+      <rect x="24" y="104" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="117" font-size="10" fill="#222">Type: Number ▾</text>
+      <rect x="24" y="126" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="139" font-size="10" fill="#222">Help text: optional hint</text>
+      <rect x="24" y="148" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="161" font-size="10" fill="#222">Placeholder: e.g. 0.00</text>
+
+      <!-- 2 Rules -->
+      <text x="24" y="184" font-size="9" font-weight="700" fill="#888">RULES</text>
+      <rect x="24" y="190" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="203" font-size="10" fill="#222">☑ Required    ☑ Searchable    ☐ Unique</text>
+
+      <!-- 3 Conditions -->
+      <text x="24" y="228" font-size="9" font-weight="700" fill="#888">CONDITIONS</text>
+      <rect x="24" y="234" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="247" font-size="10" fill="#222">Visible when: Always shown   [fx]</text>
+      <rect x="24" y="256" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="269" font-size="10" fill="#222">Editable when: Always editable   [fx]</text>
+      <rect x="24" y="278" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="291" font-size="10" fill="#222">Calculated as: blank   [fx]</text>
+
+      <!-- 4 Who can see and change -->
+      <text x="24" y="314" font-size="9" font-weight="700" fill="#888">WHO CAN SEE AND CHANGE</text>
+      <rect x="24" y="320" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="333" font-size="10" fill="#222">☐ Sensitive</text>
+      <rect x="24" y="342" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="355" font-size="10" fill="#222">Who can see: empty   [fx]</text>
+      <rect x="24" y="364" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="377" font-size="10" fill="#222">Who can change: empty   [fx]</text>
+
+      <!-- 5 Used by -->
+      <text x="24" y="392" font-size="9" font-weight="700" fill="#888">USED BY</text>
+      <rect x="24" y="398" width="292" height="18" rx="3" fill="#fafafa" stroke="#ddd"/>
+      <text x="30" y="411" font-size="10" fill="#222">Automations, list views, forms (read-only)</text>
+
+      <!-- 6 Actions -->
+      <rect x="24" y="424" width="100" height="18" rx="3" fill="#fff" stroke="#aaa"/>
+      <text x="74" y="437" font-size="10" text-anchor="middle" fill="#222">Duplicate</text>
+      <rect x="134" y="424" width="110" height="18" rx="3" fill="#fff" stroke="#b3261e"/>
+      <text x="189" y="437" font-size="10" text-anchor="middle" fill="#b3261e">Remove field</text>
+
+      <!-- pins -->
+      <g font-size="11" font-weight="700" text-anchor="middle">
+        <circle cx="342" cy="54" r="9" fill="#1d5fa7"/><text x="342" y="58" fill="#fff">1</text>
+        <circle cx="342" cy="184" r="9" fill="#1d5fa7"/><text x="342" y="188" fill="#fff">2</text>
+        <circle cx="342" cy="228" r="9" fill="#1d5fa7"/><text x="342" y="232" fill="#fff">3</text>
+        <circle cx="342" cy="314" r="9" fill="#1d5fa7"/><text x="342" y="318" fill="#fff">4</text>
+        <circle cx="342" cy="392" r="9" fill="#1d5fa7"/><text x="342" y="396" fill="#fff">5</text>
+        <circle cx="342" cy="433" r="9" fill="#1d5fa7"/><text x="342" y="437" fill="#fff">6</text>
+      </g>
+    </svg>
+    <ol class="legend">
+      <li><span class="pin">1</span><b>Basics:</b> the label users see, the key used in expressions, the type, help text and placeholder.</li>
+      <li><span class="pin">2</span><b>Rules:</b> Required, Searchable and Unique.</li>
+      <li><span class="pin">3</span><b>Conditions:</b> Visible when, Editable when and Calculated as. Each has an <b>fx</b> button for the expression builder.</li>
+      <li><span class="pin">4</span><b>Who can see and change:</b> Sensitive, Who can see, and Who can change.</li>
+      <li><span class="pin">5</span><b>Used by:</b> a read-only list of the automations, views and forms that use this field. Check it before you rename or remove the field.</li>
+      <li><span class="pin">6</span><b>Actions:</b> Duplicate or remove the field.</li>
+    </ol>
+  </figure>
+
+  <h3>5a. Basics</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th><th>How to set it</th></tr>
+    <tr><td>Label</td><td>Name shown to users.</td><td>Use plain words the user will recognise.</td></tr>
+    <tr><td>Key</td><td>Internal name used in expressions. Fixed after the first publish.</td><td>Set it once, before publishing.</td></tr>
+    <tr><td>Type</td><td>The kind of data the field holds.</td><td>Pick from the dropdown. See section 4.</td></tr>
+    <tr><td>Help text</td><td>Hint shown under the field.</td><td>Give one line of guidance, such as an example.</td></tr>
+    <tr><td>Placeholder</td><td>Grey sample text inside an empty field.</td><td>Use an example value, such as "Enter email address".</td></tr>
+  </table>
+
+  <h3>5b. Rules on the field</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th><th>When to use it</th></tr>
+    <tr><td>Required</td><td>The value must be filled before save.</td><td>For data you always need.</td></tr>
+    <tr><td>Searchable</td><td>Lets users find records by this field in search and filters.</td><td>For identifiers and names people look up.</td></tr>
+    <tr><td>Unique</td><td>No two records can have the same value. A duplicate blocks the save.</td><td>For values that must not repeat, such as a reference code.</td></tr>
+  </table>
+
+  <h3>5c. Conditions</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th><th>Default</th></tr>
+    <tr><td>Visible when</td><td>An expression. The field is shown only while it is true.</td><td>Always shown</td></tr>
+    <tr><td>Editable when</td><td>An expression. The field can be changed only while it is true. Otherwise it is read-only.</td><td>Always editable</td></tr>
+    <tr><td>Calculated as</td><td>A formula that fills the field from other fields. The field then cannot be typed into.</td><td>Blank (not calculated)</td></tr>
+  </table>
+  <p class="muted">Each condition box has an <b>fx</b> button that opens the expression builder. See section 11.</p>
+
+  <h3>5d. Who can see and change</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th><th>Default</th></tr>
+    <tr><td>Sensitive</td><td>Restricts the value to users allowed by "Who can see".</td><td>Off</td></tr>
+    <tr><td>Who can see</td><td>An expression for who may read the value. Empty means everyone who can see the record.</td><td>Empty</td></tr>
+    <tr><td>Who can change</td><td>An expression for who may change the value. Empty means anyone who can edit the record.</td><td>Empty</td></tr>
+  </table>
+
+  <h3>5e. Used by and actions</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td>Used by</td><td>A read-only list of every place the field is used: automations, list views, sections, forms. Check this before you rename or remove a field.</td></tr>
+    <tr><td>Duplicate</td><td>Makes a copy of the field.</td></tr>
+    <tr><td>Remove field</td><td>Deletes the field. Check <i>Used by</i> first.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================
+     SECTION 6: HIDDEN FIELDS
+     Figure 6 is a decision flow for a single viewer.
+     ============================================================ -->
+<section id="hidden">
+  <h2>6. Hidden fields</h2>
+  <p>A field can be hidden in five different ways. Each is set in a different place, so check all of them when a field seems to be missing.</p>
+  <table>
+    <tr><th>Type of hiding</th><th>What causes it</th><th>Where to check</th><th>Who sees the field</th></tr>
+    <tr>
+      <td><span class="badge b-hidden">Conditionally hidden</span></td>
+      <td>A <i>Visible when</i> expression is false.</td>
+      <td>Conditions section of the field panel. Tagged <b>SHOWN WHEN</b> in the list.</td>
+      <td>Users only when the condition is true.</td>
+    </tr>
+    <tr>
+      <td><span class="badge b-hidden">Hidden from the public form</span></td>
+      <td>The field is not ticked under Public, or it is in the "cannot be public" group.</td>
+      <td>Public section of the record settings.</td>
+      <td>Staff see it. Outside people never do.</td>
+    </tr>
+    <tr>
+      <td><span class="badge b-hidden">Sensitive value</span></td>
+      <td>The <i>Sensitive</i> box is ticked.</td>
+      <td>Who can see and change section. Tagged <b>SENSITIVE</b>.</td>
+      <td>Only users allowed by "Who can see".</td>
+    </tr>
+    <tr>
+      <td><span class="badge b-hidden">Calculated, not typeable</span></td>
+      <td>A <i>Calculated as</i> formula is set.</td>
+      <td>Conditions section. Tagged <b>CALCULATED</b>.</td>
+      <td>Shown as a value, but nobody can type into it.</td>
+    </tr>
+    <tr>
+      <td><span class="badge b-hidden">Not on any screen</span></td>
+      <td>No list, form, section or automation uses the field.</td>
+      <td><i>Used by</i> list at the bottom of the field panel.</td>
+      <td>Effectively hidden. The value is still stored, and it appears in the JSON tab.</td>
+    </tr>
+  </table>
+
+  <!-- FIGURE 6: Decision flow for one viewer. Answer the questions top to bottom. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 6 · Is this field visible to this viewer?</div>
+    <svg viewBox="0 0 900 410" role="img" aria-label="Decision flow for whether a field is visible">
+      <!-- column A: questions -->
+      <rect x="20" y="20" width="230" height="44" rx="6" fill="#f1f1f1" stroke="#999"/>
+      <text x="135" y="46" text-anchor="middle" font-size="11" fill="#222">Field exists in the record type</text>
+
+      <rect x="20" y="86" width="230" height="44" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="135" y="112" text-anchor="middle" font-size="11" fill="#222">Visible when true?</text>
+
+      <rect x="20" y="152" width="230" height="44" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="135" y="178" text-anchor="middle" font-size="11" fill="#222">Used by a screen?</text>
+
+      <rect x="20" y="218" width="230" height="44" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="135" y="244" text-anchor="middle" font-size="11" fill="#222">Ticked for the public form?</text>
+
+      <rect x="20" y="284" width="230" height="44" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="135" y="310" text-anchor="middle" font-size="11" fill="#222">Sensitive and viewer lacks access?</text>
+
+      <rect x="20" y="350" width="230" height="40" rx="6" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="135" y="374" text-anchor="middle" font-size="11" fill="#1f7a3d">Visible to this viewer</text>
+
+      <!-- column B: hidden outcomes -->
+      <rect x="340" y="86" width="250" height="44" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="465" y="112" text-anchor="middle" font-size="11" fill="#555">Hidden: Visible when is false</text>
+
+      <rect x="340" y="152" width="250" height="44" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="465" y="178" text-anchor="middle" font-size="11" fill="#555">Hidden: no screen uses it</text>
+
+      <rect x="340" y="218" width="250" height="44" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="465" y="244" text-anchor="middle" font-size="11" fill="#555">Hidden from the public form</text>
+
+      <rect x="340" y="284" width="250" height="44" rx="6" fill="#fde8e6" stroke="#b3261e"/>
+      <text x="465" y="310" text-anchor="middle" font-size="11" fill="#b3261e">Value hidden from this viewer</text>
+
+      <!-- side note -->
+      <rect x="640" y="350" width="250" height="40" rx="6" fill="#faf7ef" stroke="#c98a00" stroke-dasharray="4 3"/>
+      <text x="765" y="374" text-anchor="middle" font-size="10" fill="#6b4b00">Calculated fields: visible but read-only</text>
+
+      <!-- arrows: down = Yes (continue), right = No (hidden) -->
+      <line x1="135" y1="64" x2="135" y2="86" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="135" y1="130" x2="135" y2="152" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="142" y="145" font-size="10" fill="#555">Yes</text>
+      <line x1="135" y1="196" x2="135" y2="218" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="142" y="211" font-size="10" fill="#555">Yes</text>
+      <line x1="135" y1="262" x2="135" y2="284" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="142" y="277" font-size="10" fill="#555">Yes</text>
+      <line x1="135" y1="328" x2="135" y2="350" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="142" y="342" font-size="10" fill="#555">No</text>
+
+      <line x1="250" y1="108" x2="340" y2="108" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="292" y="102" font-size="10" fill="#555">No</text>
+      <line x1="250" y1="174" x2="340" y2="174" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="292" y="168" font-size="10" fill="#555">No</text>
+      <line x1="250" y1="240" x2="340" y2="240" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="292" y="234" font-size="10" fill="#555">No</text>
+      <line x1="250" y1="306" x2="340" y2="306" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="292" y="300" font-size="10" fill="#555">Yes</text>
+    </svg>
+    <ol class="legend">
+      <li>Answer the questions top to bottom for <b>one viewer</b>. Run it twice: once for staff and once for an outside visitor.</li>
+      <li>A <b>No</b> on the right side ends the path: the field is hidden for that viewer, and the box says why.</li>
+      <li>Only a field that passes every question is visible. Calculated fields pass, but they stay read-only.</li>
+    </ol>
+  </figure>
+
+  <h3>How to find a hidden field</h3>
+  <ol class="steps">
+    <li>Check the <b>Fields</b> list for <span class="badge b-rule">SHOWN WHEN</span> and <span class="badge b-sens">SENSITIVE</span> tags.</li>
+    <li>Open the field panel and read its <i>Visible when</i> and <i>Who can see</i> values.</li>
+    <li>Look at the <i>Public</i> ticks in the record settings.</li>
+    <li>Read the <i>Used by</i> list. If it is empty, nothing shows the field.</li>
+  </ol>
+  <div class="callout">
+    <b>Note:</b> the list view can cut off long conditions. Open the field panel to read the full expression.
+  </div>
+</section>
+
+<!-- ============================================================
+     SECTION 7: DEPENDENCIES
+     Figure 7 maps each cause to its effect. Read left to right.
+     ============================================================ -->
+<section id="dependencies">
+  <h2>7. Dependencies</h2>
+  <p>Changing one part of a record type can affect others. Before you change something, check what depends on it.</p>
+
+  <!-- FIGURE 7: Dependency map. Read each row left to right. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 7 · If this changes, this is affected</div>
+    <svg viewBox="0 0 900 500" role="img" aria-label="Map of changes and the parts they affect">
+      <text x="20" y="24" font-size="11" font-weight="700" fill="#888">IF YOU CHANGE…</text>
+      <text x="430" y="24" font-size="11" font-weight="700" fill="#888">…THIS IS AFFECTED</text>
+
+      <!-- row 0 -->
+      <rect x="20" y="40" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="61" font-size="11" fill="#222">First name and last name fields</text>
+      <line x1="350" y1="57" x2="430" y2="57" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="40" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="61" font-size="11" fill="#222">Calculated name, which can be the title field</text>
+
+      <!-- row 1 -->
+      <rect x="20" y="86" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="107" font-size="11" fill="#222">Inputs of a calculated field</text>
+      <line x1="350" y1="103" x2="430" y2="103" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="86" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="107" font-size="11" fill="#222">Its value, and any list or heading that shows it</text>
+
+      <!-- row 2 -->
+      <rect x="20" y="132" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="153" font-size="11" fill="#222">A field's Visible when or Editable when</text>
+      <line x1="350" y1="149" x2="430" y2="149" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="132" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="153" font-size="11" fill="#222">Whether the field is shown, or can be changed, for each user</text>
+
+      <!-- row 3 -->
+      <rect x="20" y="178" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="199" font-size="11" fill="#222">A rule's Must be true expression</text>
+      <line x1="350" y1="195" x2="430" y2="195" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="178" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="199" font-size="11" fill="#222">Whether the record can be saved</text>
+
+      <!-- row 4 -->
+      <rect x="20" y="224" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="245" font-size="11" fill="#222">Lookup connector and inputs</text>
+      <line x1="350" y1="241" x2="430" y2="241" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="224" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="245" font-size="11" fill="#222">Whether the lookup runs, and which fields it overwrites</text>
+
+      <!-- row 5 -->
+      <rect x="20" y="270" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="291" font-size="11" fill="#222">A field's key</text>
+      <line x1="350" y1="287" x2="430" y2="287" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="270" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="291" font-size="11" fill="#222">Rules, lookups, automations and expressions (fixed after publish)</text>
+
+      <!-- row 6 -->
+      <rect x="20" y="316" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="337" font-size="11" fill="#222">A field used by automations, views or forms</text>
+      <line x1="350" y1="333" x2="430" y2="333" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="316" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="337" font-size="11" fill="#222">Those places break if the field is renamed or removed</text>
+
+      <!-- row 7 -->
+      <rect x="20" y="362" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="383" font-size="11" fill="#222">Public ticks and the Create switch</text>
+      <line x1="350" y1="379" x2="430" y2="379" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="362" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="383" font-size="11" fill="#222">What outside visitors see and can submit</text>
+
+      <!-- row 8 -->
+      <rect x="20" y="408" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="429" font-size="11" fill="#222">Number format or Reset setting</text>
+      <line x1="350" y1="425" x2="430" y2="425" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="408" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="429" font-size="11" fill="#222">The next record number, and when the counter restarts</text>
+
+      <!-- row 9 -->
+      <rect x="20" y="454" width="330" height="34" rx="5" fill="#fff6dd" stroke="#ecdcae"/>
+      <text x="32" y="475" font-size="11" fill="#222">The primary workflow</text>
+      <line x1="350" y1="471" x2="430" y2="471" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <rect x="430" y="454" width="450" height="34" rx="5" fill="#f0f6fd" stroke="#b9d3ee"/>
+      <text x="442" y="475" font-size="11" fill="#222">The path every new record takes through the states</text>
+    </svg>
+    <ol class="legend">
+      <li>Read each row left to right: a change to the left-hand item affects the right-hand item.</li>
+      <li>Before you rename, remove or change a key or a field, find its row and check everything on the right.</li>
+    </ol>
+  </figure>
+  <p class="comment">Keys are the most common source of breakage. Plan all keys before the first publish, because they cannot be renamed afterwards.</p>
+
+  <h3>Dependency details</h3>
+  <table>
+    <tr><th>Dependency</th><th>What depends on what</th><th>Effect of a change</th></tr>
+    <tr>
+      <td>Calculated field</td><td>The formula depends on the fields it reads.</td><td>Changing an input field changes the calculated value and any screen that shows it. If the calculated field is the title field, lists and headings change too.</td>
+    </tr>
+    <tr>
+      <td>Visible when / Editable when</td><td>The condition depends on another field's value.</td><td>Changing that other field can hide, show, or lock this field.</td>
+    </tr>
+    <tr>
+      <td>Who can see / Who can change</td><td>The expression depends on the user or on other fields.</td><td>Changing it changes who can read or edit the value.</td>
+    </tr>
+    <tr>
+      <td>Rules</td><td>A rule's expression depends on the fields it names.</td><td>Renaming or removing a field can break a rule. Empty expressions check nothing.</td>
+    </tr>
+    <tr>
+      <td>Lookups</td><td>A lookup depends on its connector and on its input fields. Its fills depend on the connector's answer.</td><td>Without a connector or inputs, the lookup never runs. Once it runs, it overwrites the fill fields when saving.</td>
+    </tr>
+    <tr>
+      <td>Used by</td><td>Automations, list views and forms depend on the field.</td><td>Renaming or removing the field breaks those places. Check <i>Used by</i> first.</td>
+    </tr>
+    <tr>
+      <td>Keys</td><td>Rules, lookups, automations and expressions refer to the key.</td><td>The key is fixed after the first publish, so plan key names before you publish.</td>
+    </tr>
+    <tr>
+      <td>Public operations and public ticks</td><td>Public fields only matter if Create is on.</td><td>If Create is off, nobody can submit, so the public ticks have no effect.</td>
+    </tr>
+    <tr>
+      <td>Stages</td><td>Stages depend on the public fields.</td><td>A public field with no stage is not shown. Moving a field changes the form layout.</td>
+    </tr>
+    <tr>
+      <td>Numbering</td><td>The number depends on the format, the reset setting, and the financial year.</td><td>Changing Reset restarts the counter from 1.</td>
+    </tr>
+    <tr>
+      <td>Workflow</td><td>Each new record follows the primary workflow.</td><td>Changing the primary workflow moves every new record onto a different path.</td>
+    </tr>
+  </table>
+</section>
+
+<!-- ============================================================
+     SECTION 8: RULES
+     Figure 8 is the save-time decision path. Pins are not used.
+     ============================================================ -->
+<section id="rules">
+  <h2>8. Rules</h2>
+  <p>A rule must be true for a record to save. Use rules to block bad data, such as a value outside the allowed range.</p>
+
+  <!-- FIGURE 8: What happens when a record is saved, with a rule. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 8 · What happens to a save when a rule is present</div>
+    <svg viewBox="0 0 900 240" role="img" aria-label="Decision path for a rule at save time">
+      <rect x="10" y="60" width="150" height="54" rx="6" fill="#f1f1f1" stroke="#999"/>
+      <text x="85" y="92" text-anchor="middle" font-size="11" fill="#222">Save attempted</text>
+
+      <rect x="200" y="60" width="170" height="54" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="285" y="83" text-anchor="middle" font-size="11" fill="#222">Only when true?</text>
+      <text x="285" y="100" text-anchor="middle" font-size="9" fill="#777">blank = always checked</text>
+
+      <rect x="410" y="60" width="170" height="54" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="495" y="92" text-anchor="middle" font-size="11" fill="#222">Must be true?</text>
+
+      <rect x="620" y="60" width="130" height="54" rx="6" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="685" y="92" text-anchor="middle" font-size="11" fill="#1f7a3d">Save continues</text>
+
+      <rect x="200" y="170" width="170" height="50" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="285" y="192" text-anchor="middle" font-size="11" fill="#555">Rule ignored</text>
+      <text x="285" y="208" text-anchor="middle" font-size="9" fill="#777">save continues</text>
+
+      <rect x="410" y="170" width="170" height="50" rx="6" fill="#fde8e6" stroke="#b3261e"/>
+      <text x="495" y="192" text-anchor="middle" font-size="11" fill="#b3261e">Save blocked</text>
+      <text x="495" y="208" text-anchor="middle" font-size="9" fill="#b3261e">show the "Message if not"</text>
+
+      <rect x="620" y="170" width="260" height="50" rx="6" fill="#faf7ef" stroke="#c98a00" stroke-dasharray="4 3"/>
+      <text x="750" y="192" text-anchor="middle" font-size="10" fill="#6b4b00">An empty "Must be true" box</text>
+      <text x="750" y="208" text-anchor="middle" font-size="10" fill="#6b4b00">checks nothing, so the rule is useless</text>
+
+      <line x1="160" y1="87" x2="200" y2="87" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="370" y1="87" x2="410" y2="87" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="381" y="80" text-anchor="middle" font-size="10" fill="#555">Yes</text>
+      <line x1="580" y1="87" x2="620" y2="87" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="600" y="80" text-anchor="middle" font-size="10" fill="#555">Yes</text>
+      <line x1="285" y1="114" x2="285" y2="170" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="292" y="146" font-size="10" fill="#555">No</text>
+      <line x1="495" y1="114" x2="495" y2="170" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="502" y="146" font-size="10" fill="#555">No</text>
+    </svg>
+    <ol class="legend">
+      <li>Each save runs the rules in order. A rule with an <b>Only when</b> that is false is skipped.</li>
+      <li>If the <b>Must be true</b> expression is false, the save is blocked and the message is shown.</li>
+    </ol>
+  </figure>
+
+  <h3>How to add a rule</h3>
+  <ol class="steps">
+    <li>Open the <b>Rules</b> tab and click <b>+ Add rule</b>.</li>
+    <li>Select the rule. Enter a <b>Key</b>, which is the rule's name.</li>
+    <li>Optional: enter <b>Only when</b>. The rule is checked only while this is true. Leave it blank to check always.</li>
+    <li>Enter <b>Must be true</b>. This is the expression that must hold.</li>
+    <li>Enter <b>Message if not</b>. This is shown to the user when the rule fails.</li>
+    <li>Run <b>Check</b> to confirm the rule is valid.</li>
+  </ol>
+
+  <h3>Rule options</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td>Key</td><td>Name of the rule. Use a clear name, such as <code>amountPositive</code>.</td></tr>
+    <tr><td>Only when (optional)</td><td>A condition. Blank means always checked.</td></tr>
+    <tr><td>Must be true</td><td>The expression that must be true. An empty box means the rule checks nothing.</td></tr>
+    <tr><td>Message if not</td><td>Error text shown when the rule fails. Write it so the user knows how to fix the value.</td></tr>
+    <tr><td>Remove rule</td><td>Deletes the rule.</td></tr>
+    <tr><td>Drag handle</td><td>Reorders the rules.</td></tr>
+  </table>
+
+  <h3>Example</h3>
+  <p>To require that a fee does not exceed an amount, use: <code>(record.fee ?? 0) &lt;= record.amount</code>. Set the message to "Fee cannot be more than the amount".</p>
+  <p class="comment">Read the example in section 11 if you want to see how each part of the expression works.</p>
+</section>
+
+<!-- ============================================================
+     SECTION 9: LOOKUPS
+     Figure 9 is the lookup flow at save time.
+     ============================================================ -->
+<section id="lookups">
+  <h2>9. Lookups</h2>
+  <p>A lookup sends some fields to an HTTP connector when a record saves. It then fills other fields from the connector's answer. Use a lookup to pull reference data from another system.</p>
+
+  <!-- FIGURE 9: Lookup flow at save time. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 9 · What happens when a lookup runs</div>
+    <svg viewBox="0 0 900 240" role="img" aria-label="Flow of a lookup during a record save">
+      <rect x="10" y="50" width="140" height="56" rx="6" fill="#f1f1f1" stroke="#999"/>
+      <text x="80" y="74" text-anchor="middle" font-size="11" fill="#222">Record</text>
+      <text x="80" y="90" text-anchor="middle" font-size="11" fill="#222">saves</text>
+
+      <rect x="195" y="50" width="140" height="56" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="265" y="74" text-anchor="middle" font-size="11" fill="#222">Input</text>
+      <text x="265" y="90" text-anchor="middle" font-size="11" fill="#222">changed?</text>
+
+      <rect x="380" y="50" width="140" height="56" rx="6" fill="#fff" stroke="#888"/>
+      <text x="450" y="74" text-anchor="middle" font-size="11" fill="#222">Call connector</text>
+      <text x="450" y="90" text-anchor="middle" font-size="11" fill="#222">with inputs</text>
+
+      <rect x="565" y="50" width="140" height="56" rx="6" fill="#fff" stroke="#888"/>
+      <text x="635" y="74" text-anchor="middle" font-size="11" fill="#222">Connector</text>
+      <text x="635" y="90" text-anchor="middle" font-size="11" fill="#222">answers</text>
+
+      <rect x="750" y="50" width="140" height="56" rx="6" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="820" y="74" text-anchor="middle" font-size="11" fill="#1f7a3d">Fill mapped</text>
+      <text x="820" y="90" text-anchor="middle" font-size="11" fill="#1f7a3d">fields</text>
+
+      <line x1="150" y1="78" x2="195" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="335" y1="78" x2="380" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="357" y="72" text-anchor="middle" font-size="10" fill="#555">Yes</text>
+      <line x1="520" y1="78" x2="565" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="705" y1="78" x2="750" y2="78" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+
+      <line x1="265" y1="106" x2="265" y2="160" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="272" y="136" font-size="10" fill="#555">No</text>
+      <rect x="195" y="160" width="140" height="56" rx="6" fill="#f5f5f5" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="265" y="184" text-anchor="middle" font-size="10" fill="#555">No: lookup</text>
+      <text x="265" y="200" text-anchor="middle" font-size="10" fill="#555">does not run</text>
+
+      <rect x="380" y="160" width="510" height="56" rx="6" fill="#fff8ef" stroke="#b35c00" stroke-dasharray="4 3"/>
+      <text x="635" y="184" text-anchor="middle" font-size="11" fill="#6b4b00">Needs a connector set to lookup mode and at least one input ticked.</text>
+      <text x="635" y="202" text-anchor="middle" font-size="10" fill="#6b4b00">Without both, the lookup never runs and never fills anything.</text>
+    </svg>
+    <ol class="legend">
+      <li>The lookup runs only when one of its <b>Inputs</b> changes during a save.</li>
+      <li>When it runs, the connector's answer fills the mapped fields. Those fields are overwritten on save.</li>
+    </ol>
+  </figure>
+
+  <h3>How to add a lookup</h3>
+  <ol class="steps">
+    <li>Open the <b>Lookups</b> tab and click <b>+ Add lookup</b>.</li>
+    <li>Enter a <b>Key</b>, the lookup's name.</li>
+    <li>Choose a <b>Connector</b>. It must be an HTTP connector set to lookup mode.</li>
+    <li>Tick the <b>Inputs</b>. These fields are sent to the connector. The lookup runs when one of them changes.</li>
+    <li>Under <b>Fills</b>, pick a record field from the dropdown and enter the matching name from the connector's answer. Click <b>Add value</b> for each extra field.</li>
+    <li>Run <b>Check</b> and confirm the lookup has a connector, at least one input, and at least one fill.</li>
+  </ol>
+
+  <h3>Lookup options</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td>Key</td><td>Name of the lookup.</td></tr>
+    <tr><td>Connector</td><td>The HTTP connector to call. Must be in lookup mode.</td></tr>
+    <tr><td>Inputs</td><td>The fields sent to the connector. The lookup runs when one changes. Some inputs may be greyed out, because the lookup fills them.</td></tr>
+    <tr><td>Fills</td><td>Rows that map a record field to a name in the connector's answer. Each filled field takes its value from that answer name.</td></tr>
+    <tr><td>Add value / X</td><td>Add a fill row, or remove one.</td></tr>
+    <tr><td>Remove lookup</td><td>Deletes the lookup.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================
+     SECTION 10: WORKFLOWS
+     Figure 10 shows states, steps and the primary default.
+     ============================================================ -->
+<section id="workflows">
+  <h2>10. Workflows</h2>
+  <p>A workflow defines the states a record moves through and the steps that take it between them. Each record follows one workflow.</p>
+
+  <!-- FIGURE 10: Workflow states and steps. The states here are generic examples. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 10 · A workflow: states and steps (example)</div>
+    <svg viewBox="0 0 900 230" role="img" aria-label="Example workflow with four states and three steps">
+      <rect x="10" y="16" width="880" height="34" rx="6" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
+      <text x="450" y="38" text-anchor="middle" font-size="11" fill="#555">Other workflows: used only when their own condition is true</text>
+
+      <rect x="10" y="90" width="130" height="56" rx="6" fill="#e6f0fb" stroke="#1d5fa7"/>
+      <text x="75" y="123" text-anchor="middle" font-size="11" fill="#222">New record</text>
+
+      <rect x="190" y="90" width="120" height="56" rx="6" fill="#fff" stroke="#c98a00"/>
+      <text x="250" y="112" text-anchor="middle" font-size="11" fill="#222">State 1</text>
+      <text x="250" y="128" text-anchor="middle" font-size="9" fill="#777">start</text>
+
+      <rect x="360" y="90" width="120" height="56" rx="6" fill="#fff" stroke="#c98a00"/>
+      <text x="420" y="112" text-anchor="middle" font-size="11" fill="#222">State 2</text>
+      <text x="420" y="128" text-anchor="middle" font-size="9" fill="#777">middle</text>
+
+      <rect x="530" y="90" width="120" height="56" rx="6" fill="#fff" stroke="#c98a00"/>
+      <text x="590" y="112" text-anchor="middle" font-size="11" fill="#222">State 3</text>
+      <text x="590" y="128" text-anchor="middle" font-size="9" fill="#777">middle</text>
+
+      <rect x="700" y="90" width="120" height="56" rx="6" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="760" y="112" text-anchor="middle" font-size="11" fill="#1f7a3d">State 4</text>
+      <text x="760" y="128" text-anchor="middle" font-size="9" fill="#1f7a3d">end</text>
+
+      <line x1="140" y1="118" x2="190" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <line x1="310" y1="118" x2="360" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="335" y="110" text-anchor="middle" font-size="10" fill="#555">Step 1</text>
+      <line x1="480" y1="118" x2="530" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="505" y="110" text-anchor="middle" font-size="10" fill="#555">Step 2</text>
+      <line x1="650" y1="118" x2="700" y2="118" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="675" y="110" text-anchor="middle" font-size="10" fill="#555">Step 3</text>
+
+      <rect x="10" y="174" width="880" height="40" rx="6" fill="#e6f0fb"/>
+      <text x="450" y="198" text-anchor="middle" font-size="11" fill="#1d5fa7">Primary default: no condition, so any new record that matches no other workflow starts here.</text>
+    </svg>
+    <ol class="legend">
+      <li>States are the stops a record can be in. Steps are the moves between them.</li>
+      <li>The primary default is the fallback. Every new record starts in it unless another workflow's condition matches.</li>
+    </ol>
+  </figure>
+
+  <h3>How to add a workflow</h3>
+  <ol class="steps">
+    <li>Open the <b>Workflows</b> tab and click <b>+ Add workflow</b>.</li>
+    <li>Enter a <b>Name</b>.</li>
+    <li>Choose a <b>Role</b>. Use <b>Primary</b> for the default path.</li>
+    <li>Click <b>Add</b>. Open the workflow to define its states and steps.</li>
+    <li>Confirm the <b>Applies to</b> note. It should show that exactly one primary workflow without a condition exists.</li>
+  </ol>
+
+  <h3>Workflow options</h3>
+  <table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td>Name</td><td>Name of the workflow.</td></tr>
+    <tr><td>Role</td><td>Primary is the default path for records. Other roles apply only when their conditions are met.</td></tr>
+    <tr><td>Chosen when / Starts when</td><td>When this workflow applies to a record. A primary workflow with no condition is the fallback.</td></tr>
+    <tr><td>States</td><td>How many states the workflow has.</td></tr>
+    <tr><td>Steps</td><td>How many steps move records between states.</td></tr>
+    <tr><td>Applies to</td><td>A summary of which records follow the workflow, and a validity check.</td></tr>
+  </table>
+  <div class="callout info">
+    <b>Rule of thumb:</b> there must be exactly one primary workflow without a condition. If there are zero or more than one, the builder cannot choose a default for new records.
+  </div>
+</section>
+
+<!-- ============================================================
+     SECTION 11: EXPRESSIONS
+     Figure 11 breaks one expression into its parts.
+     ============================================================ -->
+<section id="expressions">
+  <h2>11. Expressions</h2>
+  <p>Expressions are short formulas used in rules, conditions and calculated fields. Click <b>fx</b> to build one with the expression builder, or type it directly.</p>
+
+  <!-- FIGURE 11: One expression, annotated part by part. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 11 · Reading an expression part by part</div>
+    <svg viewBox="0 0 640 170" role="img" aria-label="An expression broken into its parts">
+      <text x="30" y="52" font-family="Consolas, monospace" font-size="22" fill="#222">(record.fee ?? 0)</text>
+      <text x="250" y="52" font-family="Consolas, monospace" font-size="22" fill="#222">&lt;=</text>
+      <text x="284" y="52" font-family="Consolas, monospace" font-size="22" fill="#222">record.amount</text>
+
+      <line x1="133" y1="62" x2="133" y2="86" stroke="#999" stroke-width="1.5"/>
+      <line x1="262" y1="62" x2="262" y2="86" stroke="#999" stroke-width="1.5"/>
+      <line x1="362" y1="62" x2="362" y2="86" stroke="#999" stroke-width="1.5"/>
+
+      <rect x="30" y="86" width="206" height="60" rx="6" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="133" y="110" text-anchor="middle" font-size="11" fill="#222">Left side</text>
+      <text x="133" y="126" text-anchor="middle" font-size="10" fill="#555">fee, or 0 if fee is empty</text>
+
+      <rect x="240" y="86" width="70" height="60" rx="6" fill="#fff" stroke="#888"/>
+      <text x="275" y="110" text-anchor="middle" font-size="11" fill="#222">Must be</text>
+      <text x="275" y="126" text-anchor="middle" font-size="11" fill="#222">at most</text>
+
+      <rect x="322" y="86" width="200" height="60" rx="6" fill="#e6f0fb" stroke="#1d5fa7"/>
+      <text x="422" y="110" text-anchor="middle" font-size="11" fill="#222">Right side</text>
+      <text x="422" y="126" text-anchor="middle" font-size="10" fill="#555">the amount field</text>
+
+      <text x="30" y="162" font-size="11" fill="#555">Read it as: the fee (or 0 if empty) must be at most the amount.</text>
+    </svg>
+    <ol class="legend">
+      <li><b>Left side:</b> <code>record.fee</code> is the field's value. <code>??</code> replaces an empty value with <code>0</code>.</li>
+      <li><b>Comparison:</b> <code>&lt;=</code> is "at most". The expression is true when the left side is no greater than the right.</li>
+      <li><b>Right side:</b> <code>record.amount</code> is the other field's value.</li>
+    </ol>
+  </figure>
+
+  <table>
+    <tr><th>Syntax</th><th>Meaning</th><th>Example</th></tr>
+    <tr><td><code>record.&lt;key&gt;</code></td><td>The value of a field.</td><td><code>record.amount</code></td></tr>
+    <tr><td><code>??</code></td><td>Fallback value when the left side is empty.</td><td><code>record.fee ?? 0</code></td></tr>
+    <tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Comparisons.</td><td><code>record.amount &gt; 0</code></td></tr>
+    <tr><td><code>&amp;&amp; ||</code></td><td>And, or.</td><td><code>record.status == "open" &amp;&amp; record.amount &gt; 0</code></td></tr>
+    <tr><td><code>record.&lt;a&gt;.&lt;b&gt;</code></td><td>A field inside a linked record.</td><td><code>record.owner.department</code></td></tr>
+  </table>
+  <p class="muted">Only <code>record.&lt;key&gt;</code>, <code>??</code> and <code>&lt;=</code> appear in the builder's own examples. The other operators and the linked-record syntax are typical expression forms, not confirmed. Use the expression builder to see the options it offers.</p>
+</section>
+
+<!-- ============================================================
+     SECTION 12: CHECK AND PUBLISH
+     Figure 12 is the draft-to-live lifecycle.
+     ============================================================ -->
+<section id="publish">
+  <h2>12. Check and publish</h2>
+
+  <!-- FIGURE 12: Draft lifecycle. -->
+  <figure class="fig">
+    <div class="fig-title">Figure 12 · The draft lifecycle</div>
+    <svg viewBox="0 0 900 200" role="img" aria-label="Lifecycle from published version to draft, check, and new published version">
+      <rect x="20" y="80" width="190" height="56" rx="8" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="115" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#1f7a3d">PUBLISHED vN</text>
+      <text x="115" y="122" text-anchor="middle" font-size="10" fill="#444">live version</text>
+
+      <rect x="300" y="80" width="200" height="56" rx="8" fill="#fff3d6" stroke="#c98a00"/>
+      <text x="400" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#8a5a00">DRAFT ON THIS DEVICE</text>
+      <text x="400" y="122" text-anchor="middle" font-size="10" fill="#444">unpublished edits</text>
+
+      <rect x="560" y="80" width="120" height="56" rx="8" fill="#fff6dd" stroke="#c98a00"/>
+      <text x="620" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#222">Check</text>
+      <text x="620" y="122" text-anchor="middle" font-size="10" fill="#444">validate draft</text>
+
+      <rect x="740" y="80" width="140" height="56" rx="8" fill="#e3f4ea" stroke="#1f7a3d"/>
+      <text x="810" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#1f7a3d">PUBLISHED vN+1</text>
+      <text x="810" y="122" text-anchor="middle" font-size="10" fill="#444">live</text>
+
+      <!-- forward path -->
+      <line x1="210" y1="108" x2="300" y2="108" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="255" y="100" text-anchor="middle" font-size="10" fill="#555">Edit</text>
+      <line x1="500" y1="108" x2="560" y2="108" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="530" y="100" text-anchor="middle" font-size="10" fill="#555">Check</text>
+      <line x1="680" y1="108" x2="740" y2="108" stroke="#555" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="710" y="100" text-anchor="middle" font-size="10" fill="#555">Publish</text>
+
+      <!-- fix errors loop -->
+      <path d="M620,136 V172 H400 V138" fill="none" stroke="#b35c00" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+      <text x="510" y="190" text-anchor="middle" font-size="10" fill="#b35c00">Fix errors, then check again</text>
+
+      <!-- discard path -->
+      <path d="M400,80 V40 H115 V78" fill="none" stroke="#b3261e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+      <text x="258" y="34" text-anchor="middle" font-size="10" fill="#b3261e">Discard draft: back to PUBLISHED vN</text>
+    </svg>
+    <ol class="legend">
+      <li><b>Edit</b> creates a draft on this device. The live version is not affected.</li>
+      <li><b>Check</b> validates the draft. Errors send you back to fix them.</li>
+      <li><b>Publish</b> makes the draft live as the next version. <b>Discard draft</b> throws it away instead.</li>
+    </ol>
+  </figure>
+
+  <ol class="steps">
+    <li>Review the <b>Changes</b> tab to confirm what you have changed.</li>
+    <li>Click <b>Check</b>. Fix every error and warning it reports.</li>
+    <li>Click <b>Publish</b>. The new version becomes live and the badge changes to <b>PUBLISHED</b> with the new version number.</li>
+    <li>If you change your mind before publishing, click <b>Discard draft</b>.</li>
+  </ol>
+  <div class="callout">
+    <b>Before you publish, confirm:</b> keys are final (they are fixed after publish), every rule has an expression and a message, every lookup has a connector and inputs, and the primary workflow exists.
+  </div>
+</section>
+
+<!-- ============================================================
+     SECTION 13: TROUBLESHOOTING
+     ============================================================ -->
+<section id="troubleshoot">
+  <h2>13. Troubleshooting</h2>
+  <table>
+    <tr><th>Problem</th><th>Likely cause</th><th>Fix</th></tr>
+    <tr><td>A field is missing on the form</td><td>It is not ticked under Public, or it has no stage, or its Visible when is false.</td><td>Check the public ticks, stages, and the field's Visible when. Use Figure 6 to walk through it.</td></tr>
+    <tr><td>A rule never blocks anything</td><td>The Must be true expression is empty.</td><td>Write the expression, or remove the rule.</td></tr>
+    <tr><td>A lookup never fills values</td><td>No connector, or no inputs ticked.</td><td>Choose a connector, tick at least one input, and check the fills.</td></tr>
+    <tr><td>A field cannot be made public</td><td>It is calculated, sensitive, or restricted by type.</td><td>Use the "Cannot be public" note. Redesign the field if you need it on the form.</td></tr>
+    <tr><td>A value cannot be typed</td><td>The field is calculated, or Editable when is false, or Who can change excludes you.</td><td>Check Calculated as, Editable when and Who can change.</td></tr>
+    <tr><td>Renaming a field breaks something</td><td>Keys are used by rules, lookups, automations and expressions.</td><td>Check <i>Used by</i> before changing. Plan keys before publishing.</td></tr>
+    <tr><td>Numbers restart unexpectedly</td><td>The Reset setting, or the financial year changed.</td><td>Check the Reset option and the format.</td></tr>
+    <tr><td>New records follow the wrong path</td><td>The primary workflow is wrong, or another workflow's condition matches.</td><td>Check the Workflows tab for exactly one primary default.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================
+     SECTION 14: GLOSSARY
+     ============================================================ -->
+<section id="glossary">
+  <h2>14. Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Record type</td><td>A kind of record, defined by its fields, rules, numbering and workflow.</td></tr>
+    <tr><td>Field</td><td>One piece of data on a record.</td></tr>
+    <tr><td>Key</td><td>The internal name of a field, rule, lookup or workflow.</td></tr>
+    <tr><td>Label</td><td>The display name shown to users.</td></tr>
+    <tr><td>Draft</td><td>Your unpublished changes, kept on this device.</td></tr>
+    <tr><td>Publish</td><td>Makes the draft live as a new version.</td></tr>
+    <tr><td>Patch</td><td>Your changes stored on top of the shipped product version.</td></tr>
+    <tr><td>Public form</td><td>The form outside people use to submit a record.</td></tr>
+    <tr><td>Stage</td><td>A step in a multi-step public form.</td></tr>
+    <tr><td>Lookup</td><td>A call to a connector that fills fields when a record saves.</td></tr>
+    <tr><td>Connector</td><td>A link to an external HTTP service.</td></tr>
+    <tr><td>Workflow</td><td>The states and steps a record moves through.</td></tr>
+    <tr><td>Expression</td><td>A formula used in rules, conditions and calculated fields.</td></tr>
+  </table>
+</section>
+
+<p class="muted" style="text-align:center">General guide for the record type builder. Describes the screens and options, not any single record type.</p>
+
+</main>
+</body>
+</html>

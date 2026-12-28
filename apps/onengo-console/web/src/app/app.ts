@@ -10,7 +10,7 @@ import { OperatorApi } from './services/operator-api';
   standalone: true,
   imports: [AppBar, Breadcrumb, Btn, ConfirmDialog, Nav, PageFrame, RouterOutlet, ShellFrame],
   template: `<app-shell-frame [bottom]="viewport.narrow()">
-    <app-bar shellBar product="NGOOne" context="Operator console" [initials]="mark()" [accountLabel]="api.session()?.display ?? 'Account'" />
+    <app-bar shellBar product="OneNGO" context="Operator console" [initials]="mark()" [accountLabel]="api.session()?.display ?? 'Account'" />
     @if (api.session()?.authenticated && destinations().length && !viewport.narrow()) {
       <app-nav shellRail [items]="destinations()" [active]="active()" position="rail" label="Console" (navigate)="go($event)" (command)="command($event)" />
     }

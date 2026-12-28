@@ -1,3 +1,4 @@
+import { t } from './i18n/i18n';
 import type { GroupCard } from './groups';
 import type { PlannedWidget } from './pages';
 
@@ -58,6 +59,57 @@ export function metricSections<T extends { group?: string }>(items: readonly T[]
     else sections.push({ heading, items: [item] });
   }
   return sections;
+}
+
+/** One pending action on Home: approvals waiting for the person, or unread notifications. */
+export interface HomeAction {
+  id: string;
+  icon: string;
+  label: string;
+  count: string;
+  to: string;
+}
+
+/**
+ * The actions card on Home. It stays on screen when nothing is waiting, so the page keeps its heading,
+ * border and spacing; `emptyTitle` and `emptyText` fill the card instead of the list.
+ */
+export interface HomeActionsCard {
+  visible: boolean;
+  items: HomeAction[];
+  emptyTitle: string;
+  emptyText: string;
+}
+
+/**
+ * Approvals waiting and unread notifications, when the page has the approvals widget.
+ * The card is always on Home, and on any other page that offers approvals, even when both counts are zero.
+ */
+export function homeActions(input: {
+  isHome: boolean;
+  hasApprovals: boolean;
+  waiting: number;
+  unread: number;
+  approvalsLabel: string;
+  notificationsLabel: string;
+  count: (n: number) => string;
+  link: string;
+}): HomeActionsCard {
+  const items: HomeAction[] = [];
+  if (input.hasApprovals) {
+    if (input.waiting > 0) {
+      items.push({ id: 'approvals', icon: 'pending', label: input.approvalsLabel, count: input.count(input.waiting), to: `${input.link}?tab=approvals` });
+    }
+    if (input.unread > 0) {
+      items.push({ id: 'notifications', icon: 'bell', label: input.notificationsLabel, count: input.count(input.unread), to: `${input.link}?tab=notifications` });
+    }
+  }
+  return {
+    visible: input.isHome || input.hasApprovals,
+    items,
+    emptyTitle: t('ui.home.noActions'),
+    emptyText: t('ui.home.caughtUp'),
+  };
 }
 
 /** The record groups left after a search: a group whose name matches keeps all its records, else only the records that match. */

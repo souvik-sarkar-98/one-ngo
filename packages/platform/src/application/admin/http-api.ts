@@ -1,7 +1,7 @@
 import type { JobsPort } from '../files/http-api.js';
 import type { TenantContext } from '../../domain/ports/tenant-context.js';
 import { demand } from '../../domain/permissions.js';
-import type { AccessReports, ApiKeyAdmin, AuditAndSettings, ConnectorAdmin, ConnectorCatalogue, MemberLookup, MemberRoleAssignment, OutboxEvents, PeopleAdmin, PublishedDefinitions, RoleAdmin } from './ports/admin-ports.js';
+import type { AccessReports, ApiKeyAdmin, AuditAndSettings, ConnectorAdmin, ConnectorCatalogue, MemberLookup, MemberRoleAssignment, OutboxEvents, PeopleAdmin, PublishedDefinitions, RoleAdmin, SignInPolicyAdmin } from './ports/admin-ports.js';
 import { allOf, dateOf, listOf, pageOf } from '../../runtime/definitions/list-params.js';
 import type { RequestContext } from '../shared/http-api.js';
 import type { OpenApiDocument } from './openapi-document.js';
@@ -15,6 +15,7 @@ export interface AdminApi {
   access: AccessReports;
   people: PeopleAdmin;
   administration: AuditAndSettings;
+  signInPolicy: SignInPolicyAdmin;
   apiKeys: ApiKeyAdmin;
   connectors: ConnectorAdmin;
   connectorOauth: Pick<OAuthCredentials, 'start'>;

@@ -459,13 +459,14 @@ export class PgRecordStore implements RecordStore {
     };
   }
 
-  async ledgerBalances(tx: Tx, accounts: string[], funds: string[], asOf: string): Promise<LedgerBalances> {
+  async ledgerBalances(tx: Tx, accounts: string[], funds: string[], asOf: string, from?: string): Promise<LedgerBalances> {
     const k = pg(tx);
     const posted = k
       .selectFrom('journal_line as l')
       .innerJoin('journal_entry as e', 'e.id', 'l.entry_id')
       .where('l.tenant_id', '=', TENANT)
-      .where('e.entry_date', '<=', sql<Date>`${asOf}::date`);
+      .where('e.entry_date', '<=', sql<Date>`${asOf}::date`)
+      .$if(from !== undefined, (q) => q.where('e.entry_date', '>=', sql<Date>`${from ?? null}::date`));
     const byAccount = accounts.length
       ? await posted
           .innerJoin('ledger_account as a', 'a.id', 'l.account_id')
@@ -481,9 +482,21 @@ export class PgRecordStore implements RecordStore {
           .groupBy('l.fund')
           .execute()
       : [];
+    const named = accounts.length
+      ? await k
+          .selectFrom('ledger_account')
+          .select(['code', 'name'])
+          .where('tenant_id', '=', TENANT)
+          .where('code', '=', sql<string>`any(${accounts}::text[])`)
+          .execute()
+      : [];
     const out = (codes: string[], rows: { code: string | null; balance: string }[]) =>
       Object.fromEntries(codes.map((c) => [c, rows.find((r) => r.code === c)?.balance ?? '0.00']));
-    return { accounts: out(accounts, byAccount), funds: out(funds, byFund) };
+    return {
+      accounts: out(accounts, byAccount),
+      funds: out(funds, byFund),
+      names: Object.fromEntries(named.map((r) => [r.code, r.name])),
+    };
   }
 
   async rolePermissions(tx: Tx, role: string): Promise<string[] | undefined> {

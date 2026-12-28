@@ -9,6 +9,19 @@ export function paintPublic(theme: Partial<ThemeTokens> | null | undefined): voi
   applyTheme(theme ? { key: 'organisation', ...theme } : null);
 }
 
+/** The staged form: heading, count, progress track and buttons, from the same theme tokens. */
+export const PUBLIC_STAGE_STYLES = `
+  :host { display: block; }
+  .pst { display: flex; flex-direction: column; gap: 14px; }
+  .pst__head { display: flex; flex-direction: column; gap: 2px; }
+  .pst__title { margin: 0; font-size: 1.05rem; color: var(--fg); }
+  .pst__count { font-size: .8125rem; color: var(--muted); }
+  .pst__track { height: 6px; border-radius: 999px; background: var(--divider); overflow: hidden; }
+  .pst__bar { display: block; height: 100%; background: var(--brand); transition: width .2s; }
+  .pst__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .pst__live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+`;
+
 /**
  * Look shared by the public screens. Colours, radii and fonts come only from the theme tokens in
  * styles.css, so an organisation's theme changes these pages the same way it changes the app.
@@ -36,6 +49,7 @@ export const PUBLIC_STYLES = `
   .pub__field { margin: 0 0 4px; overflow-wrap: anywhere; }
   .pub__field:last-child { margin-bottom: 0; }
   .pub__field-label { color: var(--muted); margin-inline-end: 4px; }
+  .pub__group { margin: 18px 0 4px; font-size: 1rem; color: var(--fg); }
   .pub__dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); margin: 0; }
   .pub__dl dt, .pub__dl dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--divider); font-size: .88rem; }
   .pub__dl dt { color: var(--muted); font-weight: 600; padding-inline-end: 12px; }

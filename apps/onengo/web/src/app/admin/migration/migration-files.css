@@ -59,3 +59,15 @@
   width: min(440px, calc(100% - 32px));
   margin: 0;
 }
+/* The rename dialog's form: the field, then the buttons on their own line, to the right and clear of the field. */
+.migration__dialog-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+.migration__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}

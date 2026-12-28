@@ -535,10 +535,11 @@ export class DefinitionService {
    * Deletes a definition the organisation made: it stops being published and
    * its open draft goes. Earlier versions stay in the history. One that came
    * with a module is turned off instead. Callers check beforehand that nothing
-   * else published still uses it.
+   * else published still uses it. `config:delete` (held by an organisation
+   * administrator) may delete any kind; otherwise the kind's publish permission is required.
    */
   async deleteDefinition(ctx: TenantContext, kind: DefinitionKind, key: string): Promise<void> {
-    demand(ctx.actor, requiredPermission(kind));
+    if (!can(ctx.actor, 'config:delete')) demand(ctx.actor, requiredPermission(kind));
     await this.tm.withTenant(ctx.tenantId, async (tx) => {
       if (await this.store.base(tx, kind, key)) throw definitionInvalid(`The ${kind} '${key}' came with a module. Turn it off instead of deleting it.`);
       const published = await this.store.publishedState(tx, kind, key);

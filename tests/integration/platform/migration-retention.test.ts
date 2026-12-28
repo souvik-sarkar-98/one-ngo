@@ -201,6 +201,7 @@ describe('purge', () => {
     expect(await count(`select count(*)::int as n from job_item where job_id = $1 and message is not null`, [view.jobId])).toBe(0);
     expect(purged.check).toMatchObject({ invalid: 2, problems: [], warnings: [] });
     expect(await count(`select count(*)::int as n from migration_profile where id = $1 and check_result ? 'allProblems'`, [view.id])).toBe(0);
+    expect(await count(`select count(*)::int as n from migration_profile where id = $1 and check_result ? 'allWarnings'`, [view.id])).toBe(0);
     const log = await sql<{ level: string; message: string }>(`select e->>'level' as level, e->>'message' as message from job j, jsonb_array_elements(j.result->'live'->'log') e where j.id = $1`, [view.jobId]);
     expect(log.filter((l) => l.level === 'error')).toEqual([]);
     expect(log.filter((l) => /were deleted with the migration data/.test(l.message))).toHaveLength(1);

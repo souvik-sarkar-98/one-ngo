@@ -10,6 +10,7 @@ import type { RecordSharing } from './record-sharing.js';
 import type {
   AggregateRecords,
   CreateRecord,
+  FieldOptions,
   GetDefinition,
   GetRecord,
   ListRecords,
@@ -37,6 +38,7 @@ export interface RecordsApi {
   listRecords: ListRecords;
   queryRecords: QueryRecords;
   aggregateRecords: AggregateRecords;
+  fieldOptions: FieldOptions;
   recordBin: RecordBin;
   shares: Pick<RecordSharing, 'list' | 'candidates' | 'share' | 'remove'>;
   bulk: Pick<BulkService, 'run'>;

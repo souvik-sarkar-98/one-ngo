@@ -368,7 +368,7 @@ describe('http and oauth connectors', () => {
     expect(await issues('h1', { kind: 'http', config: { ...sendConfig, url: 'https://mail.test/?t={{credential.accessToken}}' } })).toEqual(['/config/url']);
     expect(await issues('h1', { kind: 'http', config: { ...sendConfig, credential: 'crm' } })).toEqual(['/config/credential']);
     expect(await issues('h1', { kind: 'http', config: { ...sendConfig, mode: 'lookup', method: 'PUT' } })).toEqual(
-      expect.arrayContaining(['/config/method', '/config/inputs', '/config/responseMap', '/config/body']),
+      expect.arrayContaining(['/config/method', '/config/inputs', '/config/body']),
     );
   });
 
@@ -451,12 +451,19 @@ describe('http and oauth connectors', () => {
     expect(list.find((c) => c.key === 'ifsc')?.usedBy).toEqual(['Check bank']);
   });
 
-  it('refuses a lookup without inputs or a response map, or with a placeholder outside its inputs', async () => {
+  it('refuses a lookup without inputs, or with a placeholder outside its inputs or a bad response map', async () => {
     const lookup = { mode: 'lookup', method: 'GET', url: 'https://ifsc.test/{{record.ifsc}}' };
-    expect(await issues('look2', { kind: 'http', config: lookup })).toEqual(expect.arrayContaining(['/config/inputs', '/config/responseMap']));
+    expect(await issues('look2', { kind: 'http', config: lookup })).toEqual(expect.arrayContaining(['/config/inputs']));
     expect(await issues('look2', { kind: 'http', config: { ...lookup, inputs: ['code'], responseMap: { bank: 'BANK' } } })).toEqual(['/config/url']);
     expect(await issues('look2', { kind: 'http', config: { ...lookup, inputs: ['ifsc'], responseMap: { bank: 'BANK.' } } })).toEqual(['/config/responseMap/bank']);
-    expect(await issues('look2', { kind: 'http', config: { ...lookup, inputs: ['ifsc'], responseMap: {} } })).toEqual(['/config/responseMap']);
+  });
+
+  it('lets a lookup have no response map, for a choice field that lists its options; a record lookup through it is "not a lookup"', async () => {
+    await save('options-only', { kind: 'http', config: { mode: 'lookup', method: 'GET', url: 'https://ifsc.test/{{record.ifsc}}', inputs: ['ifsc'] }, enabled: true });
+    await save('options-empty', { kind: 'http', config: { mode: 'lookup', method: 'GET', url: 'https://ifsc.test/{{record.ifsc}}', inputs: ['ifsc'], responseMap: {} }, enabled: true });
+    for (const key of ['options-only', 'options-empty']) {
+      expect(await w.platform.connectors.lookup(w.ngoA, key, { record: { ifsc: 'X' } })).toEqual({ issues: [{ path: '/connector', message: `Connector '${key}' is not a lookup.` }] });
+    }
   });
 
   it('redacts the access token from an answer that echoes it', async () => {

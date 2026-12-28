@@ -8,6 +8,7 @@ import {
   catalogueRow,
   duplicateBody,
   filterCatalogue,
+  flowAddress,
   isHomePage,
   kindChips,
   newDefinitionBody,
@@ -64,13 +65,15 @@ export class CatalogueStore {
   readonly busy = signal(false);
 
   readonly canPublish = computed(() => !!this.session.me()?.capabilities.publish);
+  /** `config:delete`: an organisation administrator may delete any organisation-owned definition. */
+  readonly canDeleteDefinitions = computed(() => !!this.session.me()?.capabilities.deleteDefinitions);
   readonly scoped = computed(() => {
     const section = BUILDER_SECTIONS.find((s) => s.id === this.section());
     const items = this.items();
     return section ? items.filter((i) => section.kinds.includes(i.kind)) : items;
   });
   readonly visible = computed(() => filterCatalogue(this.scoped(), this.address()));
-  readonly rows = computed(() => this.visible().map((i) => catalogueRow(i, this.canPublish())));
+  readonly rows = computed(() => this.visible().map((i) => catalogueRow(i, this.canPublish(), this.canDeleteDefinitions(), true)));
   readonly showKindSearch = computed(() => {
     const kind = this.address().kind;
     if (!kind) return false;
@@ -183,6 +186,7 @@ export class CatalogueStore {
     const item = this.items().find((i) => rowId(i) === row.id);
     if (!item) return;
     if (action === 'open') return this.open(row);
+    if (action === 'showInFlow') return this.goTo(flowAddress(item.kind, item.key));
     if (action === 'history') return this.open(row, 'history');
     if (action === 'duplicate') return this.startNew({ kind: item.kind, copyOf: item });
     await this.act(async () => {

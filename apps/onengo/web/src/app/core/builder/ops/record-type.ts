@@ -6,6 +6,8 @@ import type { Usage } from '../http-builder';
 
 export type { FieldDef, FieldType, FileKind, RecordTypeDef, RollupDef };
 
+export type ChoicesLookupDef = NonNullable<FieldDef['choicesLookup']>;
+
 export const FIELD_TYPES: readonly FieldType[] = [
   'text', 'longText', 'richText', 'number', 'money', 'date', 'boolean', 'choice', 'multiChoice',
   'email', 'phone', 'reference', 'person', 'file', 'location', 'signature',
@@ -95,6 +97,89 @@ export function setPublic(b: RecordTypeDef, access: RecordTypeDef['public']): Re
   return clean({ ...b, public: used ? next : undefined });
 }
 
+// ---------------------------------------------------------------- public stages
+
+export type PublicStageDef = NonNullable<NonNullable<RecordTypeDef['public']>['steps']>[number];
+
+export const publicStages = (b: RecordTypeDef): PublicStageDef[] => b.public?.steps ?? [];
+
+/** The public block with these stages; `fields` becomes the stages' fields in order. No stages leaves `fields` as it was. */
+function withStages(b: RecordTypeDef, steps: PublicStageDef[], keepFields?: string[]): RecordTypeDef {
+  const base = b.public ?? {};
+  if (!steps.length) return setPublic(b, { ...base, steps: undefined, fields: keepFields ?? base.fields });
+  return setPublic(b, { ...base, steps, fields: steps.flatMap((s) => s.fields) });
+}
+
+function stageKey(steps: readonly PublicStageDef[], label: string): string {
+  const root = /^[a-z]/.test(toKey(label)) ? toKey(label).slice(0, 36) : 'stage';
+  const taken = new Set(steps.map((s) => s.key));
+  if (!taken.has(root)) return root;
+  let n = 2;
+  while (taken.has(`${root}${n}`)) n++;
+  return `${root}${n}`;
+}
+
+/** Adds a stage at the end. The first stage takes every field that is public already, so nothing disappears from the form. */
+export function addStage(b: RecordTypeDef, label: string): RecordTypeDef {
+  const steps = publicStages(b);
+  const seeded = steps.length ? [] : [...(b.public?.fields ?? [])];
+  return withStages(b, [...steps, { key: stageKey(steps, label), label, fields: seeded }]);
+}
+
+export function renameStage(b: RecordTypeDef, key: string, label: string): RecordTypeDef {
+  return withStages(b, publicStages(b).map((s) => (s.key === key ? { ...s, label } : s)));
+}
+
+/** Removes a stage. Its fields leave the form, unless it was the last stage: then the form is one page of those fields again. */
+export function removeStage(b: RecordTypeDef, key: string): RecordTypeDef {
+  const steps = publicStages(b);
+  const gone = steps.find((s) => s.key === key);
+  return withStages(b, steps.filter((s) => s.key !== key), gone?.fields);
+}
+
+export function moveStage(b: RecordTypeDef, key: string, by: -1 | 1): RecordTypeDef {
+  const steps = [...publicStages(b)];
+  const i = steps.findIndex((s) => s.key === key);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= steps.length) return b;
+  [steps[i], steps[j]] = [steps[j]!, steps[i]!];
+  return withStages(b, steps);
+}
+
+/** Puts a field on a stage, or on none (`null`: it leaves the public form). A field is on one stage only. */
+export function placeField(b: RecordTypeDef, field: string, stage: string | null): RecordTypeDef {
+  return withStages(
+    b,
+    publicStages(b).map((s) => {
+      const rest = s.fields.filter((k) => k !== field);
+      return s.key === stage ? { ...s, fields: [...rest, field] } : { ...s, fields: rest };
+    }),
+  );
+}
+
+export function setStageWhen(b: RecordTypeDef, key: string, when: string): RecordTypeDef {
+  return withStages(b, publicStages(b).map((s) => (s.key === key ? clean({ ...s, visibleWhen: when.trim() || undefined }) : s)));
+}
+
+/** What stops the stages from publishing: a stage with no field, a required field on no stage, or on a stage that can be skipped. */
+export function stagesProblems(b: RecordTypeDef): string[] {
+  const steps = publicStages(b);
+  if (!steps.length) return [];
+  const out: string[] = [];
+  for (const s of steps) if (!s.fields.length) out.push(t('ui.builder.recordType.stageEmpty', { stage: s.label }));
+  const placed = new Set(steps.flatMap((s) => s.fields));
+  for (const f of b.fields) {
+    if (!f.required || f.calculated || f.rollup || f.follow) continue;
+    if (!placed.has(f.key)) out.push(t('ui.builder.recordType.stageMissingRequired', { field: f.label || f.key }));
+  }
+  for (const s of steps) {
+    for (const k of s.fields) {
+      if (s.visibleWhen && fieldOf(b, k)?.required) out.push(t('ui.builder.recordType.stageSkippedRequired', { field: fieldOf(b, k)!.label || k, stage: s.label }));
+    }
+  }
+  return out;
+}
+
 export function defaultNumbering(b: Pick<RecordTypeDef, 'key'>): NonNullable<RecordTypeDef['numbering']> {
   const prefix = b.key.replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase() || 'REC';
   return { sequence: b.key, format: `${prefix}/{fy}/{seq:5}`, reset: 'fiscal_year' };
@@ -146,7 +231,20 @@ export function duplicateField(b: RecordTypeDef, key: string, label: string): { 
 /** Removes a field, the title when it was that field, and the lookup inputs and values that name it. */
 export function removeField(b: RecordTypeDef, key: string): RecordTypeDef {
   const lookups = b.lookups?.map((l) => ({ ...l, inputs: l.inputs.filter((i) => i !== key), map: Object.fromEntries(Object.entries(l.map).filter(([f]) => f !== key)) }));
-  return clean({ ...b, fields: b.fields.filter((f) => f.key !== key), titleField: b.titleField === key ? undefined : b.titleField, lookups });
+  const fields = b.fields.filter((f) => f.key !== key).map((f) => (f.choicesLookup ? { ...f, choicesLookup: withoutField(f.choicesLookup, key) } : f));
+  return clean({ ...b, fields, titleField: b.titleField === key ? undefined : b.titleField, lookups });
+}
+
+/** An options lookup without the record field `key`: it is no longer an input, and no feed filter reads it. */
+function withoutField(l: ChoicesLookupDef, key: string): ChoicesLookupDef {
+  if (l.source === 'connector') return { ...l, inputs: l.inputs.filter((i) => i !== key) };
+  return normaliseLookup({ ...l, filters: Object.fromEntries(Object.entries(l.filters ?? {}).filter(([, record]) => record !== key)) });
+}
+
+/** The same lookup with the record field `from` named `to`. */
+function renamedIn(l: ChoicesLookupDef, from: string, to: string): ChoicesLookupDef {
+  if (l.source === 'connector') return { ...l, inputs: l.inputs.map((i) => (i === from ? to : i)) };
+  return { ...l, filters: Object.fromEntries(Object.entries(l.filters ?? {}).map(([feed, record]) => [feed, record === from ? to : record])) };
 }
 
 /** Moves a field between positions of the shown fields. */
@@ -188,7 +286,8 @@ export function renameKey(b: RecordTypeDef, from: string, to: string): RecordTyp
     ...(b.titleField === from && { titleField: to }),
     fields: b.fields.map((f) => {
       const g = f.key === from ? { ...f, key: to } : f;
-      return g.copyFrom?.reference === from ? { ...g, copyFrom: { ...g.copyFrom, reference: to } } : g;
+      const h = g.copyFrom?.reference === from ? { ...g, copyFrom: { ...g.copyFrom, reference: to } } : g;
+      return h.choicesLookup ? { ...h, choicesLookup: renamedIn(h.choicesLookup, from, to) } : h;
     }),
     ...(b.lookups && {
       lookups: b.lookups.map((l) => ({
@@ -211,7 +310,9 @@ export function setFieldType(b: RecordTypeDef, key: string, type: FieldType): Re
   const choice = type === 'choice' || type === 'multiChoice';
   return setField(b, key, {
     type,
-    choices: choice ? (f.choices?.length ? f.choices : [{ value: 'yes', label: t('ui.common.yes') }]) : undefined,
+    choices: choice ? (f.choices?.length || (type === 'choice' && (f.choicesLookup || f.choicesFrom)) ? f.choices : [{ value: 'yes', label: t('ui.common.yes') }]) : undefined,
+    choicesFrom: type === 'choice' ? f.choicesFrom : undefined,
+    choicesLookup: type === 'choice' ? f.choicesLookup : undefined,
     referenceType: type === 'reference' ? f.referenceType : undefined,
     min: NUMERIC.has(type) ? f.min : undefined,
     max: NUMERIC.has(type) ? f.max : undefined,
@@ -322,11 +423,90 @@ export function panelSections(b: RecordTypeDef, f: FieldDef): PanelSection[] {
   return out;
 }
 
+// ---------------------------------------------------------------- where a choice field's options come from
+
+export type OptionsSource = 'static' | 'moneyAccounts' | 'connector' | 'dataFeed';
+
+export const OPTIONS_SOURCES: readonly OptionsSource[] = ['static', 'moneyAccounts', 'connector', 'dataFeed'];
+
+/** Where a choice field gets its options. */
+export function optionsSourceOf(f: Pick<FieldDef, 'choicesFrom' | 'choicesLookup'>): OptionsSource {
+  return f.choicesLookup ? f.choicesLookup.source : f.choicesFrom === 'moneyAccounts' ? 'moneyAccounts' : 'static';
+}
+
+/** Drops what a lookup leaves out: no search, the default cache time, an empty path or no filters. Connector, value, label and inputs stay while the form is filled in. */
+function normaliseLookup(l: ChoicesLookupDef): ChoicesLookupDef {
+  const out = { ...l } as Record<string, unknown>;
+  if (!out.searchable) delete out.searchable;
+  if (typeof out.cacheSeconds !== 'number' || !Number.isFinite(out.cacheSeconds)) delete out.cacheSeconds;
+  if (out.itemsPath === '' || out.itemsPath === undefined) delete out.itemsPath;
+  if (out.filters && !Object.keys(out.filters as object).length) delete out.filters;
+  return out as ChoicesLookupDef;
+}
+
+/**
+ * Chooses where a choice field's options come from and clears what the other sources set.
+ * Static keeps the list the field had, or starts one; the lookup sources keep only Searchable and the cache time.
+ */
+export function setOptionsSource(b: RecordTypeDef, key: string, source: OptionsSource): RecordTypeDef {
+  const f = fieldOf(b, key);
+  if (!f || f.type !== 'choice' || optionsSourceOf(f) === source) return b;
+  if (source === 'static') return setField(b, key, { choices: f.choices?.length ? f.choices : [{ value: 'yes', label: t('ui.common.yes') }], choicesFrom: undefined, choicesLookup: undefined });
+  if (source === 'moneyAccounts') return setField(b, key, { choices: undefined, choicesFrom: 'moneyAccounts', choicesLookup: undefined });
+  const shared = { ...(f.choicesLookup?.searchable ? { searchable: true } : {}), ...(f.choicesLookup?.cacheSeconds !== undefined ? { cacheSeconds: f.choicesLookup.cacheSeconds } : {}) };
+  const lookup: ChoicesLookupDef = source === 'connector' ? { ...shared, source, connector: '', inputs: [], value: '', label: '' } : { ...shared, source, feed: '', value: '', label: '' };
+  return setField(b, key, { choices: undefined, choicesFrom: undefined, choicesLookup: lookup });
+}
+
+/** Changes properties of a field's options lookup; properties that do not belong to its source are ignored. */
+export function patchChoicesLookup(b: RecordTypeDef, key: string, patch: Partial<{ searchable: boolean; cacheSeconds: number | undefined; connector: string; itemsPath: string; feed: string; value: string; label: string }>): RecordTypeDef {
+  const l = fieldOf(b, key)?.choicesLookup;
+  if (!l) return b;
+  const allowed = new Set(['searchable', 'cacheSeconds', 'value', 'label', ...(l.source === 'connector' ? ['connector', 'itemsPath'] : ['feed'])]);
+  const kept = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.has(k)));
+  return setField(b, key, { choicesLookup: normaliseLookup({ ...l, ...kept } as ChoicesLookupDef) });
+}
+
+/** Sends a record field to the options connector, or stops sending it, keeping the type's field order. */
+export function toggleChoicesInput(b: RecordTypeDef, key: string, field: string, on: boolean): RecordTypeDef {
+  const l = fieldOf(b, key)?.choicesLookup;
+  if (l?.source !== 'connector' || field === key) return b;
+  const chosen = new Set(l.inputs.filter((i) => i !== field));
+  if (on) chosen.add(field);
+  const inputs = [...b.fields.map((f) => f.key).filter((f) => chosen.has(f)), ...l.inputs.filter((i) => chosen.has(i) && !fieldOf(b, i))];
+  return setField(b, key, { choicesLookup: { ...l, inputs } });
+}
+
+/** Adds a row "feed filter <- record field" to a data feed lookup: the first record field not used yet, with the feed field to be named. */
+export function addChoicesFilter(b: RecordTypeDef, key: string): RecordTypeDef {
+  const l = fieldOf(b, key)?.choicesLookup;
+  if (l?.source !== 'dataFeed' || '' in (l.filters ?? {})) return b;
+  const used = new Set(Object.values(l.filters ?? {}));
+  const next = b.fields.find((f) => f.key !== key && !used.has(f.key) && !derived(f)) ?? b.fields.find((f) => f.key !== key);
+  return next ? setField(b, key, { choicesLookup: { ...l, filters: { ...l.filters, '': next.key } } }) : b;
+}
+
+/** Changes a feed filter row: which feed field is filtered and which record field it reads. A feed field filtered twice is refused. */
+export function setChoicesFilter(b: RecordTypeDef, key: string, feedField: string, next: { feedField: string; recordField: string }): RecordTypeDef {
+  const l = fieldOf(b, key)?.choicesLookup;
+  if (l?.source !== 'dataFeed' || !l.filters || !(feedField in l.filters) || (next.feedField !== feedField && next.feedField in l.filters)) return b;
+  const filters = Object.fromEntries(Object.entries(l.filters).map(([f, r]) => (f === feedField ? [next.feedField, next.recordField] : [f, r])));
+  return setField(b, key, { choicesLookup: { ...l, filters } });
+}
+
+export function removeChoicesFilter(b: RecordTypeDef, key: string, feedField: string): RecordTypeDef {
+  const l = fieldOf(b, key)?.choicesLookup;
+  if (l?.source !== 'dataFeed') return b;
+  return setField(b, key, { choicesLookup: normaliseLookup({ ...l, filters: Object.fromEntries(Object.entries(l.filters ?? {}).filter(([f]) => f !== feedField)) }) });
+}
+
 // ---------------------------------------------------------------- table summaries
 
 export function typeSummary(f: FieldDef): string {
   const name = typeLabel(f.type);
   if (f.type === 'reference' && f.referenceType) return `${name} → ${f.referenceType}`;
+  if (f.type === 'choice' && f.choicesLookup) return `${name} · ${t(`ui.builder.recordType.optionsFrom.${f.choicesLookup.source}`, { source: (f.choicesLookup.source === 'connector' ? f.choicesLookup.connector : f.choicesLookup.feed) || '…' })}`;
+  if (f.type === 'choice' && f.choicesFrom === 'moneyAccounts') return `${name} · ${t('ui.builder.recordType.optionsFrom.moneyAccounts')}`;
   if ((f.type === 'choice' || f.type === 'multiChoice') && f.choices?.length) return `${name} · ${f.choices.length}`;
   return name;
 }

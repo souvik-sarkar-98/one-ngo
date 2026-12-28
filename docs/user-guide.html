@@ -232,7 +232,7 @@
               <text class="t t-b" x="135" y="22" text-anchor="middle">On a phone</text>
               <rect class="n" x="30" y="36" width="210" height="336" rx="26" />
               <rect class="n-brand" x="44" y="50" width="182" height="30" rx="8" />
-              <text class="t t-w" x="135" y="70" text-anchor="middle" style="font-size:12px;font-weight:700">NGOOne</text>
+              <text class="t t-w" x="135" y="70" text-anchor="middle" style="font-size:12px;font-weight:700">OneNGO</text>
               <rect class="ghost" x="48" y="94" width="174" height="46" rx="8" />
               <rect class="ghost" x="48" y="148" width="174" height="46" rx="8" />
               <rect class="ghost" x="48" y="202" width="174" height="46" rx="8" />
@@ -249,7 +249,7 @@
               <text class="t t-b" x="560" y="22" text-anchor="middle">On a larger screen</text>
               <rect class="n" x="270" y="36" width="600" height="336" rx="12" />
               <path d="M270 48 a12 12 0 0 1 12 -12 H858 a12 12 0 0 1 12 12 V66 H270 Z" class="n-brand" />
-              <text class="t t-w" x="288" y="57" style="font-size:12px;font-weight:700">NGOOne</text>
+              <text class="t t-w" x="288" y="57" style="font-size:12px;font-weight:700">OneNGO</text>
               <rect class="ghost" x="270" y="66" width="120" height="306" />
               <rect x="280" y="80" width="100" height="26" rx="6" fill="var(--brand-tint-strong)" />
               <text class="t-s" x="292" y="97" style="font-weight:700;fill:var(--brand)">Home</text>
@@ -1274,6 +1274,7 @@ daysBetween(record.startDate, today()) days since the start date</code></pre>
             <tr><td><b>Edit</b></td><td><span class="k tog">Switch</span></td><td>The visitor may correct what they just submitted. Needs View.</td></tr>
             <tr><td><b>Delete</b></td><td><span class="k tog">Switch</span></td><td>The visitor may withdraw what they just submitted. Needs View.</td></tr>
             <tr><td>A tick box per field</td><td><span class="k tog">Checkbox</span></td><td>Which fields appear on the public form. Sensitive, calculated, file, signature and person fields cannot be public, so they are not offered. Every required field must be included.</td></tr>
+            <tr><td><b>Stages</b></td><td><span class="k fld">Stage list</span></td><td>Optional. Splits the form into pages: name each stage and put every public field on one. Visitors see "Step 1 of N" with Back and Next, and the last page says Submit (Save when they edit through their link). <b>Show this stage when</b> skips a stage based on earlier answers; skipped answers are not saved, and a conditional stage cannot hold a required field. Without stages the form is one page.</td></tr>
             <tr><td><b>Thank-you text</b></td><td><span class="k fld">Text box</span></td><td>Shown to the visitor after they submit.</td></tr>
             <tr><td><b>Catalogue</b></td><td><span class="k tog">Switch</span></td><td>Lets visitors browse and search a public list of records, such as open volunteer opportunities. When on, tick the fields each result shows.</td></tr>
             <tr><td><b>Statuses a visitor can search</b></td><td><span class="k fld">Text box</span></td><td>"Status keys, separated by commas." Only records in these statuses are listed, so private records stay hidden. Required for a catalogue.</td></tr>

@@ -191,6 +191,8 @@ export interface ProfileSummary {
   name: string;
   status: ProfileStatus;
   files: number;
+  /** When a purge deleted the files; a purged migration cannot be cloned. */
+  purgedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -267,6 +269,10 @@ export interface MigrationGateway {
   list(): Promise<{ items: ProfileSummary[] }>;
   create(name: string): Promise<MigrationProfile>;
   get(id: string): Promise<MigrationProfile>;
+  /** A new draft migration with the files, mappings, order and attachments of a done one; answers it. */
+  clone(id: string): Promise<MigrationProfile>;
+  /** Gives a migration that is not running or done a new name; answers the profile. */
+  rename(id: string, name: string): Promise<MigrationProfile>;
   addSource(id: string, file: Blob, fileName: string): Promise<MigrationProfile>;
   /** Puts a corrected CSV in a file's place; the file keeps its mapping while the new file has the columns it uses. */
   replaceSource(id: string, sourceId: string, file: Blob, fileName: string): Promise<MigrationProfile>;
@@ -298,6 +304,8 @@ export function httpMigrationGateway(http: FileHttp): MigrationGateway {
     list: () => http.get('/api/migrations'),
     create: (name) => http.post('/api/migrations', { name }),
     get: (id) => http.get(at(id)),
+    clone: (id) => http.post(`${at(id)}/clone`),
+    rename: (id, name) => http.patch(at(id), { name }),
     addSource: (id, file, fileName) => http.upload(`${at(id)}/sources`, file, fileName),
     replaceSource: (id, sourceId, file, fileName) => http.upload(`${at(id)}/sources/${enc(sourceId)}/file`, file, fileName),
     removeSource: (id, sourceId) => http.delete(`${at(id)}/sources/${enc(sourceId)}`),
@@ -1017,6 +1025,19 @@ export class MigrationSession {
 
   async create(name: string): Promise<string | null> {
     const profile = await this.change(() => this.gateway.create(name.trim()), '');
+    return profile?.id ?? null;
+  }
+
+  /** Renames the open migration; false when the server refused it (the reason is in `error`). */
+  async rename(name: string): Promise<boolean> {
+    const id = this.state.value.profile?.id;
+    if (!id) return false;
+    return (await this.change(() => this.gateway.rename(id, name.trim()), t('ui.admin.migration.renamed'))) !== null;
+  }
+
+  /** Clones a done migration into a new draft; the id of the draft, or null when the server refused (the reason is in `error`). */
+  async clone(id: string): Promise<string | null> {
+    const profile = await this.change(() => this.gateway.clone(id), t('ui.admin.migration.cloned'));
     return profile?.id ?? null;
   }
 

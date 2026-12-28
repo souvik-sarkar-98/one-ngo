@@ -29,16 +29,10 @@ export function isInstallIconPurpose(value: unknown): value is InstallIconPurpos
 const WHITE: readonly [number, number, number] = [0xff, 0xff, 0xff];
 
 // A browser fetches the manifest and every icon together, and fetches them again when it installs.
-// The mark drawn for a logo this process cannot read is expensive, so the PNG for one logo, size and purpose is kept.
+// Drawing a logo is expensive, so the PNG for one logo, size and purpose is kept.
 const RENDERED_MAX = 32;
 const rendered = new Map<string, Buffer>();
 
-// The OneNGO mark (web/public/brand/onengo-mark.svg), drawn on its 512-unit grid.
-const MARK_GRID = 512;
-const MARK_TOP: readonly [number, number, number] = [0x2a, 0x74, 0xa6];
-const MARK_BOTTOM: readonly [number, number, number] = [0x17, 0x4b, 0x6e];
-const MARK_DOT: readonly [number, number, number] = [0xf6, 0xb6, 0x4e];
-const RING = { radius: 150, halfStroke: 29, dotRadius: 36, rotate: 20, arc: 50, period: 90, corner: 116 } as const;
 // Largest image this process will decode. The upload limit is 1 MB, so this is generous.
 const MAX_LOGO_PIXELS = 16_000_000;
 
@@ -55,24 +49,17 @@ interface Rgba {
 /**
  * A square PNG the browser can install. The logo is fitted whole inside the
  * square, on white, so a wide or tall mark is not cropped into a letter.
- * A logo this process cannot read becomes the OneNGO mark. Windows Chrome
- * still installs a letter instead of this image; that is a known bug
- * (docs/documents.html#ui-design, Installable and store app).
+ * Returns null when there is no logo, or the logo cannot be drawn: the install
+ * icon then does not exist, and the caller answers 404. There is no drawn fallback.
  */
-export async function squareInstallIcon(body: Buffer, mime: string, size: InstallIconSize, purpose: InstallIconPurpose = 'any'): Promise<Buffer> {
+export async function squareInstallIcon(body: Buffer, mime: string, size: InstallIconSize, purpose: InstallIconPurpose = 'any'): Promise<Buffer | null> {
+  if (body.length === 0) return null;
   const key = `${purpose}:${size}:${mime.trim().toLowerCase()}:${body.length}:${crc32(body)}`;
   const kept = rendered.get(key);
   if (kept) return kept;
   const logo = await decodeLogo(body, mime);
-  const image =
-    purpose === 'maskable'
-      ? logo
-        ? contain(logo, size, MASKABLE_FILL)
-        : oneNgoMark(size, true)
-      : logo
-        ? contain(logo, size, ANY_FILL)
-        : oneNgoMark(size, false);
-  const png = encodePng(image);
+  if (!logo) return null;
+  const png = encodePng(contain(logo, size, purpose === 'maskable' ? MASKABLE_FILL : ANY_FILL));
   rendered.delete(key);
   rendered.set(key, png);
   if (rendered.size > RENDERED_MAX) {
@@ -141,86 +128,6 @@ function contain(logo: Rgba, size: number, fill: number): Rgba {
     }
   }
   return { width: size, height: size, pixels };
-}
-
-/**
- * The OneNGO mark, for an organisation that has no logo the browser can draw:
- * a diagonal brand gradient, four round-ended ring segments and a warm centre dot.
- * The 180 icon stays square because iOS applies its own corners, and so does
- * a maskable icon, which the platform masks itself.
- */
-function oneNgoMark(size: number, square: boolean): Rgba {
-  const pixels = new Uint8Array(size * size * 4);
-  const samples = 4;
-  const k = size / MARK_GRID;
-  const corner = square || size === 180 ? 0 : RING.corner * k;
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      let covered = 0;
-      const rgb: [number, number, number] = [0, 0, 0];
-      for (let sy = 0; sy < samples; sy++) {
-        for (let sx = 0; sx < samples; sx++) {
-          const x = px + (sx + 0.5) / samples;
-          const y = py + (sy + 0.5) / samples;
-          if (!insideRounded(x, y, size, corner)) continue;
-          const dx = x - size / 2;
-          const dy = y - size / 2;
-          let colour: readonly [number, number, number];
-          if (Math.hypot(dx, dy) <= RING.dotRadius * k) colour = MARK_DOT;
-          else if (onRing(dx, dy, k)) colour = WHITE;
-          else colour = mix(MARK_TOP, MARK_BOTTOM, (x + y) / (2 * size));
-          covered++;
-          rgb[0] += colour[0];
-          rgb[1] += colour[1];
-          rgb[2] += colour[2];
-        }
-      }
-      const at = (py * size + px) * 4;
-      const n = samples * samples;
-      pixels[at] = covered ? Math.round(rgb[0] / covered) : 0;
-      pixels[at + 1] = covered ? Math.round(rgb[1] / covered) : 0;
-      pixels[at + 2] = covered ? Math.round(rgb[2] / covered) : 0;
-      pixels[at + 3] = Math.round((covered / n) * 255);
-    }
-  }
-  return { width: size, height: size, pixels };
-}
-
-/** Inside a square of the given size whose corners are rounded by `r` pixels. */
-function insideRounded(x: number, y: number, size: number, r: number): boolean {
-  const c = size / 2;
-  const dx = Math.max(Math.abs(x - c) - (c - r), 0);
-  const dy = Math.max(Math.abs(y - c) - (c - r), 0);
-  return dx * dx + dy * dy <= r * r;
-}
-
-/**
- * Inside one of the four round-ended ring segments. Each segment is an arc of
- * `RING.arc` degrees with a round cap at both ends, so a point is covered when
- * its distance from the arc is within half the stroke.
- */
-function onRing(dx: number, dy: number, k: number): boolean {
-  const radius = RING.radius * k;
-  const half = RING.halfStroke * k;
-  const distance = Math.hypot(dx, dy);
-  const angle = (((Math.atan2(dy, dx) * 180) / Math.PI) % 360 + 360) % 360;
-  for (let j = 0; j < 4; j++) {
-    const start = RING.rotate + j * RING.period;
-    const from = (((angle - start) % 360) + 360) % 360;
-    let gap: number;
-    if (from <= RING.arc) gap = Math.abs(distance - radius);
-    else {
-      const past = Math.min(from - RING.arc, 360 - from) * (Math.PI / 180);
-      gap = Math.sqrt(distance * distance + radius * radius - 2 * distance * radius * Math.cos(past));
-    }
-    if (gap <= half) return true;
-  }
-  return false;
-}
-
-function mix(a: readonly [number, number, number], b: readonly [number, number, number], t: number): [number, number, number] {
-  const u = Math.min(1, Math.max(0, t));
-  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 }
 
 function decodePng(buf: Buffer): Rgba | null {

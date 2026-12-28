@@ -99,6 +99,8 @@ const inShell: Routes = [
   { path: 'reports/:key', loadComponent: () => import('./reports/report.screen').then((m) => m.ReportScreen) },
   { path: 'accounts', canActivate: [seesMoney], loadComponent: () => import('./money/money.screen').then((m) => m.MoneyScreen) },
   { path: 'accounts/trial-balance', canActivate: [canSeeLedger], loadComponent: () => import('./money/trial-balance/trial-balance.screen').then((m) => m.TrialBalanceScreen) },
+  { path: 'accounts/journal', canActivate: [canSeeLedger], loadComponent: () => import('./money/journal/journal.screen').then((m) => m.JournalScreen) },
+  { path: 'accounts/ledger/:code', canActivate: [canSeeLedger], loadComponent: () => import('./money/ledger/ledger.screen').then((m) => m.GeneralLedgerScreen) },
   { path: 'accounts/:key/reconcile', canActivate: [canReconcile], loadComponent: () => import('./money/reconcile/reconcile.screen').then((m) => m.ReconcileScreen) },
   { path: 'accounts/:key/statement', canActivate: [seesMoney], loadComponent: () => import('./money/statement/statement.screen').then((m) => m.AccountStatementScreen) },
   { path: 'money', redirectTo: '/accounts' },

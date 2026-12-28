@@ -19,6 +19,7 @@ import { TrialBalanceStore } from './trial-balance-store';
         @if (store.view(); as v) {
           <span class="tb__badge" [class.tb__badge--bad]="!v.balanced" data-testid="tb-badge">{{ (v.balanced ? 'ui.money.tb.balanced' : 'ui.money.tb.outOfBalance') | t }}</span>
         }
+        <a appBtn="" class="admin__title-action tb__noprint" [routerLink]="['/accounts/journal']" data-testid="tb-journal">{{ 'ui.money.tb.journal' | t }}</a>
         <button appBtn="" type="button" class="admin__title-action tb__noprint" data-testid="tb-print" [disabled]="!store.view()" (click)="store.print()">{{ 'ui.money.tb.print' | t }}</button>
         <button appBtn="" type="button" class="admin__title-action tb__noprint" data-testid="tb-csv" [disabled]="!store.view()" (click)="store.exportCsv()">{{ 'ui.money.exportCsv' | t }}</button>
       </div>
@@ -71,7 +72,13 @@ import { TrialBalanceStore } from './trial-balance-store';
                 </tr>
                 @for (r of g.rows; track r.code) {
                   <tr data-testid="tb-row" [attr.data-code]="r.code">
-                    <td>{{ r.code }}</td>
+                    <td>
+                      @if (r.ledger) {
+                        <a [routerLink]="['/accounts/ledger', r.code]" [attr.title]="'ui.money.tb.ledgerLink' | t">{{ r.code }}</a>
+                      } @else {
+                        {{ r.code }}
+                      }
+                    </td>
                     <td>
                       @if (r.moneyKey) {
                         <a [routerLink]="['/accounts', r.moneyKey, 'statement']">{{ r.name }}</a>

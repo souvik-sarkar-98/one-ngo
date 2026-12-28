@@ -53,6 +53,13 @@ describe('document templates', () => {
     expect(html).not.toContain('color');
     expect(html).toContain('<p>Hi</p>');
   });
+
+  it('keeps the text inside a single-quoted style', () => {
+    const html = sanitiseDocumentHtml("<h1 style='margin: 6px 0 0; font-size: 30px;'>Title</h1><table style='width: 100%;'><tr><td>BANK</td></tr></table>");
+    expect(html).toContain('Title');
+    expect(html).toContain('BANK');
+    expect(html).toContain('font-size: 30px');
+  });
 });
 
 describe('report workbooks', () => {

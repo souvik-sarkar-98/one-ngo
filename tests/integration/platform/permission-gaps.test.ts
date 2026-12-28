@@ -181,9 +181,12 @@ describe('the permission catalogue', () => {
   it('offers script administration in the role grid and marks screens that do not exist yet', async () => {
     const catalogue = await w.platform.roles.catalogue(w.as(w.ngoA));
     expect(catalogue.entries.find((e) => e.permission === 'config:script:admin')).toMatchObject({ group: 'setup' });
-    for (const p of ['payments:create', 'money:transfer', 'privacy:erase', 'auth:configure', 'data:export']) {
+    expect(catalogue.entries.find((e) => e.permission === 'config:delete')).toMatchObject({ group: 'setup', label: 'Delete definitions in the builder' });
+    for (const p of ['payments:create', 'money:transfer', 'privacy:erase', 'data:export']) {
       expect(catalogue.entries.find((e) => e.permission === p)!.label, p).toMatch(/\(API only\)$/);
     }
+    // Passkey sign-in has a switch in Settings, so this one is no longer API only.
+    expect(catalogue.entries.find((e) => e.permission === 'auth:configure')!.label).not.toMatch(/API only/);
     expect(catalogue.entries.find((e) => e.permission === 'admin:roles')!.label).not.toMatch(/API only/);
     await expectCode(w.platform.roles.catalogue(w.as(w.ngoA, builder)), 'forbidden');
   });

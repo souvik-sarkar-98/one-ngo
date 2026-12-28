@@ -6,11 +6,12 @@
   "states": [
     { "key": "active", "label": "Active" },
     { "key": "inactive", "label": "Inactive" },
-    { "key": "resigned", "label": "Resigned", "final": true }
+    { "key": "resigned", "label": "Resigned", "locked": true }
   ],
   "transitions": [
     { "key": "deactivate", "label": "Mark inactive", "from": ["active"], "to": "inactive", "requiredFields": ["continueDonations"] },
     { "key": "reactivate", "label": "Reactivate", "from": ["inactive"], "to": "active" },
+    { "key": "rejoin", "label": "Rejoin", "from": ["resigned"], "to": "active", "requiredFields": ["rejoinedOn"] },
     { "key": "resign", "label": "Record resignation", "from": ["active", "inactive"], "to": "resigned", "requiredFields": ["notes"] }
   ]
 }

@@ -147,6 +147,12 @@ describe('a check that matches its run', () => {
     expect(left).toMatchObject([{ fileName: 'optional-gift.csv', target: 'gift', count: 1 }]);
     expect(left[0]!.samples).toHaveLength(1);
     expect(left[0]!.samples[0]).toMatch(/^Row 3: Amount/);
+    expect(l.check.check).not.toHaveProperty('allWarnings');
+    const csv = await call(migrator, 'GET', `/api/migrations/${l.check.id}/problems.csv`);
+    expect(csv.statusCode, csv.body).toBe(200);
+    expect(csv.body.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe('File,Row,Column,Severity,Message');
+    expect(csv.body).toContain('optional-gift.csv,3,GiftAmount,');
+    expect(csv.body).toMatch(/Amount /);
     expect(countsOf(l.done, 'optional-gift.csv')).toEqual({ created: 4, updated: 0, failed: 0, warned: 1 });
     expect(await recordOf('donation', 'OPG-1')).toMatchObject({ data: { donorName: 'Alpha Trust', amount: 100 } });
     expect(await recordOf('donation', 'OPG-2')).toBeNull();

@@ -325,6 +325,23 @@
 .migration__list li + li .admin__row {
   border-top: 1px solid var(--row-line);
 }
+/* A row of the migrations list: the link, and the Clone button of a done migration beside it. */
+.migration__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+}
+.migration__item .admin__row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.migration__list li + li.migration__item {
+  border-top: 1px solid var(--row-line);
+}
+.migration__list li + li.migration__item .admin__row {
+  border-top: 0;
+}
 .migration__list .admin__label strong {
   overflow: hidden;
   text-overflow: ellipsis;

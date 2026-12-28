@@ -95,12 +95,23 @@ function reports(parts: string[], params: Params, named: Named): Crumb[] {
   return directoryTrail({ label: t('ui.nav.reports'), href: '/reports' }, named['reportGroup'] ? { label: named['reportGroup'], href: '/reports' } : null, rest);
 }
 
-/** The money page, then an account's Statement or Reconcile (the account's name once the screen has it), or the Trial balance. */
+/**
+ * The money page, then an account's Statement or Reconcile (the account's name once the screen has it), or the Trial balance.
+ * The Journal stands alone; a ledger account goes Trial balance, then its name (or code until the screen has it).
+ */
 function accounts(parts: string[], named: Named): Crumb[] {
   const [, key, screen] = parts;
   if (!key) return directoryTrail({ label: t('ui.money.title') }, null, []);
   const home = { label: t('ui.money.title'), href: '/accounts' };
   if (key === 'trial-balance') return directoryTrail(home, null, [{ label: t('ui.crumbs.trialBalance') }]);
+  if (key === 'journal') return directoryTrail(home, null, [{ label: t('ui.crumbs.journal') }]);
+  if (key === 'ledger') {
+    const code = screen;
+    return directoryTrail(home, null, [
+      { label: t('ui.crumbs.trialBalance'), href: '/accounts/trial-balance' },
+      { label: named['ledgerAccount'] ?? code ?? '' },
+    ]);
+  }
   const rest: TrailStep[] = [{ label: named['account'] ?? key, href: `/accounts/${encodeURIComponent(key)}/statement` }];
   if (screen === 'reconcile') rest.push({ label: t('ui.crumbs.reconcile') });
   else rest.push({ label: t('ui.crumbs.statement') });

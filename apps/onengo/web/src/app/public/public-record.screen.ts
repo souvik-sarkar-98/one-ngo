@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import type { FormValues } from '../core/records/record/forms';
 import { t } from '../core/i18n/i18n';
@@ -8,6 +8,8 @@ import { TranslatePipe } from '../services/i18n';
 import { CfForm } from '../ui/cf-form';
 import { publicControls, type PublicField } from './public-fields';
 import { PUBLIC_STYLES, paintPublic } from './public-look';
+import { PublicSteps } from './public-steps';
+import { fieldsOfStage, visibleStages, type PublicStage } from './public-stages';
 import { Btn } from '@onengo/web-kit';
 
 interface Submission {
@@ -19,6 +21,7 @@ interface Submission {
   edit: boolean;
   delete: boolean;
   fields: PublicField[];
+  steps?: PublicStage[];
   values?: Record<string, unknown>;
   display: Record<string, string>;
 }
@@ -26,7 +29,7 @@ interface Submission {
 /** One submission opened with its secret link. Edit and delete render only when the response allows them. */
 @Component({
   selector: 'app-public-record-screen',
-  imports: [Btn, CfForm, TranslatePipe],
+  imports: [Btn, CfForm, PublicSteps, TranslatePipe],
   styles: PUBLIC_STYLES,
   template: `
     <header class="pub__band">
@@ -39,19 +42,33 @@ interface Submission {
         <section class="pub__card">
           @if (submission.number) { <h1 class="pub__title">{{ submission.number }}</h1> }
           @if (submission.statusLabel) { <p class="pub__meta">{{ submission.statusLabel }}</p> }
-          @if (editing()) {
+          @if (editing() && submission.steps?.length) {
+            <app-public-steps mode="edit" [steps]="submission.steps!" [fields]="submission.fields" [values]="values()" [errors]="errors()" [busy]="busy()" (valuesChange)="values.set($event)" (submitted)="save()" (cancelled)="editing.set(false)" />
+          } @else if (editing()) {
             <cf-form [fields]="controls()" [values]="values()" [errors]="errors()" (valuesChange)="values.set($event)" />
             <div class="pub__actions">
               <button appBtn="primary" type="button" [disabled]="busy()" (click)="save()">{{ 'ui.public.save' | t }}</button>
               <button appBtn type="button" (click)="editing.set(false)">{{ 'ui.common.cancel' | t }}</button>
             </div>
           } @else {
-            <dl class="pub__dl">
-              @for (field of submission.fields; track field.key) {
-                <dt>{{ field.label }}</dt>
-                <dd>{{ submission.display[field.key] }}</dd>
+            @if (groups().length) {
+              @for (group of groups(); track group.key) {
+                <h2 class="pub__group">{{ group.label }}</h2>
+                <dl class="pub__dl">
+                  @for (field of group.fields; track field.key) {
+                    <dt>{{ field.label }}</dt>
+                    <dd>{{ submission.display[field.key] }}</dd>
+                  }
+                </dl>
               }
-            </dl>
+            } @else {
+              <dl class="pub__dl">
+                @for (field of submission.fields; track field.key) {
+                  <dt>{{ field.label }}</dt>
+                  <dd>{{ submission.display[field.key] }}</dd>
+                }
+              </dl>
+            }
             @if (submission.edit || submission.delete) {
               <div class="pub__actions">
                 @if (submission.edit) { <button appBtn="primary" type="button" (click)="editing.set(true)">{{ 'ui.common.edit' | t }}</button> }
@@ -89,6 +106,13 @@ export class PublicRecordScreen {
   readonly deleted = signal(false);
 
   readonly controls = () => publicControls(this.page()?.fields ?? []);
+  /** The stored answers grouped under their stage headings; stages hidden by what was stored are left out. Empty when the form has no stages. */
+  readonly groups = computed(() => {
+    const page = this.page();
+    if (!page?.steps?.length) return [];
+    const stages = page.values ? visibleStages(page.steps, page.values as FormValues) : page.steps;
+    return stages.map((s) => ({ key: s.key, label: s.label, fields: fieldsOfStage(s, page.fields) }));
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => paintPublic(null));
@@ -103,12 +127,14 @@ export class PublicRecordScreen {
     if (!submission || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
+    this.errors.set({});
     try {
       const next = await this.api.patch<Submission>(`/api/public/records/${encodeURIComponent(this.token())}`, { values: this.values(), expectedVersion: submission.version });
       this.apply(next);
       this.editing.set(false);
     } catch (e) {
       this.error.set(e instanceof ApiError ? e.message : t('ui.common.somethingWentWrong'));
+      this.errors.set(e instanceof ApiError ? Object.fromEntries(e.issues.filter((i) => i.path.replace(/^\//, '')).map((i) => [i.path.replace(/^\//, ''), i.message])) : {});
     } finally {
       this.busy.set(false);
     }

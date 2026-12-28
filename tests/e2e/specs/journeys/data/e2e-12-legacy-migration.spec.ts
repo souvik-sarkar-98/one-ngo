@@ -20,7 +20,7 @@ import { signIn } from '../../../src/sign-in.js';
  * a re-run, deleting the source data, and the people permission.
  *
  * Setup goes through the API (profile, files, mappings); the screens are used for what the
- * administrator sees: the Check warnings and problem, the run, the people list, the record, the
+ * administrator sees: the Check CSV of problems and warnings, the run, the people list, the record, the
  * delete button, and the Map step's groups: People refused to someone without `data:migrate:people`,
  * and two files linked to one record type saved as one mapping each.
  * Needs the same stack as e2e-05 (web on APP_BASE_URL, API on API_BASE_URL, fixture mailbox).
@@ -170,16 +170,19 @@ test.describe.serial('FT-E2E-12 Legacy data migration', () => {
     expect(ordered.sources[0]!.kind).toBe('people');
   });
 
-  test('FT-MIG-902 Check shows two warnings and one blocking problem, and fixing the file clears the problem', { tag: tags }, async () => {
+  test('FT-MIG-902 Check puts two warnings and one blocking problem in the CSV, and fixing the file clears the problem', { tag: tags }, async () => {
     await page.goto(`/admin/migration/${profileId}/check`);
     await page.getByRole('button', { name: ui.checkNow, exact: true }).click();
-    // Problems are a CSV to download, not a list on the page.
+    // Problems and warnings are a CSV to download, not a list on the page.
     await expect(page.getByRole('button', { name: ui.downloadProblems }).first()).toBeVisible();
     const problems = await admin.get(`/api/migrations/${profileId}/problems.csv`);
     expect(problems.status()).toBe(200);
-    expect(await problems.text()).toContain('Email is not a valid address');
-    await expect(page.getByText(ui.unresolved, { exact: true })).toBeVisible();
-    await expect(page.getByText(ui.missingFiles, { exact: true })).toBeVisible();
+    const listed = await problems.text();
+    expect(listed).toContain('Email is not a valid address');
+    expect(listed).toContain("legacy id 'U-404'");
+    expect(listed).toContain('photos/ghost.png');
+    await expect(page.getByText(ui.unresolved, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(ui.missingFiles, { exact: true })).toHaveCount(0);
 
     const checked = await view(admin, profileId);
     expect(checked.check!.invalid).toBe(1);
@@ -205,7 +208,14 @@ test.describe.serial('FT-E2E-12 Legacy data migration', () => {
 
     await page.goto(`/admin/migration/${profileId}/check`);
     await page.getByRole('button', { name: ui.checkNow, exact: true }).click();
-    await expect(page.getByRole('button', { name: ui.downloadProblems })).toHaveCount(0);
+    // The email problem is gone. The two warnings stay, so the CSV is still there and the page still does not list them.
+    await expect(page.getByRole('button', { name: ui.downloadProblems }).first()).toBeVisible();
+    const fixedCsv = await (await admin.get(`/api/migrations/${profileId}/problems.csv`)).text();
+    expect(fixedCsv).not.toContain('Email is not a valid address');
+    expect(fixedCsv).toContain("legacy id 'U-404'");
+    expect(fixedCsv).toContain('photos/ghost.png');
+    await expect(page.getByText(ui.unresolved, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(ui.missingFiles, { exact: true })).toHaveCount(0);
     const fixed = await view(admin, profileId);
     expect(fixed.check!.invalid).toBe(0);
     expect(fixed.check!.warnings.map((w) => w.kind).sort()).toEqual(['missing-attachments', 'unresolved-legacy-users']);

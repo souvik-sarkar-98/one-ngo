@@ -1,6 +1,7 @@
 import { validationFailed, type FieldIssue } from '@onengo/kernel/errors';
 import type { Tx } from '../../../domain/ports/transaction.js';
 import type { SaveContext } from './context.js';
+import { whyNotEditable } from './locked-reason.js';
 import { evalTest, sameFieldValue, scope } from './scope.js';
 
 /**
@@ -20,7 +21,8 @@ export async function conditions(_tx: Tx, s: SaveContext): Promise<void> {
     const f = fields.get(k)!;
     if (!f.editableWhen || sameFieldValue(previous?.[k], patch[k])) continue;
     if (!evalTest(f.editableWhen, storedScope, `field ${k}`)) {
-      issues.push({ path: `/${k}`, message: 'cannot be changed now' });
+      const why = whyNotEditable(f, type, previous ?? {}, { workflows: s.loaded.workflows, typeOf: (key) => s.loaded.typeOf(key) });
+      issues.push({ path: `/${k}`, message: `cannot be changed now: ${why}` });
     }
   }
   if (issues.length) throw validationFailed('Some fields cannot be changed now.', issues);

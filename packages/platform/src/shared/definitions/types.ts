@@ -58,6 +58,27 @@ export interface RollupDef {
   where?: string;
 }
 
+/** Settings every dynamic option source shares. */
+type ChoicesLookupCommon = {
+  /** The form lets the person type to narrow the options; the server filters by label. */
+  searchable?: boolean;
+  /** How long the server keeps an answer: default 86400 (a day), 0 for never, at most 604800. Saving always asks live. */
+  cacheSeconds?: number;
+};
+
+/**
+ * Where a choice field gets its options from. `connector`: an http connector in lookup mode, sent the record's
+ * `inputs`; `itemsPath` is the dot path to the array in the JSON answer (omit it when the answer is the array)
+ * and `value`/`label` are dot paths inside each item. `dataFeed`: a published data feed, `filters` maps a feed
+ * field to the record field whose value filters it; `value`/`label` are paths into the feed's items
+ * (records feed `{id, number, status, ...values}`, json feed the item itself, content feed `{key, label, text}`).
+ */
+export type ChoicesLookup = ChoicesLookupCommon &
+  (
+    | { source: 'connector'; connector: string; inputs: string[]; itemsPath?: string; value: string; label: string }
+    | { source: 'dataFeed'; feed: string; filters?: Record<string, string>; value: string; label: string }
+  );
+
 export interface FieldDef {
   key: string;
   label: string;
@@ -81,6 +102,12 @@ export interface FieldDef {
    * account's own key (what a payment step's `accountFrom` needs). Record types allow `moneyAccounts` only.
    */
   choicesFrom?: 'moneyAccounts' | 'upiAccounts';
+  /**
+   * A choice field whose options are fetched by the server from an http lookup connector or a data feed,
+   * as the form is filled in and again when the record is saved. Only on `choice` fields of record types,
+   * and exclusive with `choices` and `choicesFrom`.
+   */
+  choicesLookup?: ChoicesLookup;
   referenceType?: string;
   min?: number;
   max?: number;
@@ -223,7 +250,13 @@ export interface ListViewDef {
     presets?: { param: string; field: string }[];
     chips?: string[];
   };
-  edit?: { fields?: string[]; chips?: string[]; columns?: 1 | 2 | 3; fullWidth?: string[] };
+  edit?: {
+    fields?: string[];
+    steps?: { key: string; label: string; fields: string[]; visibleWhen?: string }[];
+    chips?: string[];
+    columns?: 1 | 2 | 3;
+    fullWidth?: string[];
+  };
 }
 
 /** Search of existing records. Present means the search is on. */
@@ -250,6 +283,8 @@ export interface PublicAccessDef {
   delete?: boolean;
   /** Fields the public form shows and accepts. */
   fields?: string[];
+  /** Stages of the public form, reused by the edit link. When set, `fields` is the union of the stage fields. */
+  steps?: { key: string; label: string; fields: string[]; visibleWhen?: string }[];
   /** Shown when a submit does not issue a link. */
   thanks?: string;
   catalogue?: PublicCatalogueDef;
@@ -646,6 +681,11 @@ export interface ReportLedgerDataset {
   funds?: string[];
   /** Expression for the date the balances are taken to. Default today. */
   asOf?: string;
+  /**
+   * Expression for the first date of a period. With it each row is what moved between this date and `asOf`
+   * (income and expenditure for a period); without it each row is the balance on `asOf`.
+   */
+  from?: string;
 }
 
 export type ReportDataset = ReportQueryDataset | ReportAggregateDataset | ReportLedgerDataset;

@@ -30,6 +30,18 @@ export async function migrationRoutes(api: FastifyInstance, { deps }: { deps: Ht
   /** { name } */
   api.post<{ Body: { name?: unknown } }>('/api/migrations', async (req, reply) => reply.status(201).send(await m.create(contextOf(req), req.body ?? {})));
   api.get<{ Params: { id: string } }>('/api/migrations/:id', async (req) => m.get(contextOf(req), req.params.id));
+  /** { name } renames a migration that is not running or done. Answers the profile view. */
+  api.patch<{ Params: MigrationParams; Body: { name?: unknown } | null }>('/api/migrations/:id', { schema: { params: migrationParams } }, async (req) =>
+    m.rename(contextOf(req), req.params.id, req.body ?? {}),
+  );
+  /**
+   * Copies a done migration into a new draft: the same files, mappings, order and attachments, and no check, books or
+   * run. Optional { name } (default "<name> (Copy)"). 409 unless the migration is done and its files are not purged.
+   * 403 unless the caller may import the record types and people its files map to, as checking and running need.
+   */
+  api.post<{ Params: MigrationParams; Body: { name?: unknown } | null }>('/api/migrations/:id/clone', { schema: { params: migrationParams } }, async (req, reply) =>
+    reply.status(201).send(await m.clone(contextOf(req), req.params.id, req.body ?? {})),
+  );
 
   /** One CSV of any columns, sent as the request body like a file upload; its name travels URI-encoded in `x-file-name`. */
   api.register(async (scope) => {
@@ -100,7 +112,7 @@ export async function migrationRoutes(api: FastifyInstance, { deps }: { deps: Ht
   /** Deletes the source CSVs, column samples and failed-row cells; refused while running. Answers the profile view with `purgedAt`. */
   api.post<{ Params: MigrationParams }>('/api/migrations/:id/purge', { schema: { params: migrationParams } }, async (req) => m.purge(contextOf(req), req.params.id));
 
-  /** The problems of the saved check as CSV (file, row, column, problem); `?sourceId=` limits it to one file. Audited. */
+  /** The problems of the saved check as CSV (file, row, column, severity, message); `?sourceId=` limits it to one file. Audited. */
   api.get<{ Params: MigrationParams; Querystring: { sourceId?: string } }>('/api/migrations/:id/problems.csv', { schema: { params: migrationParams } }, async (req, reply) => {
     const out = await m.problemsCsv(contextOf(req), req.params.id, req.query.sourceId);
     return reply.type('text/csv; charset=utf-8').header('content-disposition', attachment(out.name)).header('x-content-type-options', 'nosniff').send(out.csv);

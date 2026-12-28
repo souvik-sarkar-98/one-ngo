@@ -21,7 +21,7 @@ import { csvTable, parseDate, problemsOf, readCell, type CellProblem, type CsvRo
 import { applyBooks, hasBooks, readBooks, type BooksInput, type BooksResult } from './books.js';
 import { checkOrder, columnsUsedBy, deriveOrder, isPeople, MAX_SOURCES, peopleOf, placeholders, readSourceMapping, renderTemplate, stateOf, targetsOf, transformValue, type MigrationTarget, type OrderedSource, type PeopleMapping, type RecordsMapping, type SourceMapping, type TypesByKey } from './mapping.js';
 import { CANNOT_ADD, LINKED_ELSEWHERE, readPersonRow, shown, type ParsedPerson, type ParsedSupplement, type PersonEnv, type PersonProblem, type RoleRule } from './people.js';
-import { problemsCsvText, withoutHeldValue } from './problems-csv.js';
+import { problemsCsvText, warningLines, withoutHeldValue } from './problems-csv.js';
 import { primaryStates, typeGuards } from './guards.js';
 import type { ImportHistory } from '../../runtime/records/save/context.js';
 import type { PlannedPosting } from '../../runtime/records/save/effects.js';
@@ -62,6 +62,10 @@ export const MIGRATE_PEOPLE = 'data:migrate:people';
 export const MIGRATE_STATE = 'data:migrate:state';
 const MEMBERS_MANAGE = 'members:manage';
 const PURGE_AFTER_DONE = 'The migration data can be deleted once the migration is marked Done.';
+const RENAME_AFTER_DONE = 'A migration that is marked Done cannot be renamed.';
+const CLONE_AFTER_DONE = 'Only a migration that is marked Done can be cloned.';
+const CLONE_PURGED = 'Cannot clone this migration because its files have been deleted.';
+const COPY_SUFFIX = ' (Copy)';
 const DONE_READ_ONLY = 'This migration is done, so its files, mappings and order are read-only. Start a new migration to load more.';
 
 /** Runs `attempt`, again when a script ran out of time (see SCRIPT_ATTEMPTS); any other failure, and the last attempt's, is thrown. */
@@ -129,6 +133,8 @@ export interface MigrationCheck {
   problems: MigrationProblem[];
   /** Up to `PROBLEMS_STORED` problems, for the problems CSV. Kept with the check but never sent in the profile view. Missing in older checks. */
   allProblems?: MigrationProblem[];
+  /** Up to `PROBLEMS_STORED` warning lines, for the same CSV. Kept with the check but never sent in the profile view. Missing in older checks, which fall back to the warning samples. */
+  allWarnings?: MigrationProblem[];
   /** Missing in checks stored before warnings existed; read as empty. */
   warnings: MigrationWarning[];
   checkedAt: string;
@@ -156,6 +162,8 @@ export interface ProfileSummary {
   name: string;
   status: ProfileStatus;
   files: number;
+  /** When the migration's files were deleted by a purge; null while they are stored. A purged migration cannot be cloned. */
+  purgedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -318,6 +326,121 @@ export class MigrationService {
     return this.view(ctx, row);
   }
 
+  /**
+   * Starts a new draft migration from a done one, to load the same files again. The copy has the original's
+   * files, mappings, file order and attachments, but no check, books, warnings, problems or run history. Each
+   * file and attachment is written again under its own id, so purging, replacing or removing a file of one
+   * migration never touches the other. The original is not changed beyond an audit entry.
+   *
+   * Refused (409) unless the original is done, and while its files are purged: the copy would be a shell that
+   * cannot be checked or run. Refused (403) unless the caller may import each record type the files map to and,
+   * for a people file, may add people. The copy is named `<name> (Copy)` unless `input.name` names it.
+   */
+  async clone(ctx: TenantContext, id: string, input: { name?: unknown } = {}): Promise<ProfileView> {
+    const original = await this.load(ctx, id);
+    if (original.status !== 'done') throw conflict(CLONE_AFTER_DONE);
+    const name = this.cloneName(original.name, input?.name);
+
+    const gone = () => conflict(CLONE_PURGED);
+    const read = (tx: Tx) => Promise.all([this.store.sources(tx, original.id), this.store.attachmentList(tx, original.id)]);
+    if (original.purged_at) throw gone();
+    const [sources, attachments] = await this.tm.withTenant(ctx.tenantId, read, { readOnly: true });
+    // The copy keeps the mappings, so its owner must be allowed what mapping, checking and running them need.
+    // The check and the run demand the same again, since permissions can change before they happen.
+    for (const s of sources) {
+      if (peopleOf(s.mapping)) demandPeople(ctx);
+      for (const t of targetsOf(s.mapping)) demandTarget(ctx, t);
+    }
+    if (sources.some((s) => s.purged_at)) throw gone();
+
+    // The bytes are copied first, outside the transaction; a copy that does not get linked is deleted again.
+    const copied: string[] = [];
+    const copy = async (fileId: string): Promise<{ id: string; size: number }> => {
+      try {
+        const file = await this.files.copy(ctx, fileId);
+        copied.push(file.id);
+        return file;
+      } catch (e) {
+        // A stored file that is no longer there (or whose bytes are) is as good as purged.
+        // The file row (a PlatformError) or the store (an InfrastructureError, or the disk) says it is not there.
+        const code = (e as { code?: unknown } | null)?.code;
+        if (code === 'not_found' || code === 'ENOENT') throw gone();
+        throw e;
+      }
+    };
+    try {
+      const sourceFiles = new Map<string, string>();
+      for (const s of sources) sourceFiles.set(s.id, (await copy(s.file_id)).id);
+      const attachmentFiles: { path: string; fileId: string; size: number }[] = [];
+      for (const a of attachments) {
+        const file = await copy(a.fileId);
+        attachmentFiles.push({ path: a.path, fileId: file.id, size: file.size });
+      }
+
+      const created = await this.tm.withTenant(ctx.tenantId, async (tx) => {
+        // The original may have been purged while its files were copied; the lock makes this check final.
+        const locked = await this.store.lockProfile(tx, original.id);
+        if (!locked) throw notFound('Migration not found.');
+        if (locked.status !== 'done') throw conflict(CLONE_AFTER_DONE);
+        if (locked.purged_at) throw gone();
+        const [now, nowAttachments] = await read(tx);
+        if (now.some((s) => s.purged_at) || now.length !== sources.length || now.some((s, i) => s.id !== sources[i]!.id)) throw gone();
+        if (nowAttachments.length !== attachments.length) throw gone();
+
+        const profile = await this.store.addProfile(tx, { name, createdBy: ctx.actor.id });
+        // `sources` is in load order and the store appends, so the copy keeps the order.
+        for (const s of sources) {
+          const added = await this.store.addSource(tx, { profileId: profile.id, fileId: sourceFiles.get(s.id)!, fileName: s.file_name, columns: s.columns, rowCount: s.row_count });
+          if (!added) throw duplicateFile(s.file_name);
+          if (s.mapping) await this.store.saveMapping(tx, profile.id, added.id, s.mapping);
+        }
+        for (const a of attachmentFiles) {
+          if (!(await this.store.addAttachment(tx, { profileId: profile.id, path: a.path, fileId: a.fileId, size: a.size, uploadedBy: ctx.actor.id }))) throw duplicatePath(a.path);
+        }
+        await this.audit.audit(tx, {
+          actorId: ctx.actor.id,
+          action: 'migration.cloned',
+          entity: 'migration',
+          entityId: profile.id,
+          after: { name, from: original.id, files: sources.length, attachments: attachmentFiles.length },
+        });
+        return profile;
+      });
+      return await this.view(ctx, created);
+    } catch (e) {
+      await this.discard(ctx.tenantId, copied);
+      throw e;
+    }
+  }
+
+  /**
+   * Gives a migration a new name. The name is a label only: the files, mappings, check, books and run stay as they
+   * are, so this is allowed in any state but running and done. A done migration keeps its name with its record.
+   */
+  async rename(ctx: TenantContext, id: string, input: { name?: unknown } = {}): Promise<ProfileView> {
+    const name = typeof input?.name === 'string' ? input.name.trim() : '';
+    if (!name || name.length > 120) throw validationFailed('Name the migration (at most 120 characters).', [{ path: '/name', message: 'is required' }]);
+    const profile = await this.load(ctx, id);
+    if (profile.status === 'running') throw conflict('This migration is running. Wait for it to finish or cancel it.');
+    if (profile.status === 'done') throw conflict(RENAME_AFTER_DONE);
+    await this.tm.withTenant(ctx.tenantId, async (tx) => {
+      const locked = await this.store.lockProfile(tx, profile.id);
+      if (!locked) throw notFound('Migration not found.');
+      if (locked.status === 'running') throw conflict('This migration is running. Wait for it to finish or cancel it.');
+      if (locked.status === 'done') throw conflict(RENAME_AFTER_DONE);
+      await this.store.rename(tx, profile.id, name);
+      await this.audit.audit(tx, { actorId: ctx.actor.id, action: 'migration.renamed', entity: 'migration', entityId: profile.id, after: { from: locked.name, name } });
+    });
+    return this.get(ctx, profile.id);
+  }
+
+  private cloneName(original: string, asked: unknown): string {
+    if (asked === undefined || asked === null || asked === '') return `${original.slice(0, 120 - COPY_SUFFIX.length)}${COPY_SUFFIX}`;
+    const name = typeof asked === 'string' ? asked.trim() : '';
+    if (!name || name.length > 120) throw validationFailed('Name the migration (at most 120 characters).', [{ path: '/name', message: 'is required' }]);
+    return name;
+  }
+
   async list(ctx: TenantContext): Promise<{ items: ProfileSummary[] }> {
     demand(ctx.actor, MIGRATE);
     return this.tm.withTenant(
@@ -327,7 +450,7 @@ export class MigrationService {
         const items: ProfileSummary[] = [];
         for (const r of rows) {
           const sources = await this.store.sources(tx, r.id);
-          items.push({ id: r.id, name: r.name, status: r.status, files: sources.length, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) });
+          items.push({ id: r.id, name: r.name, status: r.status, files: sources.length, purgedAt: r.purged_at ? iso(r.purged_at) : null, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) });
         }
         return { items };
       },
@@ -788,7 +911,10 @@ export class MigrationService {
           const w = warned.get('script-effects-suppressed') ?? { kind: 'script-effects-suppressed', sourceId: source.id, fileName: source.file_name, count: 0, samples: [] };
           warned.set(w.kind, w);
           w.count++;
-          if (w.samples.length < WARNING_SAMPLES && !w.samples.includes(message)) w.samples.push(message);
+          if (w.samples.length < WARNING_SAMPLES && !w.samples.includes(message)) {
+            w.samples.push(message);
+            addWarning(result, { row: 0, message, sourceId: source.id, fileName: source.file_name, severity: 'warning' });
+          }
         }
       }
       result.warnings.push(...warned.values());
@@ -870,7 +996,9 @@ export class MigrationService {
               rowProblems.push(...tag(problems));
               break;
             }
-            rowLeftOut.push({ target: t.key, sample: `Row ${r.row}: ${reasonOf(problems.map((x) => withValue(x, r.cells, at, hidden)))}` });
+            const noted = tag(problems);
+            rowLeftOut.push({ target: t.key, sample: `Row ${r.row}: ${reasonOf(noted)}` });
+            for (const p of noted) addWarning(result, { ...p, severity: 'warning' });
             continue;
           }
           rowUnresolved.push(...p.unresolved);
@@ -905,8 +1033,28 @@ export class MigrationService {
           w.count++;
           if (w.samples.length < WARNING_SAMPLES) w.samples.push(x.sample);
         }
-        for (const u of rowUnresolved) unresolved.set(u.column, (unresolved.get(u.column) ?? new Set<string>()).add(u.oldId));
-        for (const s of rowSkipped) missingSkipped.set(s.column, (missingSkipped.get(s.column) ?? new Set<string>()).add(s.name));
+        for (const u of rowUnresolved) {
+          unresolved.set(u.column, (unresolved.get(u.column) ?? new Set<string>()).add(u.oldId));
+          addWarning(result, {
+            row: r.row,
+            column: u.column,
+            message: `No person with legacy id '${u.oldId}' is in this migration or already here, so this field is left blank.`,
+            sourceId: source.id,
+            fileName: source.file_name,
+            severity: 'warning',
+          });
+        }
+        for (const s of rowSkipped) {
+          missingSkipped.set(s.column, (missingSkipped.get(s.column) ?? new Set<string>()).add(s.name));
+          addWarning(result, {
+            row: r.row,
+            column: s.column,
+            message: `The file '${s.name}' was not uploaded, so the record is saved without it.`,
+            sourceId: source.id,
+            fileName: source.file_name,
+            severity: 'warning',
+          });
+        }
         for (const a of rowAttached) if (!a.linked) toLinkBytes.set(a.fileId, a.size);
         counts.ready++;
         counts.creates += creates;
@@ -932,13 +1080,9 @@ export class MigrationService {
       const { used, quota } = await this.files.usageOf(ctx.tenantId);
       const bytes = [...toLinkBytes.values()].reduce((n, b) => n + b, 0);
       if (used > quota) {
-        result.warnings.push({
-          kind: 'storage-over-quota',
-          sourceId: null,
-          fileName: null,
-          count: toLinkBytes.size,
-          samples: [`${toLinkBytes.size} attachments (${bytes} bytes) are still to link; the organisation uses ${used} of ${quota} bytes of file storage, so new uploads are refused until files are removed`],
-        });
+        const message = `${toLinkBytes.size} attachments (${bytes} bytes) are still to link; the organisation uses ${used} of ${quota} bytes of file storage, so new uploads are refused until files are removed`;
+        result.warnings.push({ kind: 'storage-over-quota', sourceId: null, fileName: null, count: toLinkBytes.size, samples: [message] });
+        addWarning(result, { row: 0, message, sourceId: '', fileName: '', severity: 'warning' });
       }
     }
     return result;
@@ -1074,10 +1218,11 @@ export class MigrationService {
   }
 
   /**
-   * The problems the saved check found, one line each (file, row, column, problem), for fixing the files; every file, or one.
-   * A blank row is a problem with the whole file. Only what the check said is listed, never a cell of the file. The check
-   * may name the value a personal column held (an email, a name, a legacy id); the CSV says what is wrong and leaves that
-   * value out. The list is cut at `PROBLEMS_STORED`; a last line says so, because fixing these and checking again shows the rest.
+   * The problems and warnings the saved check found, one line each (file, row, column, severity, message), for fixing the files;
+   * every file, or one. A blank row is about the whole file. Only what the check said is listed, never a cell of the file.
+   * The check may name the value a personal column held (an email, a name, a legacy id); the CSV says what is wrong and
+   * leaves that value out. Each list is cut at `PROBLEMS_STORED`; a last line says so, because fixing these and checking
+   * again shows the rest. Warnings are the lines after the problems.
    */
   async problemsCsv(ctx: TenantContext, id: string, sourceId?: string): Promise<{ name: string; csv: string }> {
     const profile = await this.load(ctx, id);
@@ -1089,26 +1234,31 @@ export class MigrationService {
     const source = sourceId ? sources.find((s) => s.id === sourceId) : undefined;
     if (sourceId && !source) throw notFound('File not found.');
     const kept = check.allProblems ?? check.problems;
-    const found = source ? kept.filter((p) => p.sourceId === source.id) : kept;
+    const warningKept = check.allWarnings ?? warningLines(check.warnings ?? []);
+    const ofSource = (rows: readonly MigrationProblem[]) => (source ? rows.filter((p) => p.sourceId === source.id) : rows);
+    const found = ofSource(kept);
+    const foundWarnings = ofSource(warningKept);
     await this.tm.withTenant(ctx.tenantId, (tx) =>
       this.audit.audit(tx, {
         actorId: ctx.actor.id,
         action: 'migration.problems_downloaded',
         entity: 'migration',
         entityId: profile.id,
-        after: { ...(source ? { sourceId: source.id, fileName: source.file_name } : {}), problems: found.length },
+        after: { ...(source ? { sourceId: source.id, fileName: source.file_name } : {}), problems: found.length, warnings: foundWarnings.length },
       }),
     );
     const types = await this.types(ctx);
     const hiddenBySource = new Map(sources.map((s) => [s.id, s.mapping ? hiddenColumnsOf(s.mapping, s.columns, types) : new Set<string>()]));
-    const listed = found.map((p) => {
+    const listed = [...found, ...foundWarnings].map((p) => {
       if (!p.column || !hiddenBySource.get(p.sourceId)?.has(p.column)) return p;
       const message = withoutHeldValue(p.message);
       return message === p.message ? p : { ...p, message };
     });
-    const limit = check.allProblems ? PROBLEMS_STORED : PROBLEMS_SHOWN;
+    const full = !!(check.allProblems || check.allWarnings);
+    const limit = full ? PROBLEMS_STORED : PROBLEMS_SHOWN;
+    const cut = full ? (!!check.allProblems && kept.length >= PROBLEMS_STORED) || (!!check.allWarnings && warningKept.length >= PROBLEMS_STORED) : kept.length >= PROBLEMS_SHOWN;
     const base = source ? source.file_name.replace(/\.csv$/i, '') : profile.name;
-    return { name: `Problems - ${base}.csv`, csv: problemsCsvText((cells) => this.csv.csvLine(cells), listed, kept.length >= limit ? limit : null) };
+    return { name: `Check - ${base}.csv`, csv: problemsCsvText((cells) => this.csv.csvLine(cells), listed, cut ? limit : null) };
   }
 
   /** The file name of one of the profile's files, for the download. */
@@ -1495,7 +1645,13 @@ export class MigrationService {
     const oldIdsOfEmail = new Map<string, Set<string>>();
     const seenOldIds = new Set<string>();
     let alreadyMembers = 0;
-    const suspendedWithRoles: string[] = [];
+    const suspendedWithRoles: { oldId: string; row: number }[] = [];
+    // The row where each shared email got its second legacy id, so its CSV line points at that row.
+    const sharedAtRow = new Map<string, number>();
+    const rolesColumn = spec.roles && 'column' in spec.roles ? spec.roles.column : undefined;
+    // A CSV line about one row. The summaries below keep the counts; these say which row and column.
+    const rowLine = (row: number, message: string, column?: string) =>
+      addWarning(result, { row, ...(column ? { column } : {}), message, sourceId: source.id, fileName: source.file_name, severity: 'warning' });
     let position = 0;
     for (const r of rows) {
       onRow(++position);
@@ -1526,7 +1682,10 @@ export class MigrationService {
       planned.add(person.oldId);
       const isLinked = linked.has(person.oldId);
       const isMember = members.has(person.email);
-      if (isMember && !isLinked && !seenOldIds.has(person.oldId)) alreadyMembers++;
+      if (isMember && !isLinked && !seenOldIds.has(person.oldId)) {
+        alreadyMembers++;
+        rowLine(r.row, 'This email is already a member of this organisation, will be linked and not changed', spec.email);
+      }
       // Something already here, or an earlier row of this file, makes this row an update.
       const exists = isLinked || isMember || seenOldIds.has(person.oldId) || (oldIdsOfEmail.get(person.email)?.size ?? 0) > 0;
       if (exists) counts.updates++;
@@ -1534,17 +1693,23 @@ export class MigrationService {
       seenOldIds.add(person.oldId);
       const ids = oldIdsOfEmail.get(person.email) ?? new Set<string>();
       oldIdsOfEmail.set(person.email, ids);
+      const sizeBefore = ids.size;
       ids.add(person.oldId);
-      if (person.status === 'suspended' && person.roles.length) suspendedWithRoles.push(person.oldId);
+      if (sizeBefore === 1 && ids.size === 2) sharedAtRow.set(person.email, r.row);
+      if (person.status === 'suspended' && person.roles.length) suspendedWithRoles.push({ oldId: person.oldId, row: r.row });
     }
 
+    const sharedMessage = (ids: Set<string>) => `Legacy ids ${[...ids].slice(0, 4).join(', ')} share one email; they will be one person`;
+    const shared = [...oldIdsOfEmail.entries()].filter(([, ids]) => ids.size > 1);
     const warn = (kind: string, count: number, samples: string[]) => {
-      if (count > 0) result.warnings.push({ kind, sourceId: source.id, fileName: source.file_name, count, samples: samples.slice(0, WARNING_SAMPLES) });
+      if (count <= 0) return;
+      result.warnings.push({ kind, sourceId: source.id, fileName: source.file_name, count, samples: samples.slice(0, WARNING_SAMPLES) });
     };
     warn('already-members', alreadyMembers, [`${alreadyMembers} already members of this organisation, will be linked and not changed`]);
-    const shared = [...oldIdsOfEmail.values()].filter((ids) => ids.size > 1);
-    warn('duplicate-email', shared.length, shared.map((ids) => `Legacy ids ${[...ids].slice(0, 4).join(', ')} share one email; they will be one person`));
-    warn('roles-skipped-suspended', suspendedWithRoles.length, suspendedWithRoles.map((id) => `Legacy id ${id} is suspended, so its roles are skipped`));
+    warn('duplicate-email', shared.length, shared.map(([, ids]) => sharedMessage(ids)));
+    warn('roles-skipped-suspended', suspendedWithRoles.length, suspendedWithRoles.map((s) => `Legacy id ${s.oldId} is suspended, so its roles are skipped`));
+    for (const [email, ids] of shared) rowLine(sharedAtRow.get(email) ?? 0, sharedMessage(ids), spec.email);
+    for (const s of suspendedWithRoles) rowLine(s.row, `Legacy id ${s.oldId} is suspended, so its roles are skipped`, rolesColumn);
     return counts;
   }
   /** One target's record data from a row, with what could not be read. */
@@ -2001,8 +2166,8 @@ function pendingOf(row: Pick<ProfileRow, 'check_result'>): string | null {
 function checkResultOf(row: Pick<ProfileRow, 'check_result'>): MigrationCheck | null {
   const c = row.check_result;
   if (!c || 'pending' in c) return null;
-  // The long problem list is for the problems CSV only; the view keeps the first few.
-  const { allProblems: _forCsv, ...view } = c;
+  // The long problem and warning lists are for the CSV only; the view keeps the first problems and the warning summaries.
+  const { allProblems: _forCsv, allWarnings: _warningsForCsv, ...view } = c;
   return { ...view, warnings: c.warnings ?? [] };
 }
 
@@ -2011,6 +2176,12 @@ function addProblem(result: MigrationCheck, problem: MigrationProblem): void {
   if (result.problems.length < PROBLEMS_SHOWN) result.problems.push(problem);
   const all = (result.allProblems ??= []);
   if (all.length < PROBLEMS_STORED) all.push(problem);
+}
+
+/** A warning line for the CSV. It never blocks the run, and it is not one of the problems the view lists. */
+function addWarning(result: MigrationCheck, problem: MigrationProblem): void {
+  const all = (result.allWarnings ??= []);
+  if (all.length < PROBLEMS_STORED) all.push({ ...problem, severity: 'warning' });
 }
 
 function assertReadable(sources: readonly SourceRow[]): void {

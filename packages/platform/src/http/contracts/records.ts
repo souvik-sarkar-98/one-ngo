@@ -165,6 +165,36 @@ export const aggregateRequest = schemaOf<AggregateRequestBody>({
   },
 });
 
+/**
+ * The options of a choice field that takes them from a lookup, for the record as filled in so far.
+ * `record` holds the values of the fields the options depend on; `recordId` (when editing) adds
+ * what the stored record holds for the rest. `q` narrows a searchable field by label.
+ */
+export interface FieldOptionsRequest {
+  field: string;
+  record: Values;
+  recordId?: string;
+  q?: string;
+}
+
+export const fieldOptionsRequest = schemaOf<FieldOptionsRequest>({
+  type: 'object',
+  required: ['field', 'record'],
+  additionalProperties: false,
+  properties: {
+    field: { type: 'string', minLength: 1, maxLength: 63 },
+    record: values,
+    recordId: { type: 'string', nullable: true, maxLength: 64 },
+    q: { type: 'string', nullable: true, maxLength: 200 },
+  },
+});
+
+/** The options offered, or none and why the source could not be reached. */
+export interface FieldOptionsResponse {
+  options: { value: string; label: string }[];
+  unavailable?: string;
+}
+
 export type BulkOperationRequest =
   | { type: 'edit'; values: Values }
   | { type: 'step'; step: string; data?: Values }

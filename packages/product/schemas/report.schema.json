@@ -111,7 +111,8 @@
           },
           "accounts": { "type": "array", "maxItems": 20, "items": { "type": "string" }, "description": "Ledger account codes" },
           "funds": { "type": "array", "maxItems": 20, "items": { "type": "string" }, "description": "Fund codes" },
-          "asOf": { "type": "string", "description": "Date the balances are taken to, as an expression. Default today" }
+          "asOf": { "type": "string", "description": "Date the balances are taken to, as an expression. Default today" },
+          "from": { "type": "string", "description": "First date of a period, as an expression. With it each row is what moved from this date up to asOf, for income and expenditure; without it each row is the balance on asOf" }
         }
       }
     },

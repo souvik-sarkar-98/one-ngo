@@ -59,7 +59,37 @@ import { MigrationStore } from './migration-store';
           <span [class]="'badge ' + tone(p.status)">{{ 'ui.admin.migration.status.' + p.status | t }}</span>
           <span>{{ 'ui.admin.migration.fileCount' | t: { count: p.sources.length } }}</span>
           <span>{{ 'ui.admin.migration.updatedOn' | t: { date: p.updatedAt.slice(0, 10) } }}</span>
+          @if (store.renameable(p)) {
+            <button appBtn size="sm" type="button" [disabled]="s.busy" (click)="store.openRename()">{{ 'ui.admin.migration.rename.button' | t }}</button>
+          }
+          @if (p.status === 'done') {
+            <button appBtn size="sm" type="button" [disabled]="s.busy || !store.cloneable(p)" [title]="(store.cloneable(p) ? 'ui.admin.migration.clone.hint' : 'ui.admin.migration.clone.purged') | t" (click)="store.clone(p.id)">{{ 'ui.admin.migration.clone.button' | t }}</button>
+            @if (!store.cloneable(p)) {
+              <span>{{ 'ui.admin.migration.clone.purged' | t }}</span>
+            }
+          }
         </div>
+        @if (store.renaming()) {
+          <div class="migration__shade" data-dialog-shade role="presentation">
+            <div class="card migration__dialog" appDialog role="dialog" aria-labelledby="migration-rename-title" (escape)="store.closeRename()">
+              <h2 id="migration-rename-title">{{ 'ui.admin.migration.rename.title' | t }}</h2>
+              <p>{{ 'ui.admin.migration.rename.hint' | t }}</p>
+              @if (s.error) {
+                <div class="notice error" role="alert">{{ s.error }}</div>
+              }
+              <form class="migration__dialog-form" (submit)="$event.preventDefault(); store.rename()">
+                <label class="migration__field">
+                  <span>{{ 'ui.admin.migration.name' | t }}</span>
+                  <input type="text" maxlength="120" autofocus [value]="store.renameName()" (input)="store.renameName.set($any($event.target).value)" />
+                </label>
+                <div class="migration__dialog-actions">
+                  <button appBtn type="button" (click)="store.closeRename()">{{ 'ui.common.cancel' | t }}</button>
+                  <button appBtn="primary" type="submit" [disabled]="s.busy">{{ 'ui.common.save' | t }}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        }
         <ol class="migration__steps">
           @for (step of steps; track step; let i = $index) {
             <li [class.migration__done]="store.done().has(step)">
@@ -409,11 +439,6 @@ import { MigrationStore } from './migration-store';
                                 <span class="migration__hint" [id]="'link-' + src.id">{{ l.refusal | t }}</span>
                               }
                             </span>
-                            @if (l.linked && g.key !== store.peopleGroup) {
-                              <button type="button" class="migration__link migration__file-link" [attr.aria-expanded]="isOpen(src.id)" [attr.aria-controls]="'file-fields-' + src.id" (click)="toggleFile(src.id)">
-                                {{ 'ui.admin.migration.group.moreOptions' | t }}
-                              </button>
-                            }
                           </label>
                           @if (l.linked && g.key === store.peopleGroup && !store.peopleReady(src.id)) {
                             <div class="migration__strip">
@@ -422,7 +447,7 @@ import { MigrationStore } from './migration-store';
                           }
                           @if (l.linked && g.key !== store.peopleGroup) {
                             @let tg = store.targetIn(src.id);
-                            @if (tg && isOpen(src.id)) {
+                            @if (tg) {
                               <div class="migration__strip" [id]="'file-fields-' + src.id">
                                 <label class="migration__field">
                                   <span>{{ 'ui.admin.migration.oldId' | t }}</span>
@@ -911,13 +936,15 @@ import { MigrationStore } from './migration-store';
                 <label class="migration__field migration__cutover">
                   <span>{{ 'ui.admin.migration.cutover' | t }}</span>
                   <app-date-input [placeholder]="'ui.placeholder.selectDate' | t" [value]="b.cutoverDate ?? ''" (valueChange)="store.setCutover($event)" />
+                  <span class="migration__hint">{{ 'ui.admin.migration.cutover.hint' | t }}</span>
                 </label>
                 <h3 class="migration__section">{{ 'ui.admin.migration.lines' | t }}</h3>
+                <p class="migration__hint">{{ 'ui.admin.migration.lines.hint' | t }}</p>
                 @for (l of b.lines ?? []; track $index; let i = $index) {
                   <div class="migration__line">
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.account' | t }}</span><input [placeholder]="'ui.placeholder.enterAccountCode' | t" type="text" [value]="l.accountCode" (input)="store.setLine(i, 'accountCode', $any($event.target).value)" /></label>
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.debit' | t }}</span><input [placeholder]="'ui.placeholder.enterAmount' | t" type="text" inputmode="decimal" [value]="l.debit ?? ''" (input)="store.setLine(i, 'debit', $any($event.target).value)" /></label>
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.credit' | t }}</span><input [placeholder]="'ui.placeholder.enterAmount' | t" type="text" inputmode="decimal" [value]="l.credit ?? ''" (input)="store.setLine(i, 'credit', $any($event.target).value)" /></label>
+                    <label class="migration__field" [title]="'ui.admin.migration.account.hint' | t"><span>{{ 'ui.admin.migration.account' | t }}</span><input [placeholder]="'ui.placeholder.enterAccountCode' | t" type="text" [value]="l.accountCode" (input)="store.setLine(i, 'accountCode', $any($event.target).value)" /></label>
+                    <label class="migration__field" [title]="'ui.admin.migration.debit.hint' | t"><span>{{ 'ui.admin.migration.debit' | t }}</span><input [placeholder]="'ui.placeholder.enterAmount' | t" type="text" inputmode="decimal" [value]="l.debit ?? ''" (input)="store.setLine(i, 'debit', $any($event.target).value)" /></label>
+                    <label class="migration__field" [title]="'ui.admin.migration.credit.hint' | t"><span>{{ 'ui.admin.migration.credit' | t }}</span><input [placeholder]="'ui.placeholder.enterAmount' | t" type="text" inputmode="decimal" [value]="l.credit ?? ''" (input)="store.setLine(i, 'credit', $any($event.target).value)" /></label>
                     <button appBtn="danger" type="button" class="migration__icon-btn" [attr.aria-label]="'ui.admin.migration.remove' | t" [title]="'ui.admin.migration.remove' | t" (click)="store.removeLine(i)"><app-icon name="delete" /></button>
                   </div>
                 }
@@ -934,10 +961,11 @@ import { MigrationStore } from './migration-store';
                   }
                 </div>
                 <h3 class="migration__section">{{ 'ui.admin.migration.receipts' | t }}</h3>
+                <p class="migration__hint">{{ 'ui.admin.migration.receipts.hint' | t }}</p>
                 @for (r of b.receipts ?? []; track $index; let i = $index) {
                   <div class="migration__line migration__line--short">
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.series' | t }}</span><input [placeholder]="'ui.placeholder.enterSeries' | t" type="text" [value]="r.series" (input)="store.setReceipt(i, 'series', $any($event.target).value)" /></label>
-                    <label class="migration__field"><span>{{ 'ui.admin.migration.next' | t }}</span><input [placeholder]="'ui.placeholder.enterNextNumber' | t" type="number" min="1" step="1" [value]="r.next" (input)="store.setReceipt(i, 'next', $any($event.target).value)" /></label>
+                    <label class="migration__field" [title]="'ui.admin.migration.series.hint' | t"><span>{{ 'ui.admin.migration.series' | t }}</span><input [placeholder]="'ui.placeholder.enterSeries' | t" type="text" [value]="r.series" (input)="store.setReceipt(i, 'series', $any($event.target).value)" /></label>
+                    <label class="migration__field" [title]="'ui.admin.migration.next.hint' | t"><span>{{ 'ui.admin.migration.next' | t }}</span><input [placeholder]="'ui.placeholder.enterNextNumber' | t" type="number" min="1" step="1" [value]="r.next" (input)="store.setReceipt(i, 'next', $any($event.target).value)" /></label>
                     <button appBtn="danger" type="button" class="migration__icon-btn" [attr.aria-label]="'ui.admin.migration.remove' | t" [title]="'ui.admin.migration.remove' | t" (click)="store.removeReceipt(i)"><app-icon name="delete" /></button>
                   </div>
                 }
@@ -986,7 +1014,7 @@ import { MigrationStore } from './migration-store';
                         <strong>{{ x.fileName }}@if (x.kind) { · {{ (x.kind === 'people' ? 'ui.admin.migration.kindPeople' : 'ui.admin.migration.checkPart.records') | t }}}</strong>
                         <span class="muted">{{ 'ui.admin.migration.sourceCheck' | t: { ready: x.ready, invalid: x.invalid, creates: x.creates, updates: x.updates } }}</span>
                       </span>
-                      @if (x.invalid) {
+                      @if (x.invalid || store.fileWarned(x.sourceId)) {
                         <button appBtn size="sm" type="button" class="migration__btn-icon" (click)="store.downloadProblems(x.sourceId)"><app-icon name="download" />{{ 'ui.admin.migration.downloadProblem' | t }}</button>
                       } @else {
                         <span class="badge ok">{{ 'ui.admin.migration.ready' | t }}</span>
@@ -994,26 +1022,6 @@ import { MigrationStore } from './migration-store';
                     </li>
                   }
                 </ul>
-                @if (c.warnings.length) {
-                  <p class="migration__hint">{{ 'ui.admin.migration.warnings' | t }}</p>
-                  @for (g of store.warningGroups(); track g.kind) {
-                    <h3 class="migration__section">{{ g.title | t }}</h3>
-                    <p class="migration__hint">{{ g.hint | t }}</p>
-                    <ul class="migration__warnings">
-                      @for (x of g.items; track $index) {
-                        <li>
-                          <strong>{{ (x.column || x.target ? 'ui.admin.migration.warningColumn' : 'ui.admin.migration.warning') | t: { file: x.fileName ?? '', column: x.column ?? x.target ?? '', count: x.count } }}</strong>
-                          @for (sample of x.samples; track $index) {
-                            <div>{{ sample }}</div>
-                          }
-                          @if (x.more) {
-                            <div class="migration__hint">{{ 'ui.admin.migration.warningMore' | t: { count: x.more } }}</div>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
               } @else {
                 <div class="migration__empty">
                   <span class="migration__icon"><app-icon name="check" /></span>
@@ -1023,6 +1031,8 @@ import { MigrationStore } from './migration-store';
               <ng-container [ngTemplateOutlet]="serverLog" [ngTemplateOutletContext]="{ $implicit: store.checkLogLines() }" />
               @if (p.status === 'checked' && store.checkErrors()) {
                 <div class="notice warn" role="status">{{ 'ui.admin.migration.fixErrorsToRun' | t }}</div>
+              }
+              @if (p.status === 'checked' && (store.checkErrors() || p.check?.warnings?.length)) {
                 <div class="migration__actions">
                   <button appBtn size="sm" type="button" class="migration__btn-icon" (click)="store.downloadProblems()"><app-icon name="download" />{{ 'ui.admin.migration.downloadProblems' | t }}</button>
                 </div>
@@ -1145,21 +1155,6 @@ export class MigrationScreen {
   /** Attachments are being dragged over their drop area. */
   readonly overFiles = signal(false);
   readonly separators = ROLE_SEPARATORS.map((value, i) => ({ value, key: ['semicolon', 'comma', 'bar'][i]! }));
-
-  /** The files whose old-id, date and status settings are shown, by file id. */
-  readonly openFiles = signal<ReadonlySet<string>>(new Set());
-
-  isOpen(id: string): boolean {
-    return this.openFiles().has(id);
-  }
-
-  toggleFile(id: string): void {
-    this.openFiles.update((s) => {
-      const next = new Set(s);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
 
   /** The files no group holds, by name, for the notice that they are left out. */
   ungroupedNames(): string {
